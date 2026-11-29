@@ -263,9 +263,9 @@ export default function StudioCanvas() {
         const isMob = window.innerWidth < 768;
         setIsMobileView(isMob);
         if (isMob) {
-          const availableW = window.innerWidth - 16;
-          const fit = Math.min(1.0, Math.max(0.45, availableW / canvas.width));
-          setZoom(Number(fit.toFixed(2)));
+          const availableW = window.innerWidth;
+          const fit = Math.min(1.0, Math.max(0.4, availableW / canvas.width));
+          setZoom(fit);
         }
       }
     };
@@ -1106,7 +1106,7 @@ export default function StudioCanvas() {
   return (
     <div
       id="studio-canvas-scroll-container"
-      className="relative flex-1 overflow-auto bg-stone-100 dark:bg-stone-950 flex flex-col items-center p-2 sm:p-4 md:p-8 select-none touch-pan-y"
+      className="relative flex-1 overflow-x-hidden overflow-y-auto bg-stone-100 dark:bg-stone-950 flex flex-col items-center p-0 md:p-8 select-none touch-pan-y"
       style={{ minHeight: 'calc(100vh - 4rem)' }}
       onPointerDown={handleCanvasPointerDown}
       onClick={handleCanvasClick}
@@ -1135,51 +1135,62 @@ export default function StudioCanvas() {
           </button>
         </div>
       )}
+
+      {/* Floating Screen 1 Toolbar Above Canvas (Desktop only, 100% clean, does not obstruct design) */}
+      {!isTouchFriendly && showScreenGuides && (
+        <div
+          data-export-ignore="true"
+          className="flex items-center justify-between pb-2 px-1 text-xs select-none"
+          style={{ width: `${canvas.width * zoom}px` }}
+        >
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-[11px] text-stone-700 dark:text-stone-300 uppercase tracking-wider flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
+              Màn 1: Trang bìa &amp; Mở đầu
+            </span>
+            <span className="text-[10px] text-stone-400 font-mono">(0px - 850px)</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveScreenPickerIndex(0)}
+              className="px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              title="Đổi kiểu trang bìa Màn 1"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-white" />
+              <span>Đổi Kiểu Bìa Màn 1</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => centerInScreenFold(0)}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 text-[11px] font-medium border border-stone-200 dark:border-stone-700 flex items-center gap-1 transition-all active:scale-95 cursor-pointer shadow-2xs"
+              title="Canh giữa các phần tử đang chọn vào Màn 1"
+            >
+              <span>🎯 Canh giữa</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Scaled Canvas Container */}
       <div
         style={{
-          transform: `scale(${zoom})`,
-          transformOrigin: 'top center',
-          transition: 'transform 0.15s ease-out',
+          width: `${canvas.width * zoom}px`,
+          height: `${canvas.height * zoom}px`,
+          position: 'relative',
         }}
       >
-        {/* Floating Screen 1 Toolbar Above Canvas (100% clean, does not obstruct design) */}
-        {showScreenGuides && (
-          <div
-            data-export-ignore="true"
-            className="flex items-center justify-between pb-2 px-1 text-xs select-none"
-            style={{ width: `${canvas.width}px` }}
-          >
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[11px] text-stone-700 dark:text-stone-300 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
-                Màn 1: Trang bìa &amp; Mở đầu
-              </span>
-              <span className="text-[10px] text-stone-400 font-mono">(0px - 850px)</span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveScreenPickerIndex(0)}
-                className="px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
-                title="Đổi kiểu trang bìa Màn 1"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-white" />
-                <span>Đổi Kiểu Bìa Màn 1</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => centerInScreenFold(0)}
-                className="px-2.5 py-1 rounded-full bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 text-[11px] font-medium border border-stone-200 dark:border-stone-700 flex items-center gap-1 transition-all active:scale-95 cursor-pointer shadow-2xs"
-                title="Canh giữa các phần tử đang chọn vào Màn 1"
-              >
-                <span>🎯 Canh giữa</span>
-              </button>
-            </div>
-          </div>
-        )}
+        <div
+          style={{
+            width: `${canvas.width}px`,
+            height: `${canvas.height}px`,
+            transform: `scale(${zoom})`,
+            transformOrigin: 'top left',
+            transition: isTouchFriendly ? 'none' : 'transform 0.15s ease-out',
+          }}
+        >
 
         <div
           ref={canvasRef}
@@ -2494,40 +2505,43 @@ export default function StudioCanvas() {
           `}</style>
         </div>
 
-        {/* DIRECT DRAGGABLE BOTTOM EDGE RESIZE HANDLE FOR CARD HEIGHT */}
-        <div
-          data-export-ignore="true"
-          onPointerDown={handleStartCanvasHeightDrag}
-          style={{ width: `${canvas.width}px` }}
-          className="group relative pt-1.5 pb-2 cursor-ns-resize touch-none select-none flex flex-col items-center justify-center z-30"
-          title="Kéo lên/xuống để chỉnh chiều cao thiệp trực tiếp (Giữ Alt để tắt hít mốc)"
-        >
+        {/* DIRECT DRAGGABLE BOTTOM EDGE RESIZE HANDLE FOR CARD HEIGHT (Desktop only) */}
+        {!isTouchFriendly && (
           <div
-            className={`w-full h-0.5 rounded-full transition-colors ${
-              isResizingCanvas
-                ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
-                : 'bg-stone-300/80 dark:bg-stone-700 group-hover:bg-rose-400'
-            }`}
-          />
-          <div
-            className={`-mt-2.5 px-3 py-1 rounded-full border text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all ${
-              isResizingCanvas
-                ? 'bg-rose-600 text-white border-rose-500 scale-105 shadow-lg'
-                : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700 group-hover:border-rose-400 group-hover:text-rose-600'
-            }`}
+            data-export-ignore="true"
+            onPointerDown={handleStartCanvasHeightDrag}
+            style={{ width: `${canvas.width}px` }}
+            className="group relative pt-1.5 pb-2 cursor-ns-resize touch-none select-none flex flex-col items-center justify-center z-30"
+            title="Kéo lên/xuống để chỉnh chiều cao thiệp trực tiếp (Giữ Alt để tắt hít mốc)"
           >
-            <GripHorizontal className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-mono">
-              {isResizingCanvas
-                ? canvasResizeHint || `${canvas.height} px`
-                : `Kéo chỉnh size thiệp (${canvas.height} px)`}
-            </span>
+            <div
+              className={`w-full h-0.5 rounded-full transition-colors ${
+                isResizingCanvas
+                  ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
+                  : 'bg-stone-300/80 dark:bg-stone-700 group-hover:bg-rose-400'
+              }`}
+            />
+            <div
+              className={`-mt-2.5 px-3 py-1 rounded-full border text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all ${
+                isResizingCanvas
+                  ? 'bg-rose-600 text-white border-rose-500 scale-105 shadow-lg'
+                  : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700 group-hover:border-rose-400 group-hover:text-rose-600'
+              }`}
+            >
+              <GripHorizontal className="w-3.5 h-3.5 shrink-0" />
+              <span className="font-mono">
+                {isResizingCanvas
+                  ? canvasResizeHint || `${canvas.height} px`
+                  : `Kéo chỉnh size thiệp (${canvas.height} px)`}
+              </span>
+            </div>
           </div>
+        )}
         </div>
       </div>
 
       {/* CANVAS HEIGHT ADJUSTER PILL */}
-      <div className="my-4 z-30 mb-8 md:mb-6">
+      <div className="my-4 z-30 mb-24 md:mb-6">
         <div className="flex items-center gap-1.5 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md px-3 py-1.5 rounded-full shadow-md border border-stone-200 dark:border-stone-700 text-xs font-medium text-stone-700 dark:text-stone-300">
           <button
             type="button"
@@ -2712,8 +2726,8 @@ export default function StudioCanvas() {
         </div>
       )}
 
-      {/* FLOATING ZOOM & SCREEN GUIDES CONTROLLER */}
-      <div className="fixed right-2 md:right-84 bottom-20 md:bottom-28 z-30 flex flex-col items-center bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200 dark:border-stone-700 rounded-full shadow-lg p-1 md:p-1.5 text-stone-600 dark:text-stone-300 gap-1">
+      {/* FLOATING ZOOM & SCREEN GUIDES CONTROLLER (Desktop only, hidden on mobile) */}
+      <div className="hidden md:flex fixed right-84 bottom-28 z-30 flex-col items-center bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200 dark:border-stone-700 rounded-full shadow-lg p-1.5 text-stone-600 dark:text-stone-300 gap-1">
         {/* Toggle Quick Individual Lock & Layer Panel */}
         <button
           onClick={() => setShowQuickLockPanel(!showQuickLockPanel)}

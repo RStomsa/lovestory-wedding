@@ -212,7 +212,7 @@ export default function UpgradeModal({
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-5 right-5 p-2 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+            className="absolute top-4 right-4 z-20 p-2 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -394,14 +394,16 @@ export default function UpgradeModal({
           ) : (
             /* VIETQR PAYMENT SCREEN */
             <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-stone-200">
-                <div>
-                  <h3 className="font-bold text-sm text-stone-900">Quét Mã VietQR Thanh Toán</h3>
+              <div className="flex items-center justify-between pb-3 border-b border-stone-200 pr-10">
+                <div className="min-w-0 pr-2">
+                  <h3 className="font-bold text-sm text-stone-900 truncate sm:overflow-visible sm:whitespace-normal">
+                    Quét Mã VietQR Thanh Toán
+                  </h3>
                   <p className="text-[11px] text-stone-500">
                     Mở app ngân hàng bất kỳ để quét mã Napas 24/7
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-800 text-xs font-mono font-bold">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-800 text-xs font-mono font-bold shrink-0">
                   <Clock className="w-3.5 h-3.5 text-amber-600" />
                   <span>{formatTimer(timeLeft)}</span>
                 </div>

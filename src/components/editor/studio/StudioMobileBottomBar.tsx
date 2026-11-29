@@ -348,12 +348,51 @@ export default function StudioMobileBottomBar() {
             {/* 3. WIDGET ACTIONS */}
             {selectedEl.type === 'widget' && (
               <>
+                {(selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (
+                  <button
+                    onClick={() => setActiveMobileSheet('widgetConfig')}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-bold text-xs shadow-sm shadow-amber-500/20 active:scale-95"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-white" />
+                    <span>Quản lý ảnh Album</span>
+                  </button>
+                )}
                 <button
                   onClick={() => setActiveMobileSheet('widgetConfig')}
                   className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200 dark:border-rose-800 active:scale-95"
                 >
                   <Sliders className="w-3.5 h-3.5" />
-                  <span>Cài đặt {selectedEl.widgetType}</span>
+                  <span>
+                    {selectedEl.widgetType === 'album'
+                      ? 'Bố cục & Hiệu ứng'
+                      : selectedEl.widgetType === 'slideshow'
+                      ? 'Kiểu trình chiếu'
+                      : selectedEl.widgetType === 'family_info'
+                      ? 'Sửa thông tin Gia đình'
+                      : selectedEl.widgetType === 'story_timeline'
+                      ? 'Sửa Dòng thời gian'
+                      : selectedEl.widgetType === 'dresscode'
+                      ? 'Sửa Trang phục'
+                      : selectedEl.widgetType === 'map'
+                      ? 'Sửa Bản đồ & Địa điểm'
+                      : selectedEl.widgetType === 'call'
+                      ? 'Sửa Hotline liên hệ'
+                      : selectedEl.widgetType === 'wishes'
+                      ? 'Sửa Sổ lưu bút'
+                      : selectedEl.widgetType === 'music_player'
+                      ? 'Chọn Nhạc nền'
+                      : selectedEl.widgetType === 'countdown'
+                      ? 'Cài đặt Đếm ngược'
+                      : selectedEl.widgetType === 'calendar'
+                      ? 'Cài đặt Lịch cưới'
+                      : selectedEl.widgetType === 'rsvp'
+                      ? 'Cài đặt RSVP'
+                      : selectedEl.widgetType === 'giftbox'
+                      ? 'Cài đặt Mừng cưới'
+                      : selectedEl.widgetType === 'video'
+                      ? 'Cài đặt Video'
+                      : `Cài đặt ${selectedEl.widgetType}`}
+                  </span>
                 </button>
               </>
             )}

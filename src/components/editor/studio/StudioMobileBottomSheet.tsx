@@ -25,6 +25,12 @@ import {
   Unlock,
   Group,
   Ungroup,
+  Plus,
+  Phone,
+  MapPin,
+  Music,
+  Heart,
+  Users,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import { STUDIO_FONTS, resolveFontFamily, loadCustomFontFile } from '@/lib/studioFonts';
@@ -33,6 +39,7 @@ import { GRAPHICS_CATALOG } from '@/data/graphicsCatalog';
 import StudioColorPalette from './StudioColorPalette';
 import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
 import { ALBUM_LAYOUT_OPTIONS, ALBUM_PHOTO_EFFECT_OPTIONS } from './StudioAlbumGallery';
+import { WEDDING_SAMPLE_IMAGES } from '@/lib/studioUtils';
 import { VIDEO_STYLE_OPTIONS } from './StudioVideoPlayer';
 import { WEDDING_TEXT_TEMPLATES } from '@/data/weddingTextTemplates';
 import StudioPreviewModal from './StudioPreviewModal';
@@ -77,7 +84,47 @@ export default function StudioMobileBottomSheet() {
   } = useStudioStore();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const albumPhotoFileInputRef = useRef<HTMLInputElement>(null);
+  const [replacingAlbumPhotoIdx, setReplacingAlbumPhotoIdx] = useState<number | null>(null);
   const selectedEl = elements.find((e) => e.id === selectedId);
+
+  const getWidgetTitle = (wType?: string): string => {
+    switch (wType) {
+      case 'album':
+        return 'Album ảnh cưới';
+      case 'slideshow':
+        return 'Trình chiếu ảnh';
+      case 'family_info':
+        return 'Thông tin hai bên gia đình';
+      case 'countdown':
+        return 'Đếm ngược ngày cưới';
+      case 'calendar':
+        return 'Lịch ngày cưới';
+      case 'rsvp':
+      case 'custom_form':
+        return 'Xác nhận tham dự (RSVP)';
+      case 'giftbox':
+        return 'Hộp mừng cưới VietQR';
+      case 'map':
+        return 'Bản đồ & Chỉ đường';
+      case 'call':
+        return 'Hotline liên hệ 2 bên';
+      case 'wishes':
+        return 'Sổ lưu bút & Lời chúc';
+      case 'music_player':
+        return 'Đĩa than & Nhạc nền';
+      case 'guest_name':
+        return 'Tên khách mời';
+      case 'story_timeline':
+        return 'Dòng thời gian tình yêu';
+      case 'dresscode':
+        return 'Trang phục (Dress Code)';
+      case 'video':
+        return 'Video cưới';
+      default:
+        return wType ? `Tiện ích ${wType}` : 'Cài đặt tiện ích';
+    }
+  };
 
   // Sub tab for the 'add' drawer: 'text' | 'image' | 'graphic' | 'widget' | 'shape'
   const [addCategory, setAddCategory] = useState<'text' | 'image' | 'graphic' | 'widget' | 'shape'>('text');
@@ -194,7 +241,7 @@ export default function StudioMobileBottomSheet() {
               {activeMobileSheet === 'fontSize' && 'Cỡ chữ & Kiểu dáng'}
               {activeMobileSheet === 'color' && 'Bảng màu sắc'}
               {activeMobileSheet === 'photos' && 'Thay ảnh thiệp cưới'}
-              {activeMobileSheet === 'widgetConfig' && `Cài đặt tiện ích: ${selectedEl?.widgetType || ''}`}
+              {activeMobileSheet === 'widgetConfig' && `Cài đặt: ${getWidgetTitle(selectedEl?.widgetType)}`}
               {activeMobileSheet === 'filter' && 'Bộ lọc màu & Ánh sáng'}
               {activeMobileSheet === 'effects' && 'Hiệu ứng rơi trên thiệp'}
               {activeMobileSheet === 'background' && 'Chọn màu nền thiệp'}
@@ -677,6 +724,15 @@ export default function StudioMobileBottomSheet() {
                       const dataUrl = reader.result as string;
                       if (selectedEl && selectedEl.type === 'image') {
                         updateElement(selectedEl.id, { src: dataUrl }, true);
+                      } else if (selectedEl && (selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow')) {
+                        const cur = Array.isArray(selectedEl.widgetConfig?.photos) && selectedEl.widgetConfig.photos.length > 0
+                          ? [...selectedEl.widgetConfig.photos]
+                          : WEDDING_SAMPLE_IMAGES.slice(0, 6);
+                        updateElement(
+                          selectedEl.id,
+                          { widgetConfig: { ...selectedEl.widgetConfig, photos: [...cur, dataUrl] } },
+                          true
+                        );
                       } else {
                         addElement({
                           type: 'image',
@@ -698,19 +754,43 @@ export default function StudioMobileBottomSheet() {
                   }}
                 />
 
+                {/* If Album is selected, show banner link to album manager */}
+                {selectedEl && (selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-amber-800 dark:text-amber-200 font-medium">
+                      Đang chọn: <strong>{getWidgetTitle(selectedEl.widgetType)}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveMobileSheet('widgetConfig')}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[10px] shrink-0"
+                    >
+                      Quản lý từng ảnh
+                    </button>
+                  </div>
+                )}
+
                 {/* Camera / Library Upload Button */}
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   className="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 active:scale-95 transition-transform"
                 >
                   <UploadCloud className="w-4 h-4" />
-                  <span>Chụp ảnh / Tải từ điện thoại</span>
+                  <span>
+                    {selectedEl && (selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow')
+                      ? 'Thêm ảnh mới vào Album từ điện thoại'
+                      : 'Chụp ảnh / Tải từ điện thoại'}
+                  </span>
                 </button>
 
                 {/* Existing Card Photos Grid */}
                 <div className="space-y-2">
                   <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-                    {selectedEl && selectedEl.type === 'image' ? 'Chạm vào ảnh để thay thế ảnh đang chọn' : 'Ảnh mẫu thiệp (Bấm để thêm)'}
+                    {selectedEl && selectedEl.type === 'image'
+                      ? 'Chạm vào ảnh để thay thế ảnh đang chọn'
+                      : selectedEl && (selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow')
+                      ? 'Chạm vào ảnh để thêm vào Album'
+                      : 'Ảnh mẫu thiệp (Bấm để thêm)'}
                   </span>
                   <div className="grid grid-cols-3 gap-2">
                     {imageElements.map((imgEl, idx) => (
@@ -719,6 +799,15 @@ export default function StudioMobileBottomSheet() {
                         onClick={() => {
                           if (selectedEl && selectedEl.type === 'image') {
                             updateElement(selectedEl.id, { src: imgEl.src }, true);
+                          } else if (selectedEl && (selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow')) {
+                            const cur = Array.isArray(selectedEl.widgetConfig?.photos) && selectedEl.widgetConfig.photos.length > 0
+                              ? [...selectedEl.widgetConfig.photos]
+                              : WEDDING_SAMPLE_IMAGES.slice(0, 6);
+                            updateElement(
+                              selectedEl.id,
+                              { widgetConfig: { ...selectedEl.widgetConfig, photos: [...cur, imgEl.src] } },
+                              true
+                            );
                           } else {
                             addElement({
                               type: 'image',
@@ -754,67 +843,216 @@ export default function StudioMobileBottomSheet() {
             ========================================================================= */}
             {activeMobileSheet === 'widgetConfig' && selectedEl && selectedEl.type === 'widget' && (
               <div className="space-y-3">
-                {(selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (
-                  <div className="space-y-3">
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold text-stone-500 block">Kiểu bố cục Album</label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {ALBUM_LAYOUT_OPTIONS.map((opt) => {
-                          const active = (selectedEl.widgetConfig?.layout || 'bento-spotlight') === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() =>
-                                updateElement(
-                                  selectedEl.id,
-                                  { widgetConfig: { ...selectedEl.widgetConfig, layout: opt.id } },
-                                  true
-                                )
-                              }
-                              className={`p-2 rounded-xl border text-left text-xs font-medium ${
-                                active
-                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 font-bold'
-                                  : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                {(selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (() => {
+                  const currentPhotos = Array.isArray(selectedEl.widgetConfig?.photos) && selectedEl.widgetConfig.photos.length > 0
+                    ? selectedEl.widgetConfig.photos
+                    : WEDDING_SAMPLE_IMAGES.slice(0, 6);
 
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold text-stone-500 block">Hiệu ứng ảnh Album</label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {ALBUM_PHOTO_EFFECT_OPTIONS.map((fx) => {
-                          const active = (selectedEl.widgetConfig?.photoEffect || 'none') === fx.id;
-                          return (
-                            <button
-                              key={fx.id}
-                              type="button"
-                              onClick={() =>
-                                updateElement(
-                                  selectedEl.id,
-                                  { widgetConfig: { ...selectedEl.widgetConfig, photoEffect: fx.id } },
-                                  true
-                                )
+                  return (
+                    <div className="space-y-4">
+                      {/* Hidden file input for album photos */}
+                      <input
+                        type="file"
+                        ref={albumPhotoFileInputRef}
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          const files = e.target.files;
+                          if (!files || files.length === 0) return;
+                          const updated = [...currentPhotos];
+                          Array.from(files).forEach((file, fIdx) => {
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              const dataUrl = reader.result as string;
+                              if (replacingAlbumPhotoIdx !== null && replacingAlbumPhotoIdx >= 0 && fIdx === 0) {
+                                updated[replacingAlbumPhotoIdx] = dataUrl;
+                                setReplacingAlbumPhotoIdx(null);
+                              } else {
+                                updated.push(dataUrl);
                               }
-                              className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium ${
-                                active
-                                  ? 'bg-rose-600 border-rose-600 text-white'
-                                  : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
-                              }`}
+                              updateElement(
+                                selectedEl.id,
+                                {
+                                  widgetConfig: {
+                                    ...selectedEl.widgetConfig,
+                                    photos: updated,
+                                  },
+                                },
+                                true
+                              );
+                            };
+                            reader.readAsDataURL(file);
+                          });
+                          if (e.target) e.target.value = '';
+                        }}
+                      />
+
+                      {/* 1. PHOTO MANAGEMENT ACTIONS */}
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase tracking-wider flex items-center gap-1.5">
+                          <ImageIcon className="w-3.5 h-3.5 text-rose-500" />
+                          <span>Ảnh trong Album ({currentPhotos.length})</span>
+                        </label>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplacingAlbumPhotoIdx(null);
+                              albumPhotoFileInputRef.current?.click();
+                            }}
+                            className="py-2.5 px-3 rounded-xl bg-stone-900 text-white hover:bg-stone-800 text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                          >
+                            <UploadCloud className="w-4 h-4 text-rose-400 shrink-0" />
+                            <span>Tải ảnh từ ĐT</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const samplesToAdd = WEDDING_SAMPLE_IMAGES.slice(0, 4);
+                              updateElement(
+                                selectedEl.id,
+                                {
+                                  widgetConfig: {
+                                    ...selectedEl.widgetConfig,
+                                    photos: [...currentPhotos, ...samplesToAdd],
+                                  },
+                                },
+                                true
+                              );
+                            }}
+                            className="py-2.5 px-3 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                          >
+                            <Plus className="w-4 h-4 text-rose-500 shrink-0" />
+                            <span>+ Thêm ảnh mẫu</span>
+                          </button>
+                        </div>
+
+                        {/* List of Photos with Thumbnails, Replace & Delete */}
+                        <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1 mt-2">
+                          {currentPhotos.map((photoUrl: string, pIdx: number) => (
+                            <div
+                              key={pIdx}
+                              className="p-2 bg-stone-50 dark:bg-stone-800/80 rounded-xl border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-2 shadow-2xs"
                             >
-                              {fx.label}
-                            </button>
-                          );
-                        })}
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={photoUrl}
+                                  alt={`Ảnh #${pIdx + 1}`}
+                                  className="w-10 h-10 rounded-lg object-cover bg-stone-100 shrink-0 border border-stone-200 dark:border-stone-700"
+                                />
+                                <div className="truncate">
+                                  <span className="font-semibold text-xs text-stone-800 dark:text-stone-200 block truncate">
+                                    Ảnh #{pIdx + 1}
+                                  </span>
+                                  <span className="text-[9px] text-stone-400 block truncate">
+                                    {photoUrl.startsWith('data:') ? 'Ảnh tải từ máy' : photoUrl.split('/').pop()}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReplacingAlbumPhotoIdx(pIdx);
+                                    albumPhotoFileInputRef.current?.click();
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-700 border border-stone-200 dark:border-stone-600 text-stone-700 dark:text-stone-200 text-[11px] font-semibold active:scale-95 shadow-2xs"
+                                >
+                                  Thay ảnh
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = currentPhotos.filter((_: any, idx: number) => idx !== pIdx);
+                                    updateElement(
+                                      selectedEl.id,
+                                      {
+                                        widgetConfig: {
+                                          ...selectedEl.widgetConfig,
+                                          photos: updated,
+                                        },
+                                      },
+                                      true
+                                    );
+                                  }}
+                                  className="p-1.5 rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 active:scale-95 transition-colors"
+                                  title="Xoá ảnh"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 2. LAYOUT CHOOSER */}
+                      <div className="space-y-1.5 pt-2 border-t border-stone-200 dark:border-stone-700">
+                        <label className="text-[11px] font-semibold text-stone-500 block">Kiểu bố cục Album</label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {ALBUM_LAYOUT_OPTIONS.map((opt) => {
+                            const active = (selectedEl.widgetConfig?.layout || 'bento-spotlight') === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  updateElement(
+                                    selectedEl.id,
+                                    { widgetConfig: { ...selectedEl.widgetConfig, layout: opt.id } },
+                                    true
+                                  )
+                                }
+                                className={`p-2 rounded-xl border text-left text-xs font-medium ${
+                                  active
+                                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-300 font-bold'
+                                    : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 3. PHOTO EFFECT */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-semibold text-stone-500 block">Hiệu ứng ảnh Album</label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ALBUM_PHOTO_EFFECT_OPTIONS.map((fx) => {
+                            const active = (selectedEl.widgetConfig?.photoEffect || 'none') === fx.id;
+                            return (
+                              <button
+                                key={fx.id}
+                                type="button"
+                                onClick={() =>
+                                  updateElement(
+                                    selectedEl.id,
+                                    { widgetConfig: { ...selectedEl.widgetConfig, photoEffect: fx.id } },
+                                    true
+                                  )
+                                }
+                                className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium ${
+                                  active
+                                    ? 'bg-rose-600 border-rose-600 text-white'
+                                    : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+                                }`}
+                              >
+                                {fx.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {selectedEl.widgetType === 'video' && (
                   <div className="space-y-3">
@@ -1013,6 +1251,605 @@ export default function StudioMobileBottomSheet() {
                           })
                         }
                         className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 rounded-xl p-2.5 text-xs uppercase outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Family Info / Thông tin hai bên gia đình */}
+                {selectedEl.widgetType === 'family_info' && (
+                  <div className="space-y-3">
+                    {/* Bố cục / Kiểu hiển thị gia đình */}
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Kiểu hiển thị</label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { id: 'two-column-card', label: 'Hai Cột Trang Trọng' },
+                          { id: 'editorial-vogue', label: 'Tạp Chí Vogue & Dấu Nối' },
+                          { id: 'quiet-luxury', label: 'Quiet Luxury Song Ngữ' },
+                          { id: 'royal-arch', label: 'Khung Vòm Song Hỷ' },
+                          { id: 'envelope-seal', label: 'Thư Mời Dấu Sáp Hỷ' },
+                        ].map((st) => {
+                          const active = (selectedEl.widgetConfig?.style || selectedEl.widgetConfig?.layout || 'two-column-card') === st.id;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() =>
+                                updateElement(
+                                  selectedEl.id,
+                                  { widgetConfig: { ...selectedEl.widgetConfig, style: st.id, layout: st.id } },
+                                  true
+                                )
+                              }
+                              className={`p-2 rounded-xl border text-left text-xs font-medium ${
+                                active
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-300 font-bold'
+                                  : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+                              }`}
+                            >
+                              {st.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Header text */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tựa đề trên</label>
+                        <input
+                          type="text"
+                          value={selectedEl.widgetConfig?.headerText ?? 'HÔN PHỐI TRÂN TRỌNG KÍNH BÁO'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, headerText: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề phụ</label>
+                        <input
+                          type="text"
+                          value={selectedEl.widgetConfig?.subHeader ?? 'Gia Đình Hai Bên'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, subHeader: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* NHÀ TRAI */}
+                    <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-800/50 space-y-2">
+                      <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider block">
+                        ♂ Thông tin Nhà Trai
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Tên Bố:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.groomFather || 'Ông: Nguyễn Văn An'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, groomFather: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Tên Mẹ:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.groomMother || 'Bà: Trần Thị Mai'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, groomMother: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Danh xưng:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.groomTitle || 'Trưởng Nam'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, groomTitle: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Tên Chú Rể:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.groomName || 'Minh Trí'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, groomName: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs font-bold text-blue-900 dark:text-blue-200 outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* NHÀ GÁI */}
+                    <div className="p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-800/50 space-y-2">
+                      <span className="text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wider block">
+                        ♀ Thông tin Nhà Gái
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Tên Bố:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.brideFather || 'Ông: Lê Hoàng Long'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, brideFather: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Tên Mẹ:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.brideMother || 'Bà: Phạm Thu Cúc'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, brideMother: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Danh xưng:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.brideTitle || 'Út Nữ'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, brideTitle: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-stone-500 block mb-0.5">Tên Cô Dâu:</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.brideName || 'Ngọc Anh'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, brideName: e.target.value },
+                              })
+                            }
+                            className="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs font-bold text-rose-900 dark:text-rose-200 outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Lời mời kết */}
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Lời mời kết</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.invitationNote || 'Kính mời quý quan viên hai họ và bạn bè thân hữu tới dự'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, invitationNote: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 6. Dòng thời gian tình yêu (story_timeline) */}
+                {selectedEl.widgetType === 'story_timeline' && (() => {
+                  const milestones = Array.isArray(selectedEl.widgetConfig?.milestones) && selectedEl.widgetConfig.milestones.length > 0
+                    ? selectedEl.widgetConfig.milestones
+                    : [
+                        { year: '20.10.2021', title: 'Lần đầu gặp gỡ', desc: 'Buổi chiều thu nhẹ nhàng tại quán cà phê quen thuộc' },
+                        { year: '14.02.2024', title: 'Lời cầu hôn ngọt ngào', desc: 'Dưới ánh hoàng hôn Đà Lạt rực rỡ, em đã nói "Yes!"' },
+                        { year: '2026', title: 'Ngày chung đôi', desc: 'Cùng nhau viết tiếp những chương hạnh phúc nhất' },
+                      ];
+
+                  return (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề phụ</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.subtitle ?? 'Câu chuyện của chúng mình'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, subtitle: e.target.value },
+                              })
+                            }
+                            className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề chính</label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.title ?? 'Dòng Thời Gian Tình Yêu'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, title: e.target.value },
+                              })
+                            }
+                            className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-semibold text-stone-500 block">Các mốc kỷ niệm</label>
+                        {milestones.map((m: any, mIdx: number) => (
+                          <div key={mIdx} className="p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <input
+                                type="text"
+                                placeholder="Thời gian"
+                                value={m.year || ''}
+                                onChange={(e) => {
+                                  const updated = [...milestones];
+                                  updated[mIdx] = { ...updated[mIdx], year: e.target.value };
+                                  updateElement(selectedEl.id, { widgetConfig: { ...selectedEl.widgetConfig, milestones: updated } });
+                                }}
+                                className="w-1/3 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-lg p-1 text-xs font-mono outline-none"
+                              />
+                              <input
+                                type="text"
+                                placeholder="Tiêu đề"
+                                value={m.title || ''}
+                                onChange={(e) => {
+                                  const updated = [...milestones];
+                                  updated[mIdx] = { ...updated[mIdx], title: e.target.value };
+                                  updateElement(selectedEl.id, { widgetConfig: { ...selectedEl.widgetConfig, milestones: updated } });
+                                }}
+                                className="flex-1 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-lg p-1 text-xs font-bold outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const updated = milestones.filter((_: any, idx: number) => idx !== mIdx);
+                                  updateElement(selectedEl.id, { widgetConfig: { ...selectedEl.widgetConfig, milestones: updated } }, true);
+                                }}
+                                className="p-1 text-stone-400 hover:text-red-500"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <textarea
+                              rows={2}
+                              placeholder="Mô tả kỷ niệm..."
+                              value={m.desc || ''}
+                              onChange={(e) => {
+                                const updated = [...milestones];
+                                updated[mIdx] = { ...updated[mIdx], desc: e.target.value };
+                                updateElement(selectedEl.id, { widgetConfig: { ...selectedEl.widgetConfig, milestones: updated } });
+                              }}
+                              className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                            />
+                          </div>
+                        ))}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = [...milestones, { year: '2026', title: 'Kỷ niệm mới', desc: 'Mô tả kỷ niệm ngọt ngào' }];
+                            updateElement(selectedEl.id, { widgetConfig: { ...selectedEl.widgetConfig, milestones: updated } }, true);
+                          }}
+                          className="w-full py-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-semibold text-xs flex items-center justify-center gap-1.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Thêm mốc thời gian</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* 7. Trang phục (Dress Code) */}
+                {selectedEl.widgetType === 'dresscode' && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề phụ</label>
+                        <input
+                          type="text"
+                          value={selectedEl.widgetConfig?.subtitle ?? 'Gợi Ý Trang Phục'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, subtitle: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề chính</label>
+                        <input
+                          type="text"
+                          value={selectedEl.widgetConfig?.title ?? 'Dress Code Tham Dự'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, title: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Ghi chú trang phục</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.note || 'Kính mời chọn trang phục theo bảng màu'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, note: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 8. Bản đồ & Chỉ đường (Map) */}
+                {selectedEl.widgetType === 'map' && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tên địa điểm / Nhà hàng</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.venueName ?? selectedEl.widgetConfig?.title ?? 'Trung Tâm Hội Nghị White Palace'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, title: e.target.value, venueName: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Địa chỉ chi tiết</label>
+                      <textarea
+                        rows={2}
+                        value={selectedEl.widgetConfig?.address ?? '194 Hoàng Văn Thụ, Phường 9, Quận Phú Nhuận, TP. Hồ Chí Minh'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, address: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Link Google Maps (khi khách bấm)</label>
+                      <input
+                        type="text"
+                        placeholder="https://maps.google.com/..."
+                        value={selectedEl.widgetConfig?.mapUrl ?? ''}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, mapUrl: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none font-mono"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 9. Hotline liên hệ (Call) */}
+                {selectedEl.widgetType === 'call' && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[11px] font-semibold text-stone-500 block mb-1">Số ĐT Nhà Trai</label>
+                        <input
+                          type="tel"
+                          value={selectedEl.widgetConfig?.groomPhone ?? '0988888888'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, groomPhone: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-stone-500 block mb-1">Số ĐT Nhà Gái</label>
+                        <input
+                          type="tel"
+                          value={selectedEl.widgetConfig?.bridePhone ?? '0977777777'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, bridePhone: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-stone-500 block mb-1">Nhãn nút Nhà Trai</label>
+                        <input
+                          type="text"
+                          value={selectedEl.widgetConfig?.groomLabel ?? 'Liên hệ Nhà Trai'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, groomLabel: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-stone-500 block mb-1">Nhãn nút Nhà Gái</label>
+                        <input
+                          type="text"
+                          value={selectedEl.widgetConfig?.brideLabel ?? 'Liên hệ Nhà Gái'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, brideLabel: e.target.value },
+                            })
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-1.5 text-xs outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 10. Sổ lưu bút & Lời chúc (Wishes) */}
+                {selectedEl.widgetType === 'wishes' && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề sổ lưu bút</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.title ?? 'Sổ Lưu Bút & Lời Chúc'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, title: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Chữ gợi ý trong ô nhập</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.placeholder ?? 'Gửi lời chúc mừng đến cô dâu chú rể...'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, placeholder: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 11. Đĩa than / Nhạc nền (Music Player) */}
+                {selectedEl.widgetType === 'music_player' && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tên bài hát</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.songTitle ?? 'A Thousand Years'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, songTitle: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Ca sĩ / Nghệ sĩ</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.artist ?? 'Christina Perri'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, artist: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Đường dẫn tệp nhạc (MP3)</label>
+                      <input
+                        type="text"
+                        placeholder="/audio/wedding-song.mp3"
+                        value={selectedEl.widgetConfig?.audioUrl ?? ''}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, audioUrl: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none font-mono"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 12. Tên khách mời trân trọng (Guest Name) */}
+                {selectedEl.widgetType === 'guest_name' && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Lời chào</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.greeting ?? 'Trân trọng kính mời'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, greeting: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tên khách mời mẫu</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.guestName ?? 'Quý Khách & Người Thương'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, guestName: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Số bàn / Vị trí</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.tableNumber ?? 'Bàn số 08'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, tableNumber: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
                       />
                     </div>
                   </div>
