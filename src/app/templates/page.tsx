@@ -10,15 +10,17 @@ import {
   Search,
   Crown,
   Filter,
-  SlidersHorizontal,
   ChevronRight,
   RotateCcw,
-  Check,
-  CheckCircle2,
   Gift,
 } from 'lucide-react';
 import { CATALOG_TEMPLATES, CatalogTemplate } from '@/data/templatesCatalog';
 import TemplatePreviewModal from '@/components/templates/TemplatePreviewModal';
+import StudioPresetLiveView, {
+  CachedStudioPreset,
+  fetchStudioPresetCached,
+  getCachedStudioPresetSync,
+} from '@/components/editor/studio/StudioPresetLiveView';
 import UserDropdown from '@/components/auth/UserDropdown';
 import { useAuth } from '@/context/AuthContext';
 
@@ -76,34 +78,48 @@ export default function TemplatesCatalogPage() {
 
   // Fetch dynamic templates (including admin newly published templates)
   useEffect(() => {
+    let cancelled = false;
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const cat = params.get('category');
       if (cat && (['wedding', 'birthday', 'graduation', 'event', 'anniversary'] as string[]).includes(cat)) {
-        setActiveCategory(cat as CategoryFilter);
+        queueMicrotask(() => {
+          if (!cancelled) setActiveCategory(cat as CategoryFilter);
+        });
       }
     }
 
-    fetch('/api/templates')
+    fetch(`/api/templates?t=${Date.now()}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
-        if (data?.templates && Array.isArray(data.templates) && data.templates.length > 0) {
+        if (!cancelled && data?.templates && Array.isArray(data.templates) && data.templates.length > 0) {
           setAllTemplates(data.templates);
         }
       })
       .catch((err) => console.error('Failed to load templates from API:', err));
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Load liked items from localStorage
   useEffect(() => {
+    let cancelled = false;
     try {
       const stored = localStorage.getItem('lovestory_liked_templates');
       if (stored) {
-        setLikedMap(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        queueMicrotask(() => {
+          if (!cancelled) setLikedMap(parsed);
+        });
       }
     } catch {
       // ignore
     }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const toggleLike = (templateId: string) => {
@@ -193,13 +209,16 @@ export default function TemplatesCatalogPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf8f5] dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans selection:bg-rose-500 selection:text-white">
+    <div className="min-h-screen bg-[#faf8f5] dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans">
       {/* Header */}
       <header className="border-b border-stone-200/80 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md sticky top-0 z-30 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-6">
             <Link href="/" className="font-serif text-xl sm:text-2xl font-bold text-rose-600 flex items-center gap-2">
-              <span>💍 LoveStory</span>
+              <div className="w-8 h-8 rounded-xl bg-rose-600 flex items-center justify-center shadow-sm">
+                <Heart className="w-4 h-4 text-white fill-white" />
+              </div>
+              <span>LoveStory</span>
               <span className="text-[11px] font-sans px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold border border-rose-200 dark:border-rose-900">
                 Templates
               </span>
@@ -451,158 +470,16 @@ export default function TemplatesCatalogPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 sm:gap-7 md:gap-8">
-            {filteredTemplates.map((tmpl, idx) => {
-              const isLiked = !!likedMap[tmpl.id];
-              const likeCount = tmpl.likes + (isLiked ? 1 : 0);
-              const templateCode = tmpl.code || `Mẫu ${String(idx + 1).padStart(2, '0')}`;
-              const templateSubtitle = tmpl.subtitle || tmpl.name.replace(/^Mẫu\s*\d+\s*[-—:]\s*/i, '');
-
-              return (
-                <div
-                  key={tmpl.id}
-                  className="group flex flex-col items-center"
-                >
-                  {/* Realistic Smartphone Chassis Frame (M-Invite style) */}
-                  <div className="relative w-full max-w-[285px] mx-auto rounded-[2.8rem] p-2.5 sm:p-3 bg-gradient-to-b from-[#24242a] via-[#15151a] to-[#0a0a0d] border-[2px] border-[#363642] shadow-xl group-hover:shadow-2xl group-hover:border-rose-500/40 group-hover:-translate-y-1.5 transition-all duration-300">
-                    {/* Physical phone side buttons accents */}
-                    <div className="absolute -left-[3px] top-20 w-[3px] h-7 bg-stone-600 rounded-l-xs" />
-                    <div className="absolute -left-[3px] top-30 w-[3px] h-7 bg-stone-600 rounded-l-xs" />
-                    <div className="absolute -right-[3px] top-24 w-[3px] h-10 bg-stone-600 rounded-r-xs" />
-
-                    {/* Top Dynamic Island / Speaker Pill */}
-                    <div className="w-20 h-3.5 bg-black rounded-full mx-auto mb-2 flex items-center justify-center gap-1.5 shadow-inner">
-                      <div className="w-1.5 h-1.5 rounded-full bg-stone-800" />
-                      <div className="w-1 h-1 rounded-full bg-blue-950/80" />
-                    </div>
-
-                    {/* Inner Smartphone Screen (9:16 aspect ratio) */}
-                    <div
-                      onClick={() => setSelectedTemplate(tmpl)}
-                      className="relative aspect-[9/16] w-full rounded-[2.1rem] overflow-hidden bg-stone-100 dark:bg-stone-900 cursor-pointer shadow-inner"
-                    >
-                      {/* Gliding preview thumbnail on hover */}
-                      <div className="w-full h-full overflow-hidden relative">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={tmpl.longThumbnail}
-                          alt={tmpl.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-auto object-cover object-top transition-transform duration-[8500ms] ease-linear group-hover:-translate-y-[calc(100%-250px)]"
-                        />
-                      </div>
-
-                      {/* Floating Status / Draft Badge */}
-                      <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 items-start">
-                        {tmpl.isPublished === false && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-stone-900/90 text-amber-300 font-bold text-[9px] shadow-sm backdrop-blur-xs border border-amber-500/40">
-                            Bản nháp
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Floating Like Button */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleLike(tmpl.id);
-                        }}
-                        title="Yêu thích mẫu này"
-                        className="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-md text-white flex items-center justify-center transition-all active:scale-90"
-                      >
-                        <Heart
-                          className={`w-3.5 h-3.5 transition-colors ${
-                            isLiked ? 'text-rose-500 fill-rose-500 scale-110' : 'text-white'
-                          }`}
-                        />
-                      </button>
-
-                      {/* Dark Hover Action Overlay */}
-                      <div className="absolute inset-0 bg-stone-950/50 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-2.5 p-4 pointer-events-none group-hover:pointer-events-auto">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedTemplate(tmpl);
-                          }}
-                          className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-rose-600 hover:text-white text-stone-900 font-bold text-xs shadow-lg transition-all transform translate-y-2 group-hover:translate-y-0 flex items-center justify-center gap-1.5 active:scale-95"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Xem trực tiếp</span>
-                        </button>
-
-                        <Link
-                          href={`/editor/studio?template=${encodeURIComponent(tmpl.slug || tmpl.id)}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-lg transition-all transform translate-y-2 group-hover:translate-y-0 flex items-center justify-center gap-1.5 active:scale-95"
-                        >
-                          <span>Dùng mẫu này</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Underneath Phone Information (Clean M-Invite Style) */}
-                  <div className="w-full max-w-[285px] mt-3.5 px-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3
-                        onClick={() => setSelectedTemplate(tmpl)}
-                        className="font-serif font-bold text-base text-stone-900 dark:text-stone-100 truncate hover:text-rose-600 cursor-pointer tracking-wide"
-                        title={tmpl.name}
-                      >
-                        {templateCode}
-                      </h3>
-                      <div>
-                        {tmpl.tier === 'PREMIUM' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#7a1b2e] text-rose-100 font-bold text-[10px] shadow-xs tracking-wider">
-                            <Crown className="w-2.5 h-2.5 text-amber-300" />
-                            <span>Premium</span>
-                          </span>
-                        ) : tmpl.tier === 'BASIC' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-[10px]">
-                            Basic
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
-                            Miễn phí
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Secondary Subtitle */}
-                    <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
-                      {templateSubtitle}
-                    </p>
-
-                    {/* Metadata bar: Category & Likes */}
-                    <div className="flex items-center justify-between text-[11px] text-stone-400 dark:text-stone-500 pt-1 border-t border-stone-200/50 dark:border-stone-800">
-                      <span className="capitalize">
-                        {tmpl.category === 'wedding'
-                          ? 'Thiệp cưới'
-                          : tmpl.category === 'birthday'
-                          ? 'Sinh nhật'
-                          : tmpl.category === 'graduation'
-                          ? 'Tốt nghiệp'
-                          : 'Sự kiện'}
-                      </span>
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex items-center gap-1">
-                          <Heart className={`w-3 h-3 ${isLiked ? 'text-rose-500 fill-rose-500' : ''}`} />
-                          {likeCount}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Eye className="w-3 h-3" />
-                          {tmpl.views >= 1000 ? `${(tmpl.views / 1000).toFixed(1)}k` : tmpl.views}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {filteredTemplates.map((tmpl, idx) => (
+              <CatalogPhoneCard
+                key={tmpl.id}
+                tmpl={tmpl}
+                idx={idx}
+                isLiked={!!likedMap[tmpl.id]}
+                onToggleLike={() => toggleLike(tmpl.id)}
+                onOpenPreview={() => setSelectedTemplate(tmpl)}
+              />
+            ))}
           </div>
         )}
 
@@ -647,6 +524,264 @@ export default function TemplatesCatalogPage() {
         isLiked={selectedTemplate ? !!likedMap[selectedTemplate.id] : false}
         onToggleLike={() => selectedTemplate && toggleLike(selectedTemplate.id)}
       />
+    </div>
+  );
+}
+
+function CatalogPhoneCard({
+  tmpl,
+  idx,
+  isLiked,
+  onToggleLike,
+  onOpenPreview,
+}: {
+  tmpl: CatalogTemplate;
+  idx: number;
+  isLiked: boolean;
+  onToggleLike: () => void;
+  onOpenPreview: () => void;
+}) {
+  const viewportRef = React.useRef<HTMLDivElement>(null);
+  const [isHovered, setIsHovered] = useState(false);
+  const [hasLongThumb, setHasLongThumb] = useState(false);
+  const [viewportW, setViewportW] = useState(258);
+  const [livePreset, setLivePreset] = useState<CachedStudioPreset | null>(() =>
+    getCachedStudioPresetSync(tmpl.slug || tmpl.id) ?? null
+  );
+
+  const likeCount = tmpl.likes + (isLiked ? 1 : 0);
+  const templateCode = tmpl.code || `Mẫu ${String(idx + 1).padStart(2, '0')}`;
+  const templateSubtitle = tmpl.subtitle || tmpl.name.replace(/^Mẫu\s*\d+\s*[-—:]\s*/i, '');
+
+  const handleMouseEnter = () => {
+    setIsHovered(true);
+    if (viewportRef.current) {
+      setViewportW(viewportRef.current.clientWidth || 258);
+    }
+    if (!hasLongThumb && !livePreset) {
+      fetchStudioPresetCached(tmpl.slug || tmpl.id).then((preset) => {
+        if (preset) setLivePreset(preset);
+      });
+    }
+  };
+
+  const handleMouseLeave = () => {
+    setIsHovered(false);
+    if (viewportRef.current) {
+      viewportRef.current.scrollTop = 0;
+    }
+  };
+
+  // Smooth full-card vertical auto-scroll while hovered (without blur veil or will-change VRAM bloat)
+  useEffect(() => {
+    const container = viewportRef.current;
+    if (!isHovered || !container) return;
+
+    let rafId = 0;
+    let lastTs = performance.now();
+    let currentPos = container.scrollTop;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+      if (maxScroll > 16) {
+        const speedPxPerSec = Math.max(115, Math.min(260, maxScroll / 9.5));
+        currentPos = Math.min(maxScroll, currentPos + speedPxPerSec * dt);
+        container.scrollTop = currentPos;
+        if (currentPos < maxScroll) {
+          rafId = requestAnimationFrame(tick);
+        }
+      } else {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const startTimer = window.setTimeout(() => {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }, 120);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [isHovered, livePreset, hasLongThumb]);
+
+  const showLiveScroller = isHovered && !hasLongThumb && Boolean(livePreset?.elements?.length);
+
+  return (
+    <div
+      className="group flex flex-col items-center"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      {/* Realistic Smartphone Chassis Frame */}
+      <div className="relative w-full max-w-[285px] mx-auto rounded-[2.8rem] p-2.5 sm:p-3 bg-gradient-to-b from-[#24242a] via-[#15151a] to-[#0a0a0d] border-[2px] border-[#363642] shadow-xl group-hover:shadow-2xl group-hover:border-rose-500/40 group-hover:-translate-y-1.5 transition-all duration-300">
+        <div className="absolute -left-[3px] top-20 w-[3px] h-7 bg-stone-600 rounded-l-xs" />
+        <div className="absolute -left-[3px] top-30 w-[3px] h-7 bg-stone-600 rounded-l-xs" />
+        <div className="absolute -right-[3px] top-24 w-[3px] h-10 bg-stone-600 rounded-r-xs" />
+
+        {/* Top Dynamic Island */}
+        <div className="w-20 h-3.5 bg-black rounded-full mx-auto mb-2 flex items-center justify-center gap-1.5 shadow-inner">
+          <div className="w-1.5 h-1.5 rounded-full bg-stone-800" />
+          <div className="w-1 h-1 rounded-full bg-blue-950/80" />
+        </div>
+
+        {/* Inner Smartphone Screen (9:16 aspect ratio) */}
+        <div
+          onClick={onOpenPreview}
+          className="relative aspect-[9/16] w-full rounded-[2.1rem] overflow-hidden bg-stone-100 dark:bg-stone-900 cursor-pointer shadow-inner"
+        >
+          {/* Scrollable Card Viewport */}
+          <div
+            ref={viewportRef}
+            className="w-full h-full overflow-hidden relative"
+          >
+            {showLiveScroller && livePreset ? (
+              <StudioPresetLiveView
+                canvas={livePreset.config}
+                elements={livePreset.elements}
+                viewportWidth={viewportW}
+                interactive={false}
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={tmpl.longThumbnail}
+                alt={tmpl.name}
+                loading="lazy"
+                decoding="async"
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth > 0) {
+                    setHasLongThumb(img.naturalHeight / img.naturalWidth >= 2.5);
+                  }
+                }}
+                onError={(e) => {
+                  if (!e.currentTarget.src.endsWith('/assets/uploads/thumbnails/thiep-cuoi-165.png')) {
+                    e.currentTarget.src = '/assets/uploads/thumbnails/thiep-cuoi-165.png';
+                  }
+                }}
+                className={`w-full block ${
+                  hasLongThumb ? 'h-auto object-top' : 'h-full object-cover object-top'
+                }`}
+              />
+            )}
+          </div>
+
+          {/* Floating Status / Draft & Live Scroll Pill */}
+          <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 items-start pointer-events-none">
+            {tmpl.isPublished === false && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-stone-900/90 text-amber-300 font-bold text-[9px] shadow-sm border border-amber-500/40">
+                Bản nháp
+              </span>
+            )}
+            {isHovered && (hasLongThumb || showLiveScroller) && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-950/75 text-white text-[9px] font-semibold backdrop-blur-xs shadow-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Đang cuộn toàn thiệp
+              </span>
+            )}
+          </div>
+
+          {/* Floating Like Button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleLike();
+            }}
+            title="Yêu thích mẫu này"
+            className="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-black/45 hover:bg-black/75 backdrop-blur-md text-white flex items-center justify-center transition-all active:scale-90"
+          >
+            <Heart
+              className={`w-3.5 h-3.5 transition-colors ${
+                isLiked ? 'text-rose-500 fill-rose-500 scale-110' : 'text-white'
+              }`}
+            />
+          </button>
+
+          {/* Clean Bottom Gradient Action Dock (never obscures or blurs the scrolling card above) */}
+          <div className="absolute inset-x-0 bottom-0 pt-10 pb-3 px-3 bg-gradient-to-t from-stone-950/95 via-stone-950/75 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center gap-2 z-20 pointer-events-none group-hover:pointer-events-auto">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenPreview();
+              }}
+              className="flex-1 py-2 px-2.5 rounded-xl bg-white hover:bg-stone-100 text-rose-950 font-bold text-[11px] shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
+            >
+              <Eye className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              <span>Xem trực tiếp</span>
+            </button>
+
+            <Link
+              href={`/editor/studio?template=${encodeURIComponent(tmpl.slug || tmpl.id)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex-1 py-2 px-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
+            >
+              <span>Dùng mẫu</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Underneath Phone Information */}
+      <div className="w-full max-w-[285px] mt-3.5 px-1 space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <h3
+            onClick={onOpenPreview}
+            className="font-serif font-bold text-base text-stone-900 dark:text-stone-100 truncate hover:text-rose-600 cursor-pointer tracking-wide"
+            title={tmpl.name}
+          >
+            {templateCode}
+          </h3>
+          <div>
+            {tmpl.tier === 'PREMIUM' ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#7a1b2e] text-rose-100 font-bold text-[10px] shadow-xs tracking-wider">
+                <Crown className="w-2.5 h-2.5 text-amber-300" />
+                <span>Premium</span>
+              </span>
+            ) : tmpl.tier === 'BASIC' ? (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-[10px]">
+                Basic
+              </span>
+            ) : (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
+                Miễn phí
+              </span>
+            )}
+          </div>
+        </div>
+
+        <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
+          {templateSubtitle}
+        </p>
+
+        <div className="flex items-center justify-between text-[11px] text-stone-400 dark:text-stone-500 pt-1 border-t border-stone-200/50 dark:border-stone-800">
+          <span className="capitalize">
+            {tmpl.category === 'wedding'
+              ? 'Thiệp cưới'
+              : tmpl.category === 'birthday'
+              ? 'Sinh nhật'
+              : tmpl.category === 'graduation'
+              ? 'Tốt nghiệp'
+              : 'Sự kiện'}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="flex items-center gap-1">
+              <Heart className={`w-3 h-3 ${isLiked ? 'text-rose-500 fill-rose-500' : ''}`} />
+              {likeCount}
+            </span>
+            <span className="flex items-center gap-1">
+              <Eye className="w-3 h-3" />
+              {tmpl.views >= 1000 ? `${(tmpl.views / 1000).toFixed(1)}k` : tmpl.views}
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

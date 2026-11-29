@@ -23,12 +23,15 @@ export default function HomePage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans selection:bg-rose-500 selection:text-white">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans">
       {/* 1. NAVBAR */}
       <nav className="fixed top-0 inset-x-0 h-16 bg-white/80 dark:bg-stone-900/80 backdrop-blur-md border-b border-stone-200/60 dark:border-stone-800 z-50">
         <div className="max-w-7xl mx-auto px-6 h-full flex items-center justify-between">
           <Link href="/" className="font-serif text-2xl font-bold text-rose-600 flex items-center gap-2">
-            <span>💍 LoveStory</span>
+            <div className="w-8 h-8 rounded-xl bg-rose-600 flex items-center justify-center shadow-sm">
+              <Heart className="w-4 h-4 text-white fill-white" />
+            </div>
+            <span>LoveStory</span>
           </Link>
 
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-stone-600 dark:text-stone-300">
@@ -224,71 +227,73 @@ export default function HomePage() {
           {/* Free */}
           <div className="p-8 rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-md flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <h3 className="text-xl font-bold font-serif">Gói Dùng Thử</h3>
+              <h3 className="text-xl font-bold font-serif">Gói Miễn Phí</h3>
               <div className="text-3xl font-bold">0đ</div>
-              <p className="text-xs text-stone-500">Tự do trải nghiệm đầy đủ các công cụ thiết kế</p>
+              <p className="text-xs text-stone-500 dark:text-stone-400">Trải nghiệm thiết kế và xuất bản thiệp cưới cơ bản</p>
               <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-300 pt-4 border-t border-stone-100 dark:border-stone-800">
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Tạo 1 thiệp cưới</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Tối đa 6 ảnh kỷ niệm</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Nhạc nền có sẵn</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Lưu trữ 3 tháng</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Tối đa 300 lượt xem công khai</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Lưu trữ mở công khai 30 ngày</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Tự động Backup lưu kho thêm 30 ngày</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Đầy đủ tiện ích Lịch, Đếm ngược, Bản đồ</li>
               </ul>
             </div>
             <Link
-              href="/editor"
+              href="/editor/studio"
               className="w-full py-3 rounded-xl border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-xs font-semibold text-center transition-colors block"
             >
               Trải Nghiệm Miễn Phí
             </Link>
           </div>
 
-          {/* Premium (Featured) */}
-          <div className="relative p-8 rounded-3xl bg-gradient-to-b from-rose-900 to-[#3f0c15] text-white shadow-2xl border-2 border-rose-500 flex flex-col justify-between space-y-6 scale-105">
-            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-amber-400 text-stone-900 text-[11px] font-bold tracking-wider uppercase shadow-md">
-              Khuyên Dùng • Phổ Biến Nhất
-            </div>
-            <div className="space-y-4 pt-2">
-              <h3 className="text-xl font-bold font-serif">Gói VIP Điện Ảnh</h3>
+          {/* Chuẩn 1 Năm */}
+          <div className="p-8 rounded-3xl bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-900/60 shadow-lg flex flex-col justify-between space-y-6">
+            <div className="space-y-4">
+              <h3 className="text-xl font-bold font-serif">Gói Chuẩn 1 Năm</h3>
               <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-bold font-serif text-amber-300">199.000đ</span>
-                <span className="text-xs text-stone-300 line-through">450.000đ</span>
+                <span className="text-4xl font-bold font-serif text-rose-600 dark:text-rose-400">50.000đ</span>
+                <span className="text-xs text-stone-500 dark:text-stone-400">/ 365 ngày</span>
               </div>
-              <p className="text-xs text-stone-200">Trọn bộ tính năng scrollytelling điện ảnh</p>
-              <ul className="space-y-2.5 text-xs text-stone-200 pt-4 border-t border-rose-800">
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400" /> Mở khóa tất cả 4 mẫu giao diện</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400" /> Không giới hạn ảnh gallery</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400" /> Tự tải nhạc MP3 tùy chọn</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400" /> Hộp mừng cưới VietQR tự động</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400" /> Cá nhân hóa link từng khách mời</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400" /> Lưu trữ vĩnh viễn (Kỷ niệm ngày cưới)</li>
+              <p className="text-xs text-stone-500 dark:text-stone-400">Phù hợp trọn vẹn cho đám cưới không lo giới hạn khách xem</p>
+              <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-300 pt-4 border-t border-stone-100 dark:border-stone-800">
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Không giới hạn lượt xem thiệp</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Lưu trữ công khai trọn vẹn 1 năm (365 ngày)</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> RSVP phản hồi tham dự &amp; Hộp mừng cưới VietQR</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Mua lẻ Template VIP chỉ 30.000đ / mẫu trọn đời</li>
               </ul>
             </div>
             <Link
-              href="/editor"
-              className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-stone-900 text-xs font-bold text-center transition-transform active:scale-95 shadow-lg block"
+              href="/templates"
+              className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold text-center transition-colors shadow-sm block"
             >
-              Chọn Gói Này &amp; Bắt Đầu
+              Chọn Mẫu &amp; Thiết Kế
             </Link>
           </div>
 
-          {/* B2B Studio Partner */}
-          <div className="p-8 rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-md flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <h3 className="text-xl font-bold font-serif">Đối Tác Studio Cưới</h3>
-              <div className="text-3xl font-bold">Liên Hệ</div>
-              <p className="text-xs text-stone-500">Dành cho Studio áo cưới &amp; Wedding Planner</p>
-              <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-300 pt-4 border-t border-stone-100 dark:border-stone-800">
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Tài khoản đại lý xuất thiệp sỉ</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Đóng logo riêng của Studio</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Tên miền tùy chỉnh riêng</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Hỗ trợ kỹ thuật 24/7</li>
+          {/* VIP Trọn Đời (Featured) */}
+          <div className="relative p-8 rounded-3xl bg-gradient-to-b from-rose-900 to-[#3f0c15] text-white shadow-2xl border-2 border-rose-500 flex flex-col justify-between space-y-6 md:scale-105">
+            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-bold tracking-wider uppercase shadow-md whitespace-nowrap">
+              Khuyên Dùng • VIP Trọn Đời
+            </div>
+            <div className="space-y-4 pt-2">
+              <h3 className="text-xl font-bold font-serif">Gói VIP Trọn Đời</h3>
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-bold font-serif text-amber-300">200.000đ</span>
+                <span className="text-xs text-rose-200">/ vĩnh viễn</span>
+              </div>
+              <p className="text-xs text-rose-100">Lưu giữ kỷ niệm cưới vĩnh viễn &amp; mở khóa toàn bộ kho VIP</p>
+              <ul className="space-y-2.5 text-xs text-rose-100 pt-4 border-t border-rose-800">
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Mở khóa toàn bộ kho template VIP</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Không giới hạn lượt xem vĩnh viễn</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Lưu trữ trọn đời (Kỷ niệm ngày cưới)</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Cá nhân hóa link mời đích danh &amp; nhạc MP3 riêng</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Đầy đủ VietQR, RSVP &amp; Sổ lưu bút vĩnh viễn</li>
               </ul>
             </div>
             <Link
-              href="/editor"
-              className="w-full py-3 rounded-xl border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-xs font-semibold text-center transition-colors block"
+              href="/editor/studio"
+              className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold text-center transition-transform active:scale-95 shadow-lg block"
             >
-              Đăng Ký Đối Tác
+              Nâng Cấp VIP &amp; Bắt Đầu
             </Link>
           </div>
         </div>
@@ -298,7 +303,10 @@ export default function HomePage() {
       <footer className="border-t border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 py-12 px-6">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-stone-500">
           <div className="flex items-center gap-2 font-serif text-lg font-bold text-rose-600">
-            <span>💍 LoveStory</span>
+            <div className="w-6 h-6 rounded-lg bg-rose-600 flex items-center justify-center">
+              <Heart className="w-3.5 h-3.5 text-white fill-white" />
+            </div>
+            <span>LoveStory</span>
           </div>
           <p>© 2026 LoveStory Platform. Tất cả các quyền được bảo lưu.</p>
           <div className="flex items-center gap-4">

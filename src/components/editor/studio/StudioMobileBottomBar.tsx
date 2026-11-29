@@ -24,10 +24,14 @@ import {
   FlipHorizontal,
   FolderOpen,
   Eye,
+  Crop,
+  UserCheck,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
+import { useAuth } from '@/context/AuthContext';
 
 export default function StudioMobileBottomBar() {
+  const { isAdmin } = useAuth();
   const {
     elements,
     selectedId,
@@ -38,6 +42,12 @@ export default function StudioMobileBottomBar() {
     bringToFront,
     sendToBack,
     setActiveMobileSheet,
+    croppingElementId,
+    setCroppingElementId,
+    setProfileModalOpen,
+    setAiDesignerModalOpen,
+    promoteImageToCardBackground,
+    weddingProfile,
   } = useStudioStore();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -76,7 +86,7 @@ export default function StudioMobileBottomBar() {
   };
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 shadow-2xl safe-area-bottom select-none">
+    <div className="md:hidden shrink-0 w-full z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 shadow-2xl safe-area-bottom select-none">
       <input
         type="file"
         ref={fileInputRef}
@@ -105,8 +115,32 @@ export default function StudioMobileBottomBar() {
             className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs hover:bg-stone-200 active:scale-95 transition-all"
           >
             <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
-            <span>Đổi ảnh</span>
+            <span>Thay ảnh</span>
           </button>
+
+          {/* Wedding Profile Quick Fill */}
+          <button
+            onClick={() => setProfileModalOpen(true)}
+            className={`flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl font-semibold text-xs active:scale-95 transition-all ${
+              weddingProfile.isLinked
+                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5 text-rose-500" />
+            <span>Hồ sơ cưới</span>
+          </button>
+
+          {/* AI Designer (Admin-only) */}
+          {isAdmin && (
+            <button
+              onClick={() => setAiDesignerModalOpen(true)}
+              className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-semibold text-xs active:scale-95 transition-all"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-purple-500" />
+              <span>AI Thiết kế</span>
+            </button>
+          )}
 
           {/* Add Text */}
           <button
@@ -258,6 +292,18 @@ export default function StudioMobileBottomBar() {
                 </button>
 
                 <button
+                  onClick={() => setActiveMobileSheet('crop')}
+                  className={`flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold text-xs border active:scale-95 ${
+                    croppingElementId === selectedEl.id
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
+                  }`}
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  <span>Căn khung</span>
+                </button>
+
+                <button
                   onClick={() => {
                     updateElement(
                       selectedEl.id,
@@ -289,6 +335,12 @@ export default function StudioMobileBottomBar() {
                   className="flex-shrink-0 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-medium active:scale-95"
                 >
                   <span>Bo góc: {selectedEl.borderRadius ?? 0}</span>
+                </button>
+                <button
+                  onClick={() => promoteImageToCardBackground(selectedEl.id)}
+                  className="flex-shrink-0 px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold active:scale-95"
+                >
+                  <span>Làm nền</span>
                 </button>
               </>
             )}
@@ -364,9 +416,15 @@ export default function StudioMobileBottomBar() {
             </button>
           </div>
 
-          {/* DONE BUTTON (Deselects element & returns to scroll mode) */}
+          {/* DONE BUTTON (Exits crop mode or deselects element & returns to scroll mode) */}
           <button
-            onClick={() => selectElement(null)}
+            onClick={() => {
+              if (croppingElementId === selectedEl.id) {
+                setCroppingElementId(null);
+              } else {
+                selectElement(null);
+              }
+            }}
             className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-95 transition-transform"
             title="Hoàn tất và quay lại chế độ cuộn"
           >

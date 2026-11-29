@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Send, CheckCircle2, Users, CalendarCheck } from 'lucide-react';
 import { WeddingEvent } from '@/types/wedding';
+import { formatDateVietnamese } from '@/lib/utils';
 
 interface Props {
   events: WeddingEvent[];
@@ -183,7 +184,7 @@ export default function RSVPForm({ events, initialGuestName = '', onRSVPSubmit }
             >
               {events.map((ev) => (
                 <option key={ev.id} value={ev.title}>
-                  {ev.title} ({ev.time} - {ev.date})
+                  {ev.title} ({ev.time} • {formatDateVietnamese(ev.date)})
                 </option>
               ))}
               <option value="TiecCacBen">Tham dự đầy đủ</option>

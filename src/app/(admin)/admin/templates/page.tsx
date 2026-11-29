@@ -2,26 +2,27 @@ import React from 'react';
 import fs from 'fs';
 import path from 'path';
 import prisma from '@/lib/prisma';
-import { getAllCatalogTemplates, getTrashedTemplates } from '@/lib/templatesService';
+import { getAllCatalogTemplatesAsync, getTrashedTemplatesAsync } from '@/lib/templatesService';
 import TemplatesManagerClient from './TemplatesManagerClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminTemplatesPage() {
-  const dbTemplates = await prisma.template.findMany({
-    orderBy: { displayOrder: 'asc' },
-    include: {
-      sites: {
-        select: { id: true },
+  const [dbTemplates, catalogTemplates, trashedTemplates] = await Promise.all([
+    prisma.template.findMany({
+      orderBy: { displayOrder: 'asc' },
+      include: {
+        sites: {
+          select: { id: true },
+        },
+        purchases: {
+          select: { id: true },
+        },
       },
-      purchases: {
-        select: { id: true },
-      },
-    },
-  });
-
-  const catalogTemplates = getAllCatalogTemplates();
-  const trashedTemplates = getTrashedTemplates();
+    }),
+    getAllCatalogTemplatesAsync(),
+    getTrashedTemplatesAsync(),
+  ]);
 
   // Load harvested templates summary index (streamlined preview data to keep RSC payload ultra-light)
   let harvestedTemplates: any[] = [];

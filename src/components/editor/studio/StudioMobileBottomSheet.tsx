@@ -19,11 +19,21 @@ import {
   Trash2,
   Sliders,
   Play,
+  Crop,
+  RotateCcw,
+  Lock,
+  Unlock,
+  Group,
+  Ungroup,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
-import { STUDIO_FONTS, resolveFontFamily } from '@/lib/studioFonts';
+import { STUDIO_FONTS, resolveFontFamily, loadCustomFontFile } from '@/lib/studioFonts';
+import { ENTRANCE_ANIMATION_OPTIONS, CONTINUOUS_ANIMATION_OPTIONS } from '@/lib/studioElementRenderHelpers';
 import { GRAPHICS_CATALOG } from '@/data/graphicsCatalog';
 import StudioColorPalette from './StudioColorPalette';
+import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
+import { ALBUM_LAYOUT_OPTIONS, ALBUM_PHOTO_EFFECT_OPTIONS } from './StudioAlbumGallery';
+import { VIDEO_STYLE_OPTIONS } from './StudioVideoPlayer';
 import { WEDDING_TEXT_TEMPLATES } from '@/data/weddingTextTemplates';
 import StudioPreviewModal from './StudioPreviewModal';
 import {
@@ -46,6 +56,10 @@ export default function StudioMobileBottomSheet() {
   const {
     elements,
     selectedId,
+    selectedIds,
+    selectElement,
+    ungroupSelectedElements,
+    setElementsLocked,
     activeMobileSheet,
     setActiveMobileSheet,
     updateElement,
@@ -59,6 +73,7 @@ export default function StudioMobileBottomSheet() {
     setCanvasBackground,
     setFallingEffect,
     triggerPreviewAnim,
+    setCroppingElementId,
   } = useStudioStore();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -126,13 +141,18 @@ export default function StudioMobileBottomSheet() {
   ];
 
   const FALLING_EFFECT_OPTIONS: { id: any; name: string; icon: string }[] = [
-    { id: 'snow', name: 'Tuyết', icon: '❄️' },
-    { id: 'hearts', name: 'Trái tim', icon: '❤️' },
     { id: 'petals', name: 'Hoa đào', icon: '🌸' },
-    { id: 'stars', name: 'Sao vàng', icon: '⭐' },
-    { id: 'confetti', name: 'Pháo giấy', icon: '🎉' },
-    { id: 'butterfly', name: 'Bướm', icon: '🦋' },
-    { id: 'heart-snow', name: 'Tim và tuyết', icon: '💖❄️' },
+    { id: 'rose-petals', name: 'Hoa hồng', icon: '🌹' },
+    { id: 'gold-leaf', name: 'Vàng lá', icon: '✨' },
+    { id: 'fireflies', name: 'Bokeh sáng', icon: '🌟' },
+    { id: 'eucalyptus', name: 'Lá xanh', icon: '🌿' },
+    { id: 'snow', name: 'Tuyết pha lê', icon: '❄️' },
+    { id: 'hearts', name: 'Trái tim', icon: '❤️' },
+    { id: 'stars', name: 'Bụi sao', icon: '⭐' },
+    { id: 'bubbles', name: 'Bong bóng', icon: '🫧' },
+    { id: 'confetti', name: 'Ruy băng', icon: '🎊' },
+    { id: 'butterfly', name: 'Bướm lụa', icon: '🦋' },
+    { id: 'heart-snow', name: 'Tim & Tuyết', icon: '💖❄️' },
   ];
 
   // All template image elements on the canvas
@@ -160,14 +180,15 @@ export default function StudioMobileBottomSheet() {
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          className="relative pointer-events-auto w-full bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 flex flex-col max-h-[75vh] overflow-hidden safe-area-bottom select-none"
+          className="relative pointer-events-auto w-full bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 flex flex-col max-h-[54vh] overflow-hidden safe-area-bottom select-none"
         >
           {/* Grab Bar */}
-          <div className="w-12 h-1.5 bg-stone-300 dark:bg-stone-700 rounded-full mx-auto my-2.5 shrink-0" />
+          <div className="w-10 h-1 bg-stone-300 dark:bg-stone-700 rounded-full mx-auto my-2 shrink-0" />
 
           {/* Sheet Header */}
-          <div className="flex items-center justify-between px-5 pb-3 border-b border-stone-100 dark:border-stone-800 shrink-0">
+          <div className="flex items-center justify-between px-4 pb-2.5 border-b border-stone-100 dark:border-stone-800 shrink-0">
             <h3 className="font-bold text-sm text-stone-900 dark:text-white capitalize">
+              {activeMobileSheet === 'crop' && 'Căn chỉnh ảnh trong khung'}
               {activeMobileSheet === 'edit-text' && 'Chỉnh sửa nội dung chữ'}
               {activeMobileSheet === 'font' && 'Chọn phông chữ đám cưới'}
               {activeMobileSheet === 'fontSize' && 'Cỡ chữ & Kiểu dáng'}
@@ -190,7 +211,152 @@ export default function StudioMobileBottomSheet() {
           </div>
 
           {/* Sheet Body with Scroll */}
-          <div className="p-4 overflow-y-auto max-h-[65vh] space-y-4 text-xs text-stone-800 dark:text-stone-200">
+          <div className="p-4 overflow-y-auto max-h-[44vh] space-y-4 text-xs text-stone-800 dark:text-stone-200">
+            {/* =========================================================================
+                0. IN-FRAME IMAGE CROP / PAN SHEET (MOBILE FIRST)
+            ========================================================================= */}
+            {activeMobileSheet === 'crop' && selectedEl && selectedEl.type === 'image' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCroppingElementId(selectedEl.id);
+                      close();
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-rose-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95"
+                  >
+                    <Crop className="w-3.5 h-3.5" />
+                    <span>Kéo trực tiếp trên ảnh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateElement(
+                        selectedEl.id,
+                        { imageZoom: 100, imagePosX: 50, imagePosY: 50 },
+                        true
+                      )
+                    }
+                    className="py-2.5 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Về mặc định</span>
+                  </button>
+                </div>
+
+                {/* Zoom slider */}
+                <div className="p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 space-y-2.5">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold">Thu phóng ảnh</span>
+                      <span className="font-mono font-bold text-rose-600">{selectedEl.imageZoom ?? 100}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={100}
+                      max={250}
+                      step={5}
+                      value={selectedEl.imageZoom ?? 100}
+                      onChange={(e) => updateElement(selectedEl.id, { imageZoom: Number(e.target.value) }, true)}
+                      className="w-full accent-rose-500 h-1.5"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px] text-stone-500">
+                        <span>Vị trí ngang</span>
+                        <span className="font-mono">{selectedEl.imagePosX ?? 50}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={selectedEl.imagePosX ?? 50}
+                        onChange={(e) => updateElement(selectedEl.id, { imagePosX: Number(e.target.value) }, true)}
+                        className="w-full accent-rose-500 h-1"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px] text-stone-500">
+                        <span>Vị trí dọc</span>
+                        <span className="font-mono">{selectedEl.imagePosY ?? 50}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={selectedEl.imagePosY ?? 50}
+                        onChange={(e) => updateElement(selectedEl.id, { imagePosY: Number(e.target.value) }, true)}
+                        className="w-full accent-rose-500 h-1"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Fit mode & Flip & Blur */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'cover' as const, label: 'Lấp khung' },
+                    { id: 'contain' as const, label: 'Nguyên ảnh' },
+                    { id: 'fill' as const, label: 'Kéo dãn' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => updateElement(selectedEl.id, { objectFit: m.id }, true)}
+                      className={`py-2 rounded-xl border text-[11px] font-semibold ${
+                        (selectedEl.objectFit || 'cover') === m.id
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateElement(selectedEl.id, { flipX: !selectedEl.flipX }, true)}
+                    className={`py-2 rounded-xl border text-[11px] font-semibold ${
+                      selectedEl.flipX ? 'bg-stone-900 text-white border-stone-900' : 'bg-stone-50 border-stone-200 text-stone-700'
+                    }`}
+                  >
+                    Lật ngang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateElement(selectedEl.id, { flipY: !selectedEl.flipY }, true)}
+                    className={`py-2 rounded-xl border text-[11px] font-semibold ${
+                      selectedEl.flipY ? 'bg-stone-900 text-white border-stone-900' : 'bg-stone-50 border-stone-200 text-stone-700'
+                    }`}
+                  >
+                    Lật dọc
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold">Làm mờ (px)</span>
+                    <span className="font-mono">{selectedEl.filter?.blur ?? 0}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={20}
+                    value={selectedEl.filter?.blur ?? 0}
+                    onChange={(e) =>
+                      updateElement(selectedEl.id, { filter: { ...selectedEl.filter, blur: Number(e.target.value) } }, true)
+                    }
+                    className="w-full accent-rose-500 h-1.5"
+                  />
+                </div>
+              </div>
+            )}
+
             {/* =========================================================================
                 1. EDIT TEXT SHEET
             ========================================================================= */}
@@ -239,11 +405,28 @@ export default function StudioMobileBottomSheet() {
               <div className="space-y-1.5">
                 {STUDIO_FONTS.map((font) => {
                   const fontVal = font.name === 'Mặc định (Sans)' ? 'sans-serif' : font.name;
-                  const isSelected = (selectedEl.fontFamily || 'sans-serif') === fontVal;
+                  const isSelected =
+                    (selectedEl.fontFamily || 'sans-serif') === fontVal ||
+                    resolveFontFamily(selectedEl.fontFamily) === resolveFontFamily(fontVal);
                   return (
                     <button
                       key={font.id}
-                      onClick={() => updateElement(selectedEl.id, { fontFamily: fontVal }, true)}
+                      type="button"
+                      onClick={() => {
+                        if (font.fileUrl) {
+                          loadCustomFontFile(font.name, font.fileUrl).catch(() => {});
+                        } else if (font.googleFont && typeof document !== 'undefined') {
+                          const linkId = `google-font-${font.id}`;
+                          if (!document.getElementById(linkId)) {
+                            const link = document.createElement('link');
+                            link.id = linkId;
+                            link.rel = 'stylesheet';
+                            link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(font.googleFont)}:wght@400;600;700&display=swap`;
+                            document.head.appendChild(link);
+                          }
+                        }
+                        updateElement(selectedEl.id, { fontFamily: fontVal }, true);
+                      }}
                       className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
                         isSelected
                           ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/40 text-rose-600 font-bold shadow-xs'
@@ -336,14 +519,126 @@ export default function StudioMobileBottomSheet() {
                     </div>
                   )}
                 </div>
+
+                {/* Ép kim & Hiệu ứng chữ nghệ thuật cho khách hàng Mobile */}
+                <div className="pt-3 border-t border-stone-200 dark:border-stone-800 space-y-2">
+                  <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 block">
+                    Ép kim &amp; Hiệu ứng chữ
+                  </span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[
+                      { id: 'none', label: 'Tắt' },
+                      { id: 'gold', label: 'Gold' },
+                      { id: 'rosegold', label: 'Vàng hồng' },
+                      { id: 'champagne', label: 'Champagne' },
+                      { id: 'emerald', label: 'Ngọc lục bảo' },
+                      { id: 'silver', label: 'Ánh bạc' },
+                      { id: 'pearl', label: 'Ngọc trai' },
+                      { id: 'crimson', label: 'Đỏ nhung' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => updateElement(selectedEl.id, { foilEffect: f.id as any }, true)}
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-semibold border truncate ${
+                          (selectedEl.foilEffect || 'none') === f.id
+                            ? 'border-rose-600 bg-rose-600 text-white'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 pt-1">
+                    {[
+                      { id: 'none', label: 'Thường' },
+                      { id: 'neon', label: 'Phát sáng Neon' },
+                      { id: 'shadow-3d', label: 'Nổi khối 3D' },
+                      { id: 'outline', label: 'Viền rỗng' },
+                      { id: 'gradient-sunset', label: 'Chuyển sắc Đào' },
+                      { id: 'letterpress', label: 'Dập chìm' },
+                    ].map((fx) => (
+                      <button
+                        key={fx.id}
+                        type="button"
+                        onClick={() => updateElement(selectedEl.id, { textEffect: fx.id as any }, true)}
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-semibold border truncate ${
+                          (selectedEl.textEffect || 'none') === fx.id
+                            ? 'border-stone-900 bg-stone-900 text-white dark:bg-rose-600 dark:border-rose-600'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900'
+                        }`}
+                      >
+                        {fx.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
             {/* =========================================================================
-                4. COLOR PICKER SHEET (VỚI BẢNG MÀU ĐỒNG BỘ & MÀU VỪA DÙNG)
+                4. COLOR PICKER SHEET (VỚI BẢNG MÀU ĐỒNG BỘ & ẢNH NỀN TRONG HÌNH DẠNG)
             ========================================================================= */}
             {activeMobileSheet === 'color' && selectedEl && (
               <div className="space-y-3">
+                {selectedEl.type === 'shape' && selectedEl.shapeType !== 'line' && (
+                  <div className="p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-stone-700 dark:text-stone-200">
+                        Ảnh nền trong hình dạng
+                      </span>
+                      {selectedEl.src && (
+                        <button
+                          type="button"
+                          onClick={() => updateElement(selectedEl.id, { src: undefined, overlayOpacity: 0 }, true)}
+                          className="text-[10.5px] font-semibold text-rose-600"
+                        >
+                          Xóa ảnh
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <label className="px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-rose-600 text-white text-[11px] font-bold cursor-pointer">
+                        <span>Tải ảnh lên</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              if (typeof reader.result === 'string') {
+                                updateElement(selectedEl.id, { src: reader.result, objectFit: 'cover' }, true);
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                      </label>
+                      {[
+                        '/assets/wedding/samples/sample_01.jpg',
+                        '/assets/wedding/samples/sample_02.jpg',
+                        '/assets/wedding/samples/sample_03.jpg',
+                      ].map((sUrl) => (
+                        <button
+                          key={sUrl}
+                          type="button"
+                          onClick={() => updateElement(selectedEl.id, { src: sUrl, objectFit: 'cover' }, true)}
+                          className={`w-9 h-9 rounded-lg overflow-hidden border-2 ${
+                            selectedEl.src === sUrl ? 'border-rose-500' : 'border-stone-200'
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={sUrl} alt="" className="w-full h-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <StudioColorPalette
                   currentColor={
                     selectedEl.type === 'text'
@@ -459,6 +754,139 @@ export default function StudioMobileBottomSheet() {
             ========================================================================= */}
             {activeMobileSheet === 'widgetConfig' && selectedEl && selectedEl.type === 'widget' && (
               <div className="space-y-3">
+                {(selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-stone-500 block">Kiểu bố cục Album</label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {ALBUM_LAYOUT_OPTIONS.map((opt) => {
+                          const active = (selectedEl.widgetConfig?.layout || 'bento-spotlight') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                updateElement(
+                                  selectedEl.id,
+                                  { widgetConfig: { ...selectedEl.widgetConfig, layout: opt.id } },
+                                  true
+                                )
+                              }
+                              className={`p-2 rounded-xl border text-left text-xs font-medium ${
+                                active
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 font-bold'
+                                  : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-stone-500 block">Hiệu ứng ảnh Album</label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ALBUM_PHOTO_EFFECT_OPTIONS.map((fx) => {
+                          const active = (selectedEl.widgetConfig?.photoEffect || 'none') === fx.id;
+                          return (
+                            <button
+                              key={fx.id}
+                              type="button"
+                              onClick={() =>
+                                updateElement(
+                                  selectedEl.id,
+                                  { widgetConfig: { ...selectedEl.widgetConfig, photoEffect: fx.id } },
+                                  true
+                                )
+                              }
+                              className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium ${
+                                active
+                                  ? 'bg-rose-600 border-rose-600 text-white'
+                                  : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+                              }`}
+                            >
+                              {fx.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selectedEl.widgetType === 'video' && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Kiểu khung Video</label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {VIDEO_STYLE_OPTIONS.map((opt) => {
+                          const active = (selectedEl.widgetConfig?.style || 'cinema-frame') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                updateElement(
+                                  selectedEl.id,
+                                  { widgetConfig: { ...selectedEl.widgetConfig, style: opt.id } },
+                                  true
+                                )
+                              }
+                              className={`p-2 rounded-xl border text-left text-xs font-medium ${
+                                active
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 font-bold'
+                                  : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">
+                        Link YouTube / TikTok / Vimeo hoặc URL MP4
+                      </label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.videoUrl ?? ''}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, videoUrl: e.target.value },
+                          })
+                        }
+                        onBlur={(e) =>
+                          updateElement(
+                            selectedEl.id,
+                            { widgetConfig: { ...selectedEl.widgetConfig, videoUrl: e.target.value } },
+                            true
+                          )
+                        }
+                        placeholder="https://youtube.com/watch?v=..."
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề video</label>
+                      <input
+                        type="text"
+                        value={selectedEl.widgetConfig?.videoTitle ?? 'Our Wedding Film'}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            widgetConfig: { ...selectedEl.widgetConfig, videoTitle: e.target.value },
+                          })
+                        }
+                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 {selectedEl.widgetType === 'countdown' && (
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold text-stone-500 block">Câu đề tựa đếm ngược</label>
@@ -488,10 +916,10 @@ export default function StudioMobileBottomSheet() {
                       <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tháng / Năm</label>
                       <input
                         type="text"
-                        value={selectedEl.widgetConfig?.monthYear || 'Tháng 12 / 2026'}
+                        value={selectedEl.widgetConfig?.monthYear ?? 'Tháng 12 / 2026'}
                         onChange={(e) =>
                           updateElement(selectedEl.id, {
-                            widgetConfig: { ...selectedEl.widgetConfig, monthYear: e.target.value },
+                            widgetConfig: { ...selectedEl.widgetConfig, monthYear: e.target.value, syncWithProfile: false },
                           })
                         }
                         className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
@@ -506,7 +934,7 @@ export default function StudioMobileBottomSheet() {
                         value={selectedEl.widgetConfig?.selectedDay ?? 28}
                         onChange={(e) =>
                           updateElement(selectedEl.id, {
-                            widgetConfig: { ...selectedEl.widgetConfig, selectedDay: Number(e.target.value) },
+                            widgetConfig: { ...selectedEl.widgetConfig, selectedDay: Number(e.target.value), syncWithProfile: false },
                           }, true)
                         }
                         className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs font-mono outline-none"
@@ -669,14 +1097,73 @@ export default function StudioMobileBottomSheet() {
                     );
                   })}
                 </div>
+
+                <CanvasBackgroundImageControls />
               </div>
             )}
 
             {/* =========================================================================
                 9. LAYERS SHEET
             ========================================================================= */}
-            {activeMobileSheet === 'layers' && selectedEl && (
+            {activeMobileSheet === 'layers' && selectedEl && (() => {
+              const groupSiblings = selectedEl.groupId
+                ? elements.filter((item) => item.groupId === selectedEl.groupId)
+                : [];
+              const allGroupLocked =
+                groupSiblings.length > 0 && groupSiblings.every((item) => item.isLocked);
+
+              return (
               <div className="space-y-2">
+                <button
+                  onClick={() => {
+                    updateElement(selectedEl.id, { isLocked: !selectedEl.isLocked }, true);
+                    close();
+                  }}
+                  className={`w-full p-3 rounded-2xl border flex items-center gap-3 text-left font-medium ${
+                    selectedEl.isLocked
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200'
+                      : 'bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 border-stone-200 dark:border-stone-700'
+                  }`}
+                >
+                  {selectedEl.isLocked ? <Unlock className="w-4 h-4 text-amber-600" /> : <Lock className="w-4 h-4 text-stone-600" />}
+                  <span>{selectedEl.isLocked ? 'Mở khoá phần tử này' : 'Khoá phần tử này (chống kéo nhầm)'}</span>
+                </button>
+
+                {selectedEl.groupId && groupSiblings.length > 1 && (
+                  <div className="p-2.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2">
+                    <div className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5 px-1">
+                      <Group className="w-3.5 h-3.5" />
+                      <span>Đang thuộc Nhóm ({groupSiblings.length} phần tử)</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        onClick={() => {
+                          setElementsLocked(
+                            groupSiblings.map((item) => item.id),
+                            !allGroupLocked
+                          );
+                          close();
+                        }}
+                        className="py-2 px-2.5 rounded-xl bg-white dark:bg-stone-900 border border-indigo-200 dark:border-indigo-700 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 flex items-center justify-center gap-1"
+                      >
+                        {allGroupLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                        <span>{allGroupLocked ? 'Mở khoá nhóm' : 'Khoá cả nhóm'}</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          selectElement(selectedEl.id);
+                          ungroupSelectedElements();
+                          close();
+                        }}
+                        className="py-2 px-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-stone-700 dark:text-stone-300 flex items-center justify-center gap-1"
+                      >
+                        <Ungroup className="w-3.5 h-3.5" />
+                        <span>Rã nhóm</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <button
                   onClick={() => {
                     bringToFront(selectedEl.id);
@@ -721,7 +1208,8 @@ export default function StudioMobileBottomSheet() {
                   <span>Xóa phần tử khỏi thiệp</span>
                 </button>
               </div>
-            )}
+              );
+            })()}
 
             {/* =========================================================================
                 9B. ELEMENT ANIMATION SHEET
@@ -753,16 +1241,11 @@ export default function StudioMobileBottomSheet() {
                     }}
                     className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs font-medium"
                   >
-                    <option value="none">Không có</option>
-                    <option value="slide-up">Trượt lên (Slide Up)</option>
-                    <option value="slide-down">Trượt xuống (Slide Down)</option>
-                    <option value="slide-left">Trượt từ phải sang (Slide Left)</option>
-                    <option value="slide-right">Trượt từ trái sang (Slide Right)</option>
-                    <option value="zoom-in">Phóng to (Zoom In)</option>
-                    <option value="zoom-out">Thu nhỏ dần (Zoom Out)</option>
-                    <option value="fade-in">Mờ dần (Fade In)</option>
-                    <option value="rotate-in">Xoay vào (Rotate In)</option>
-                    <option value="bounce-in">Nảy vào (Bounce In)</option>
+                    {ENTRANCE_ANIMATION_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
 
                   {selectedEl.animation?.type && selectedEl.animation.type !== 'none' && (
@@ -791,8 +1274,8 @@ export default function StudioMobileBottomSheet() {
                         {
                           continuousAnimation: {
                             type: e.target.value as any,
-                            duration: selectedEl.continuousAnimation?.duration || 2.0,
-                            delay: selectedEl.continuousAnimation?.delay || 0.0,
+                            duration: selectedEl.continuousAnimation?.duration ?? 2.0,
+                            delay: selectedEl.continuousAnimation?.delay ?? 0.0,
                           },
                         },
                         true
@@ -800,11 +1283,65 @@ export default function StudioMobileBottomSheet() {
                     }
                     className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs font-medium"
                   >
-                    <option value="none">Không có</option>
-                    <option value="floating">Bồng bềnh lơ lửng (Floating)</option>
-                    <option value="heartbeat">Nhịp tim đập (Heartbeat)</option>
-                    <option value="wobble">Đung đưa nhẹ (Wobble)</option>
+                    {CONTINUOUS_ANIMATION_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-stone-500 font-medium">Thời gian (giây)</label>
+                      <input
+                        type="number"
+                        min={0.2}
+                        max={20}
+                        step="0.1"
+                        value={selectedEl.continuousAnimation?.duration ?? 2.0}
+                        onChange={(e) => {
+                          const parsed = parseFloat(e.target.value);
+                          updateElement(
+                            selectedEl.id,
+                            {
+                              continuousAnimation: {
+                                type: selectedEl.continuousAnimation?.type || 'floating',
+                                duration: Number.isFinite(parsed) ? Math.max(0.2, Math.min(20, parsed)) : 2.0,
+                                delay: selectedEl.continuousAnimation?.delay ?? 0.0,
+                              },
+                            },
+                            true
+                          );
+                        }}
+                        className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono font-medium text-center"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-stone-500 font-medium">Độ trễ (giây)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={30}
+                        step="0.1"
+                        value={selectedEl.continuousAnimation?.delay ?? 0.0}
+                        onChange={(e) => {
+                          const parsed = parseFloat(e.target.value);
+                          updateElement(
+                            selectedEl.id,
+                            {
+                              continuousAnimation: {
+                                type: selectedEl.continuousAnimation?.type || 'floating',
+                                duration: selectedEl.continuousAnimation?.duration ?? 2.0,
+                                delay: Number.isFinite(parsed) ? Math.max(0, Math.min(30, parsed)) : 0.0,
+                              },
+                            },
+                            true
+                          );
+                        }}
+                        className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono font-medium text-center"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

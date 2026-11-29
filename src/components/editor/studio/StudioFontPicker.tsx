@@ -97,31 +97,37 @@ export default function StudioFontPicker({
     }
   };
 
-  // Fetch dynamic fonts added by Admin
+  // Fetch dynamic fonts added by Admin and listen for live updates
   useEffect(() => {
     let isCancelled = false;
-    fetch('/api/studio/assets')
-      .then((res) => res.json())
-      .then((data) => {
-        if (!isCancelled && data.success && Array.isArray(data.fonts) && data.fonts.length > 0) {
-          const map = new Map<string, StudioFont>();
-          data.fonts.forEach((f: StudioFont) => {
-            map.set(f.id, f);
-            // If font has uploaded fileUrl, preload it into browser
-            if (f.fileUrl) {
-              loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
-            }
-          });
-          STUDIO_FONTS.forEach((f) => {
-            if (!map.has(f.id)) map.set(f.id, f);
-          });
-          setFontsList(Array.from(map.values()));
-        }
-      })
-      .catch((err) => console.error('Failed to load dynamic fonts:', err));
+    const loadFonts = () => {
+      fetch(`/api/studio/assets?t=${Date.now()}`, { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => {
+          if (!isCancelled && data.success && Array.isArray(data.fonts) && data.fonts.length > 0) {
+            const map = new Map<string, StudioFont>();
+            data.fonts.forEach((f: StudioFont) => {
+              map.set(f.id, f);
+              // If font has uploaded fileUrl, preload it into browser
+              if (f.fileUrl) {
+                loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
+              }
+            });
+            STUDIO_FONTS.forEach((f) => {
+              if (!map.has(f.id)) map.set(f.id, f);
+            });
+            setFontsList(Array.from(map.values()));
+          }
+        })
+        .catch((err) => console.error('Failed to load dynamic fonts:', err));
+    };
+
+    loadFonts();
+    window.addEventListener('lovestory:assets-updated', loadFonts);
 
     return () => {
       isCancelled = true;
+      window.removeEventListener('lovestory:assets-updated', loadFonts);
     };
   }, []);
 
@@ -154,7 +160,11 @@ export default function StudioFontPicker({
               desc: 'Phông chữ tải từ máy tính',
               category: 'script',
             }),
-          }).catch(() => {});
+          })
+            .then(() => {
+              window.dispatchEvent(new CustomEvent('lovestory:assets-updated'));
+            })
+            .catch(() => {});
         }
       } catch (uploadErr) {
         console.warn('Server upload failed, falling back to local file reader:', uploadErr);
@@ -310,7 +320,7 @@ export default function StudioFontPicker({
       {/* Popover Dropdown with Real Typography Previews */}
       {isOpen && (
         <div
-          className="absolute left-0 top-full mt-1.5 z-50 w-full min-w-[280px] max-w-[340px] bg-white dark:bg-stone-900 rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 p-2.5 animate-in fade-in zoom-in-95 duration-150"
+          className="absolute left-0 top-full mt-1.5 z-50 w-full min-w-[248px] max-w-[92vw] bg-white dark:bg-stone-900 rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 p-2.5 animate-in fade-in zoom-in-95 duration-150"
           onMouseLeave={() => {
             onResetPreview?.();
           }}
@@ -388,7 +398,7 @@ export default function StudioFontPicker({
           </div>
 
           {/* Category Filter Tabs */}
-          <div className="flex items-center gap-1 pb-2 mb-2 border-b border-stone-100 dark:border-stone-800 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1 pb-2 mb-2 border-b border-stone-100 dark:border-stone-800">
             {[
               { id: 'all', label: 'Tất cả' },
               { id: 'script', label: 'Viết tay (Script)' },

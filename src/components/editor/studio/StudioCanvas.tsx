@@ -8,7 +8,19 @@ import StudioFallingOverlay from './StudioFallingOverlay';
 import StudioWidgetRenderer from './StudioWidgetRenderer';
 import StudioScreenStyleModal from './StudioScreenStyleModal';
 import { resolveFontFamily, loadCustomFontFile } from '@/lib/studioFonts';
-import { resolveStudioAssetUrl } from '@/lib/studioUtils';
+import { resolveStudioAssetUrl, getImageFrameImgStyle } from '@/lib/studioUtils';
+import {
+  resolveTextEffectStyling,
+  renderStudioShapeElement,
+  renderCurvedTextSvg,
+  getTextFlexAlignClass,
+  resolveEntranceAnimClass,
+  resolveContinuousAnimClass,
+  resolveContinuousAnimStyle,
+  resolveSnappedCanvasHeight,
+  computeInFramePanPosition,
+  CanvasBackgroundLayer,
+} from '@/lib/studioElementRenderHelpers';
 import {
   Copy,
   Trash2,
@@ -22,16 +34,20 @@ import {
   ArrowUpToLine,
   Move,
   RotateCw,
+  GripHorizontal,
   UploadCloud,
   Loader2,
   Image as ImageIcon,
   Wand2,
   Edit3,
   Check,
+  Crop,
   Smartphone,
   Lock,
   Unlock,
   Layers,
+  Group,
+  Ungroup,
   AlignCenter,
   AlignLeft,
   AlignRight,
@@ -63,6 +79,9 @@ export default function StudioCanvas() {
     updateElementsBatch,
     alignSelectedElements,
     pushSelectedElements,
+    groupSelectedElements,
+    ungroupSelectedElements,
+    setElementsLocked,
     addElement,
     pushElementsBelow,
     updateElement,
@@ -83,6 +102,9 @@ export default function StudioCanvas() {
     undo,
     redo,
     setActiveScreenPickerIndex,
+    weddingProfile,
+    croppingElementId,
+    setCroppingElementId,
   } = useStudioStore();
 
   const isTouchFriendly = isMobileView && !desktopModeOnMobile;
@@ -90,16 +112,65 @@ export default function StudioCanvas() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const moveableRef = useRef<any>(null);
   const isMarqueeDraggingRef = useRef<boolean>(false);
+  const isMoveableDraggingRef = useRef<boolean>(false);
   const [moveableTarget, setMoveableTarget] = useState<HTMLElement | null>(null);
+  const [moveableTargets, setMoveableTargets] = useState<HTMLElement[]>([]);
   const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [showQuickLockPanel, setShowQuickLockPanel] = useState(false);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [showScreenGuides, setShowScreenGuides] = useState(true);
   const [marquee, setMarquee] = useState<{ startX: number; startY: number; currentX: number; currentY: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; elements: CanvasElement[] } | null>(null);
+  const [isResizingCanvas, setIsResizingCanvas] = useState(false);
+  const [canvasResizeHint, setCanvasResizeHint] = useState<string | null>(null);
+  const [heightInputDraft, setHeightInputDraft] = useState<string>(String(canvas.height));
 
-  const moveableTargets = selectedIds
-    .map((id) => (typeof document !== 'undefined' ? document.getElementById(`canvas-node-${id}`) : null))
-    .filter((node): node is HTMLElement => Boolean(node));
+  useEffect(() => {
+    setHeightInputDraft(String(canvas.height));
+  }, [canvas.height]);
+
+  const getMaxContentBottom = () =>
+    elements.reduce((max, item) => Math.max(max, (item.y || 0) + (item.height || 0)), 0);
+
+  const fitCanvasHeightToContent = () => {
+    const maxBottom = getMaxContentBottom();
+    const targetH = maxBottom > 0 ? Math.max(850, Math.round(maxBottom + 36)) : 850;
+    setCanvasHeight(targetH);
+  };
+
+  const handleStartCanvasHeightDrag = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const startY = e.clientY;
+    const startHeight = canvas.height;
+    const maxContentBottom = getMaxContentBottom();
+    setIsResizingCanvas(true);
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const dy = (moveEvent.clientY - startY) / (zoom || 1);
+      const { height: nextH, snapLabel } = resolveSnappedCanvasHeight({
+        rawHeight: startHeight + dy,
+        maxContentBottom,
+        disableSnap: moveEvent.altKey,
+      });
+      setCanvasHeight(nextH);
+      setCanvasResizeHint(snapLabel || `${nextH} px`);
+    };
+
+    const onPointerUp = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      setIsResizingCanvas(false);
+      setCanvasResizeHint(null);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+  };
+
+  const selectedIdsKey = selectedIds.join('|');
 
   const groupBounds = React.useMemo(() => {
     if (selectedIds.length <= 1) return null;
@@ -312,19 +383,33 @@ export default function StudioCanvas() {
     window.addEventListener('pointerup', onPointerUp);
   };
 
-  // Synchronize moveableTarget ONLY when selectedId or editingTextId changes (NEVER on every elements update!)
+  const selectedEl = elements.find((e) => e.id === selectedId);
+
+  // Synchronize moveableTarget & moveableTargets when selection, editing, or dimensions change
   useEffect(() => {
     const handle = requestAnimationFrame(() => {
-      if (selectedId && editingTextId !== selectedId) {
+      if (selectedIds.length > 1) {
+        const nodes = selectedIds
+          .map((id) => document.getElementById(`canvas-node-${id}`))
+          .filter((node): node is HTMLElement => Boolean(node));
+        setMoveableTargets(nodes);
+        setMoveableTarget(null);
+        requestAnimationFrame(() => {
+          moveableRef.current?.updateRect?.();
+        });
+      } else if (selectedId && editingTextId !== selectedId) {
         const el = document.getElementById(`canvas-node-${selectedId}`);
+        setMoveableTargets([]);
         setMoveableTarget(el);
+        moveableRef.current?.updateRect?.();
       } else {
+        setMoveableTargets([]);
         setMoveableTarget(null);
         setShowLayerMenu(false);
       }
     });
     return () => cancelAnimationFrame(handle);
-  }, [selectedId, selectedIds, editingTextId]);
+  }, [selectedId, selectedIdsKey, selectedIds.length, editingTextId, elements.length, selectedEl?.x, selectedEl?.y, selectedEl?.width, selectedEl?.height, selectedEl?.rotation]);
 
   const handleCanvasClick = (e: React.MouseEvent) => {
     // If user just dragged a marquee selection, ignore the subsequent click event
@@ -379,6 +464,8 @@ export default function StudioCanvas() {
     // Don't start marquee if interacting with UI buttons, inputs or handles
     if (
       target.closest('.moveable-control-box') ||
+      target.closest('.moveable-area') ||
+      target.closest('[data-canvas-element="true"]') ||
       target.closest('button') ||
       target.closest('input') ||
       target.closest('textarea') ||
@@ -525,7 +612,18 @@ export default function StudioCanvas() {
         return;
       }
 
-      // 4. Duplicate (Ctrl + D / Cmd + D)
+      // 4. Group / Ungroup (Ctrl + G / Ctrl + Shift + G)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          ungroupSelectedElements();
+        } else if (selectedIds.length > 1) {
+          groupSelectedElements();
+        }
+        return;
+      }
+
+      // 4b. Duplicate (Ctrl + D / Cmd + D)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         if (selectedIds.length > 1) {
@@ -607,7 +705,7 @@ export default function StudioCanvas() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedId, selectedIds, editingTextId, elements, removeElement, removeSelectedElements, duplicateSelectedElements, updateElementsBatch, selectElement, updateElement, duplicateElement, undo, redo]);
+  }, [selectedId, selectedIds, editingTextId, elements, removeElement, removeSelectedElements, duplicateSelectedElements, groupSelectedElements, ungroupSelectedElements, updateElementsBatch, selectElement, updateElement, duplicateElement, undo, redo]);
 
   // =========================================================================
   // DRAG & DROP DIRECTLY FROM DESKTOP ONTO CANVAS (0ms OPTIMISTIC UI)
@@ -674,7 +772,11 @@ export default function StudioCanvas() {
                   desc: 'Phông chữ thả trực tiếp vào thiệp',
                   category: 'script',
                 }),
-              }).catch(() => {});
+              })
+                .then(() => {
+                  window.dispatchEvent(new CustomEvent('lovestory:assets-updated'));
+                })
+                .catch(() => {});
             }
           })
           .catch(() => {})
@@ -738,7 +840,11 @@ export default function StudioCanvas() {
                     defaultWidth: w,
                     defaultHeight: h,
                   }),
-                }).catch(() => {});
+                })
+                  .then(() => {
+                    window.dispatchEvent(new CustomEvent('lovestory:assets-updated'));
+                  })
+                  .catch(() => {});
               }
             }
           })
@@ -750,26 +856,10 @@ export default function StudioCanvas() {
     }
   };
 
-  const selectedEl = elements.find((e) => e.id === selectedId);
-
   const renderElementContent = (el: CanvasElement) => {
-    // Continuous animation class
-    let animClass = '';
-    if (el.continuousAnimation?.type === 'floating') {
-      animClass = 'animate-float';
-    } else if (el.continuousAnimation?.type === 'heartbeat') {
-      animClass = 'animate-heartbeat';
-    } else if (el.continuousAnimation?.type === 'wobble') {
-      animClass = 'animate-wobble';
-    } else if (el.continuousAnimation?.type === 'glow') {
-      animClass = 'animate-glow';
-    } else if (el.continuousAnimation?.type === 'pulse') {
-      animClass = 'animate-pulse-subtle';
-    } else if (el.continuousAnimation?.type === 'bounce-slow') {
-      animClass = 'animate-bounce';
-    } else if (el.continuousAnimation?.type === 'rotate-slow' || el.continuousAnimation?.type === 'spin') {
-      animClass = 'animate-spin';
-    }
+    // Continuous animation class & timing
+    const animClass = resolveContinuousAnimClass(el.continuousAnimation?.type);
+    const continuousStyle = resolveContinuousAnimStyle(el);
 
     // Flip transform
     const flipStyle = `${el.flipX ? 'scaleX(-1)' : ''} ${el.flipY ? 'scaleY(-1)' : ''}`.trim();
@@ -791,37 +881,7 @@ export default function StudioCanvas() {
     switch (el.type) {
       case 'text':
         if (el.isCurved) {
-          const w = el.width;
-          const h = el.height;
-          const curv = el.curvature ?? 40;
-          const pathD = `M 10 ${h / 2 + curv} Q ${w / 2} ${h / 2 - curv} ${w - 10} ${h / 2 + curv}`;
-          return (
-            <div
-              className={`w-full h-full flex items-center justify-center ${animClass}`}
-              style={{
-                transform: flipStyle || undefined,
-                boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-              }}
-            >
-              <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible w-full h-full">
-                <defs>
-                  <path id={`curve-path-${el.id}`} d={pathD} fill="none" />
-                </defs>
-                <text
-                  fill={el.color || '#000'}
-                  fontFamily={resolveFontFamily(el.fontFamily)}
-                  fontSize={el.fontSize || 16}
-                  fontWeight={el.fontWeight || 'normal'}
-                  fontStyle={el.fontStyle || 'normal'}
-                  letterSpacing={el.letterSpacing ? `${el.letterSpacing}px` : undefined}
-                >
-                  <textPath href={`#curve-path-${el.id}`} startOffset="50%" textAnchor="middle">
-                    {el.text}
-                  </textPath>
-                </text>
-              </svg>
-            </div>
-          );
+          return renderCurvedTextSvg(el, 'canvas', animClass, boxShadow, flipStyle);
         }
 
         if (editingTextId === el.id) {
@@ -858,14 +918,7 @@ export default function StudioCanvas() {
           );
         }
 
-        const foilClass =
-          el.foilEffect === 'gold'
-            ? 'foil-text-gold'
-            : el.foilEffect === 'rosegold'
-            ? 'foil-text-rosegold'
-            : el.foilEffect === 'silver'
-            ? 'foil-text-silver'
-            : '';
+        const { spanClass: foilClass, outerStyle: textFxStyle } = resolveTextEffectStyling(el, textShadow);
 
         return (
           <div
@@ -874,20 +927,20 @@ export default function StudioCanvas() {
               setEditingTextId(el.id);
               setMoveableTarget(null);
             }}
-            className={`w-full h-full flex flex-col justify-center items-center select-none ${animClass}`}
+            className={`w-full h-full flex flex-col justify-center ${getTextFlexAlignClass(el.textAlign)} overflow-visible select-none ${animClass}`}
             style={{
               fontFamily: resolveFontFamily(el.fontFamily),
               fontSize: `${el.fontSize || 16}px`,
               fontWeight: el.fontWeight || 'normal',
               fontStyle: el.fontStyle || 'normal',
-              color: foilClass ? undefined : el.color || '#000',
               textAlign: el.textAlign || 'center',
               letterSpacing: el.letterSpacing ? `${el.letterSpacing}px` : 'normal',
               lineHeight: el.lineHeight || 1.35,
               padding: el.padding !== undefined ? `${el.padding}px` : '4px 6px',
               boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-              textShadow: textShadow !== 'none' ? textShadow : undefined,
               transform: flipStyle || undefined,
+              ...textFxStyle,
+              ...continuousStyle,
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
               userSelect: 'none',
@@ -906,15 +959,18 @@ export default function StudioCanvas() {
         );
 
       case 'image':
-      case 'graphic':
+      case 'graphic': {
+        const isCroppingHere = croppingElementId === el.id && el.type === 'image';
         return (
           <div
-            className={`w-full h-full ${animClass}`}
+            className={`relative w-full h-full ${animClass}`}
             style={{
               transform: flipStyle || undefined,
               boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
               borderRadius: el.borderRadius ? `${el.borderRadius}px` : '0px',
               overflow: 'hidden',
+              cursor: isCroppingHere ? 'grab' : undefined,
+              ...continuousStyle,
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -945,100 +1001,99 @@ export default function StudioCanvas() {
                 }
               }}
               style={{
-                width: '100%',
-                height: '100%',
-                objectFit: el.objectFit || (el.type === 'graphic' ? 'contain' : 'cover'),
-                filter: filterStyle,
+                ...getImageFrameImgStyle(el),
                 pointerEvents: 'none',
               }}
               draggable={false}
             />
+            {el.overlayOpacity && el.overlayOpacity > 0 ? (
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  backgroundColor: el.overlayColor || '#000000',
+                  opacity: Math.min(0.85, el.overlayOpacity / 100),
+                }}
+              />
+            ) : null}
+            {isCroppingHere && (
+              <>
+                <div className="absolute inset-0 ring-2 ring-inset ring-rose-500/90 pointer-events-none flex items-center justify-center">
+                  <span className="px-3 py-1 rounded-full bg-stone-900/75 backdrop-blur-xs text-white text-[11px] font-medium shadow-lg">
+                    Kéo để căn ảnh • Cuộn để thu phóng
+                  </span>
+                </div>
+                <div
+                  data-export-ignore="true"
+                  onPointerDown={(evt) => evt.stopPropagation()}
+                  className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-stone-900/90 backdrop-blur-md text-white p-1 rounded-full shadow-xl border border-white/15 whitespace-nowrap"
+                >
+                  <button
+                    type="button"
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      const nextZoom = Math.max(100, (el.imageZoom ?? 100) - 15);
+                      updateElement(el.id, { imageZoom: nextZoom }, true);
+                    }}
+                    className="w-6 h-6 rounded-full hover:bg-stone-700 flex items-center justify-center font-bold text-xs cursor-pointer"
+                    title="Thu nhỏ ảnh trong khung"
+                  >
+                    -
+                  </button>
+                  <span className="px-1 text-[10px] font-mono text-stone-200">
+                    {el.imageZoom ?? 100}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      const nextZoom = Math.min(250, (el.imageZoom ?? 100) + 15);
+                      updateElement(el.id, { imageZoom: nextZoom }, true);
+                    }}
+                    className="w-6 h-6 rounded-full hover:bg-stone-700 flex items-center justify-center font-bold text-xs cursor-pointer"
+                    title="Phóng to ảnh trong khung để kéo mọi hướng"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      updateElement(el.id, { imageZoom: 100, imagePosX: 50, imagePosY: 50 }, true);
+                    }}
+                    className="px-2 py-1 rounded-full hover:bg-stone-700 text-stone-300 text-[10px] font-medium cursor-pointer"
+                    title="Đặt lại vị trí giữa khung"
+                  >
+                    Mặc định
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      setCroppingElementId(null);
+                    }}
+                    className="px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95 transition-transform"
+                  >
+                    <Check className="w-3 h-3 stroke-[2.5]" />
+                    <span>Xong</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         );
+      }
 
       case 'shape':
-        if (el.shapeType === 'custom_svg' || (el as any).svgPath) {
-          return (
-            <div
-              className={`w-full h-full flex items-center justify-center ${animClass}`}
-              style={{
-                boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                transform: flipStyle || undefined,
-              }}
-            >
-              <svg
-                viewBox={(el as any).viewBox || '0 0 100 100'}
-                className="w-full h-full"
-                fill={el.fillColor || 'none'}
-                stroke={(el as any).strokeColor || el.borderColor || '#8B1E2D'}
-                strokeWidth={el.borderWidth || 2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d={(el as any).svgPath} />
-              </svg>
-            </div>
-          );
-        }
-        if (el.shapeType === 'circle') {
-          return (
-            <div
-              className={`w-full h-full rounded-full ${animClass}`}
-              style={{
-                backgroundColor: el.fillColor || '#e8d29b',
-                border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                transform: flipStyle || undefined,
-              }}
-            />
-          );
-        }
-        if (el.shapeType === 'triangle') {
-          return (
-            <div
-              className={`w-full h-full ${animClass}`}
-              style={{
-                backgroundColor: el.fillColor || '#e8d29b',
-                clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
-                border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                transform: flipStyle || undefined,
-              }}
-            />
-          );
-        }
-        if (el.shapeType === 'line') {
-          return (
-            <div
-              className={`w-full ${animClass}`}
-              style={{
-                height: `${el.borderWidth || 2}px`,
-                backgroundColor: el.fillColor || '#9c5a1a',
-                transform: flipStyle || undefined,
-              }}
-            />
-          );
-        }
-        return (
-          <div
-            className={`w-full h-full ${animClass}`}
-            style={{
-              backgroundColor: el.fillColor || '#FAF7F2',
-              borderRadius: el.borderRadius ? `${el.borderRadius}px` : el.shapeType === 'square' ? '8px' : '0px',
-              border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-              boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-              transform: flipStyle || undefined,
-            }}
-          />
-        );
+        return renderStudioShapeElement(el, animClass, boxShadow, flipStyle, 'canvas');
 
       case 'widget':
         return (
-          <div className={`w-full h-full ${animClass}`}>
+          <div className={`w-full h-full ${animClass}`} style={continuousStyle}>
             <StudioWidgetRenderer
               element={el}
               isSelected={selectedId === el.id}
               canvasBackground={canvas.background}
+              weddingProfile={weddingProfile}
             />
           </div>
         );
@@ -1107,7 +1162,7 @@ export default function StudioCanvas() {
               <button
                 type="button"
                 onClick={() => setActiveScreenPickerIndex(0)}
-                className="px-3 py-1 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold text-[11px] shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                className="px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
                 title="Đổi kiểu trang bìa Màn 1"
               >
                 <Sparkles className="w-3.5 h-3.5 text-white" />
@@ -1129,16 +1184,17 @@ export default function StudioCanvas() {
         <div
           ref={canvasRef}
           id="studio-main-canvas"
-          className="relative shadow-2xl transition-all"
+          className={`relative shadow-2xl ${isResizingCanvas ? 'transition-none' : 'transition-all'}`}
           style={{
             width: `${canvas.width}px`,
             height: `${canvas.height}px`,
-            backgroundColor: canvas.background,
+            background: canvas.background,
             overflow: 'hidden',
           }}
-          onPointerDown={handleCanvasPointerDown}
           onContextMenu={handleCanvasContextMenu}
         >
+          {/* Full-card background image & optional tint overlay */}
+          <CanvasBackgroundLayer canvas={canvas} />
           {/* Marquee Selection Drag Box */}
           {marquee && (
             <div
@@ -1157,7 +1213,7 @@ export default function StudioCanvas() {
           {isDraggingOver && (
             <div className="absolute inset-0 z-50 bg-blue-500/15 backdrop-blur-[2px] border-4 border-dashed border-blue-500 flex flex-col items-center justify-center pointer-events-none animate-in fade-in duration-150">
               <div className="p-4 bg-white/95 dark:bg-stone-900/95 rounded-2xl shadow-2xl border border-blue-300 dark:border-blue-700 flex flex-col items-center gap-2 max-w-xs text-center">
-                <UploadCloud className="w-10 h-10 text-blue-600 animate-bounce" />
+                <UploadCloud className="w-10 h-10 text-blue-600 animate-pulse" />
                 <span className="font-bold text-sm text-stone-900 dark:text-white">
                   Thả tệp vào đây
                 </span>
@@ -1178,12 +1234,14 @@ export default function StudioCanvas() {
 
           {/* Falling Particles Effect Layer (Screenshot: Tuyết, Trái tim, Hoa, Sao...) */}
           {canvas.fallingEffect?.enabled && (
-            <StudioFallingOverlay
-              enabled={canvas.fallingEffect.enabled}
-              type={canvas.fallingEffect.type || 'snow'}
-              width={canvas.width}
-              height={canvas.height}
-            />
+            <div data-export-ignore="true" className="contents">
+              <StudioFallingOverlay
+                enabled={canvas.fallingEffect.enabled}
+                type={canvas.fallingEffect.type || 'snow'}
+                width={canvas.width}
+                height={canvas.height}
+              />
+            </div>
           )}
 
           {/* Mobile Screen Fold Guides (850px per viewport fold) */}
@@ -1212,17 +1270,18 @@ export default function StudioCanvas() {
                           <button
                             type="button"
                             onClick={() => setActiveScreenPickerIndex(i)}
-                            className="px-2 py-0.5 rounded-md hover:bg-purple-50 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+                            className="px-1.5 sm:px-2 py-0.5 rounded-md hover:bg-purple-50 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[9px] sm:text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
                             title={`Đổi kiểu thiết kế cho ${label}`}
                           >
                             <Sparkles className="w-3 h-3 text-purple-600" />
-                            <span>Đổi Kiểu Màn {i + 1}</span>
+                            <span className="sm:hidden">Đổi Màn {i + 1}</span>
+                            <span className="hidden sm:inline">Đổi Kiểu Màn {i + 1}</span>
                           </button>
-                          <span className="w-[1px] h-3 bg-stone-200 dark:bg-stone-700" />
+                          <span className="hidden sm:inline-block w-[1px] h-3 bg-stone-200 dark:bg-stone-700" />
                           <button
                             type="button"
                             onClick={() => centerInScreenFold(i)}
-                            className="px-1.5 py-0.5 rounded-md hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 text-[10px] font-medium transition-all cursor-pointer"
+                            className="hidden sm:inline-flex px-1.5 py-0.5 rounded-md hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 text-[10px] font-medium transition-all cursor-pointer"
                             title={`Canh giữa phần tử đang chọn vào ${label}`}
                           >
                             <span>🎯 Canh giữa</span>
@@ -1248,6 +1307,44 @@ export default function StudioCanvas() {
             </div>
           )}
 
+          {/* Blank Canvas Empty State Guide */}
+          {elements.length === 0 && (
+            <div
+              data-export-ignore="true"
+              className="absolute inset-x-6 top-28 z-10 pointer-events-none flex flex-col items-center justify-center text-center"
+            >
+              <div className="pointer-events-auto p-5 rounded-3xl bg-white/90 dark:bg-stone-900/90 backdrop-blur-sm border border-dashed border-stone-300 dark:border-stone-700 shadow-sm max-w-sm space-y-3">
+                <div className="w-10 h-10 rounded-2xl bg-stone-100 dark:bg-stone-800 text-rose-600 flex items-center justify-center mx-auto">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-stone-900 dark:text-white">
+                    Trang trống sẵn sàng thiết kế
+                  </h4>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+                    Kéo thả ảnh từ máy tính vào đây, hoặc chọn Văn bản, Hình ảnh, Khối mẫu &amp; Tiện ích từ thanh công cụ bên trái.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveScreenPickerIndex(0)}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    + Dựng nhanh Bìa Màn 1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCanvasHeight(4250)}
+                    className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Đặt chiều cao 5 Màn
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Elements on Canvas */}
           {elements.map((el) => {
             if (hiddenElementIds.includes(el.id)) return null;
@@ -1255,20 +1352,7 @@ export default function StudioCanvas() {
             const isSelected = selectedIds.includes(el.id);
 
             // Entrance animation class & inline style
-            let entranceClass = '';
-            const entranceType = el.animation?.type;
-            if (entranceType && entranceType !== 'none') {
-              if (entranceType === 'slide-up') entranceClass = 'anim-slide-up';
-              else if (entranceType === 'slide-down') entranceClass = 'anim-slide-down';
-              else if (entranceType === 'slide-left') entranceClass = 'anim-slide-left';
-              else if (entranceType === 'slide-right') entranceClass = 'anim-slide-right';
-              else if (entranceType === 'zoom-in') entranceClass = 'anim-zoom-in';
-              else if (entranceType === 'zoom-out') entranceClass = 'anim-zoom-out';
-              else if (entranceType === 'fade-in') entranceClass = 'animate-fade-in';
-              else if (entranceType === 'rotate-in') entranceClass = 'anim-rotate-in';
-              else if (entranceType === 'bounce-in' || entranceType === 'bounce') entranceClass = 'anim-bounce-in';
-              else if (entranceType === 'flip') entranceClass = 'anim-flip-in';
-            }
+            const entranceClass = resolveEntranceAnimClass(el.animation?.type);
 
             const entranceStyle: React.CSSProperties = entranceClass
               ? {
@@ -1282,18 +1366,66 @@ export default function StudioCanvas() {
               <div
                 key={el.id}
                 id={`canvas-node-${el.id}`}
+                data-canvas-element="true"
                 onPointerDown={(e) => {
                   // Do not intercept if currently inline-editing text or locked
                   if (editingTextId === el.id || el.isLocked) return;
 
+                  // In-frame image panning (Crop Mode OR Desktop Alt+Drag on selected image)
+                  const isPanMode =
+                    el.type === 'image' &&
+                    (croppingElementId === el.id || (!isTouchFriendly && e.altKey && selectedId === el.id));
+
+                  if (isPanMode) {
+                    if ((e.target as HTMLElement)?.closest('button')) {
+                      return;
+                    }
+                    e.stopPropagation();
+                    e.preventDefault();
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const origPosX = el.imagePosX ?? 50;
+                    const origPosY = el.imagePosY ?? 50;
+                    let latestPosX = origPosX;
+                    let latestPosY = origPosY;
+
+                    const onPanMove = (moveEvt: PointerEvent) => {
+                      const next = computeInFramePanPosition({
+                        origPosX,
+                        origPosY,
+                        dx: moveEvt.clientX - startX,
+                        dy: moveEvt.clientY - startY,
+                        frameWidth: el.width,
+                        frameHeight: el.height,
+                        canvasZoom: zoom,
+                      });
+                      latestPosX = next.imagePosX;
+                      latestPosY = next.imagePosY;
+                      updateElement(el.id, { imagePosX: latestPosX, imagePosY: latestPosY });
+                    };
+
+                    const onPanUp = () => {
+                      window.removeEventListener('pointermove', onPanMove);
+                      window.removeEventListener('pointerup', onPanUp);
+                      window.removeEventListener('pointercancel', onPanUp);
+                      updateElement(el.id, { imagePosX: latestPosX, imagePosY: latestPosY }, true);
+                    };
+
+                    window.addEventListener('pointermove', onPanMove);
+                    window.addEventListener('pointerup', onPanUp);
+                    window.addEventListener('pointercancel', onPanUp);
+                    return;
+                  }
+
                   if (isTouchFriendly) {
                     // Mobile Touch Friendly Mode:
-                    // DO NOT intercept scroll gestures or drag elements on mobile!
-                    // Tapping selects element and opens quick tools
+                    // First tap selects so user can resize/drag/style via handles & bottom bar;
+                    // Tapping an already-selected text opens the text edit modal cleanly.
                     e.stopPropagation();
+                    const wasSelected = selectedId === el.id;
                     selectElement(el.id);
 
-                    if (el.type === 'text') {
+                    if (wasSelected && el.type === 'text') {
                       setTextEditModalElementId(el.id);
                     }
                     return;
@@ -1335,6 +1467,20 @@ export default function StudioCanvas() {
                     setMoveableTarget(node);
                   }
 
+                  const activeIds = isPartOfMulti
+                    ? selectedIds
+                    : el.groupId
+                    ? elements.filter((item) => item.groupId === el.groupId).map((item) => item.id)
+                    : [el.id];
+                  const isGroupAction = activeIds.length > 1;
+                  const hasLockedInSelection = activeIds.some(
+                    (id) => elements.find((item) => item.id === id)?.isLocked
+                  );
+                  if (hasLockedInSelection) {
+                    // Preserve group/multi selection without allowing accidental drag while any member is locked
+                    return;
+                  }
+
                   const node = e.currentTarget;
 
                   if (typeof window !== 'undefined' && 'vibrate' in navigator) {
@@ -1350,13 +1496,14 @@ export default function StudioCanvas() {
                   let hasDragged = false;
 
                   const onPointerMove = (moveEvt: PointerEvent) => {
+                    if (isMoveableDraggingRef.current) return;
                     const dx = (moveEvt.clientX - startX) / zoom;
                     const dy = (moveEvt.clientY - startY) / zoom;
                     if (!hasDragged && Math.hypot(dx, dy) < 3) return;
                     hasDragged = true;
 
-                    if (isPartOfMulti) {
-                      selectedIds.forEach((id) => {
+                    if (isGroupAction) {
+                      activeIds.forEach((id) => {
                         const targetNode = document.getElementById(`canvas-node-${id}`);
                         const targetEl = elements.find((item) => item.id === id);
                         if (targetNode && targetEl) {
@@ -1376,11 +1523,13 @@ export default function StudioCanvas() {
                     window.removeEventListener('pointermove', onPointerMove);
                     window.removeEventListener('pointerup', onPointerUp);
 
+                    if (isMoveableDraggingRef.current) return;
+
                     if (hasDragged) {
                       const dx = (upEvt.clientX - startX) / zoom;
                       const dy = (upEvt.clientY - startY) / zoom;
-                      if (isPartOfMulti) {
-                        const batchUpdates = selectedIds.map((id) => {
+                      if (isGroupAction) {
+                        const batchUpdates = activeIds.map((id) => {
                           const targetEl = elements.find((item) => item.id === id);
                           return {
                             id,
@@ -1398,9 +1547,8 @@ export default function StudioCanvas() {
                       }
                     } else {
                       // Tap without drag
-                      // If user clicked again on an already selected element where 2+ layers overlap:
-                      // Cycle to select the layer underneath!
-                      if (wasAlreadySelected && overlappingAtPoint.length > 1) {
+                      // Preserve multi/group selection; only cycle overlapping layers on single non-grouped tap
+                      if (!isPartOfMulti && !el.groupId && wasAlreadySelected && overlappingAtPoint.length > 1) {
                         const curIdx = overlappingAtPoint.findIndex((item) => item.id === el.id);
                         const nextEl = overlappingAtPoint[(curIdx + 1) % overlappingAtPoint.length];
                         selectElement(nextEl.id);
@@ -1412,9 +1560,29 @@ export default function StudioCanvas() {
                   window.addEventListener('pointermove', onPointerMove);
                   window.addEventListener('pointerup', onPointerUp);
                 }}
-                className={`absolute transition-all ${
+                onDoubleClick={(e) => {
+                  if (el.type === 'image' && !el.isLocked) {
+                    e.stopPropagation();
+                    selectElement(el.id);
+                    setCroppingElementId(croppingElementId === el.id ? null : el.id);
+                  }
+                }}
+                onWheel={(e) => {
+                  if (el.type === 'image' && croppingElementId === el.id) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const step = e.deltaY < 0 ? 10 : -10;
+                    const nextZoom = Math.max(100, Math.min(250, (el.imageZoom ?? 100) + step));
+                    updateElement(el.id, { imageZoom: nextZoom }, true);
+                  }
+                }}
+                className={`absolute transition-shadow ${
+                  croppingElementId === el.id ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                } ${
                   el.isLocked
-                    ? 'pointer-events-none opacity-80'
+                    ? isSelected
+                      ? 'pointer-events-none ring-2 ring-amber-500/90 shadow-md'
+                      : 'pointer-events-none'
                     : isTouchFriendly
                     ? isSelected
                       ? el.type === 'image'
@@ -1433,28 +1601,42 @@ export default function StudioCanvas() {
                   width: `${el.width}px`,
                   height: `${el.height}px`,
                   transform: `rotate(${el.rotation}deg)`,
-                  zIndex: el.zIndex,
+                  zIndex: croppingElementId === el.id ? Math.max(el.zIndex, 45) : el.zIndex,
                   opacity: el.opacity,
                   boxSizing: 'border-box',
                   pointerEvents: el.isLocked ? 'none' : undefined,
                 }}
               >
-                {/* Multi-Selection Checkmark Badge */}
+                {/* Multi-Selection Checkmark / Lock Badge */}
                 {selectedIds.length > 1 && isSelected && (
                   <div
                     data-export-ignore="true"
-                    className="absolute -top-3 -left-3 bg-blue-600 text-white text-[11px] font-bold w-6 h-6 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-stone-900 z-40 pointer-events-none animate-in zoom-in-75 duration-150"
+                    className={`absolute -top-3 -left-3 text-white text-[11px] font-bold w-6 h-6 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-stone-900 z-40 pointer-events-none animate-in zoom-in-75 duration-150 ${
+                      el.isLocked ? 'bg-amber-500' : 'bg-blue-600'
+                    }`}
                   >
-                    ✓
+                    {el.isLocked ? <Lock className="w-3 h-3" /> : '✓'}
                   </div>
                 )}
                 {/* In-Place Floating Image Toolbar on Mobile when Selected */}
-                {isTouchFriendly && isSelected && el.type === 'image' && (
+                {isTouchFriendly && isSelected && selectedIds.length <= 1 && el.type === 'image' && (
                   <div
                     data-export-ignore="true"
                     onClick={(e) => e.stopPropagation()}
                     className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 flex flex-wrap items-center justify-center gap-1.5 p-2 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl rounded-2xl min-w-[280px] max-w-[95%] animate-in fade-in"
                   >
+                    <button
+                      onClick={() => setCroppingElementId(croppingElementId === el.id ? null : el.id)}
+                      className={`px-2.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1 active:scale-95 ${
+                        croppingElementId === el.id
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400'
+                      }`}
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      <span>Căn khung</span>
+                    </button>
+
                     <button
                       onClick={() => setPhotoPickerModalElementId(el.id)}
                       className="px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400 font-bold text-xs flex items-center gap-1 active:scale-95"
@@ -1527,7 +1709,7 @@ export default function StudioCanvas() {
                 )}
 
                 {/* In-Place Floating Toolbar on Mobile for Other Elements (Text, Graphic, Shape) */}
-                {isTouchFriendly && isSelected && el.type !== 'image' && (
+                {isTouchFriendly && isSelected && selectedIds.length <= 1 && el.type !== 'image' && (
                   <div
                     onClick={(e) => e.stopPropagation()}
                     className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 flex items-center justify-center gap-1.5 p-1.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl rounded-2xl animate-in fade-in whitespace-nowrap"
@@ -1584,9 +1766,11 @@ export default function StudioCanvas() {
 
                 {/* Prevent child inputs/buttons from swallowing drag events in editor mode */}
                 <div
-                  key={`${el.id}-${el.animation?.type || 'none'}-${previewAnimKey}`}
+                  key={`${el.id}-${el.animation?.type || 'none'}-${el.continuousAnimation?.type || 'none'}-${el.continuousAnimation?.duration ?? 2}-${el.continuousAnimation?.delay ?? 0}-${previewAnimKey}`}
                   className={`w-full h-full select-none ${entranceClass} ${
-                    isSelected && el.type === 'text' ? 'pointer-events-auto' : 'pointer-events-none'
+                    isSelected && (el.type === 'text' || croppingElementId === el.id)
+                      ? 'pointer-events-auto'
+                      : 'pointer-events-none'
                   }`}
                   style={entranceStyle}
                 >
@@ -1599,44 +1783,44 @@ export default function StudioCanvas() {
                     {/* 4 Corners */}
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'nw')}
-                      className="absolute -top-2 -left-2 w-4 h-4 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize hover:scale-125 transition-transform"
+                      className="absolute -top-2.5 -left-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
                     />
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'ne')}
-                      className="absolute -top-2 -right-2 w-4 h-4 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize hover:scale-125 transition-transform"
+                      className="absolute -top-2.5 -right-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
                     />
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'se')}
-                      className="absolute -bottom-2 -right-2 w-4 h-4 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize hover:scale-125 transition-transform"
+                      className="absolute -bottom-2.5 -right-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
                     />
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'sw')}
-                      className="absolute -bottom-2 -left-2 w-4 h-4 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize hover:scale-125 transition-transform"
+                      className="absolute -bottom-2.5 -left-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
                     />
 
                     {/* 4 Edges */}
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'n')}
-                      className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-2 bg-white border border-blue-500 rounded-full shadow-xs z-30 cursor-ns-resize hover:scale-125 transition-transform"
+                      className="absolute -top-2 left-1/2 -translate-x-1/2 w-8 h-3 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ns-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo chỉnh chiều cao"
                     />
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 's')}
-                      className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-6 h-2 bg-white border border-blue-500 rounded-full shadow-xs z-30 cursor-ns-resize hover:scale-125 transition-transform"
+                      className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-8 h-3 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ns-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo chỉnh chiều cao"
                     />
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'w')}
-                      className="absolute top-1/2 -translate-y-1/2 -left-1.5 w-2 h-6 bg-white border border-blue-500 rounded-full shadow-xs z-30 cursor-ew-resize hover:scale-125 transition-transform"
+                      className="absolute top-1/2 -translate-y-1/2 -left-2 w-3 h-8 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ew-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo chỉnh chiều rộng"
                     />
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'e')}
-                      className="absolute top-1/2 -translate-y-1/2 -right-1.5 w-2 h-6 bg-white border border-blue-500 rounded-full shadow-xs z-30 cursor-ew-resize hover:scale-125 transition-transform"
+                      className="absolute top-1/2 -translate-y-1/2 -right-2 w-3 h-8 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ew-resize touch-none hover:scale-125 transition-transform"
                       title="Kéo chỉnh chiều rộng"
                     />
                   </div>
@@ -1646,7 +1830,7 @@ export default function StudioCanvas() {
           })}
 
           {/* Moveable Bounding Box Controller with Smart Snapping Guidelines (Desktop only) */}
-          {!isTouchFriendly && selectedIds.length === 1 && selectedId && moveableTarget && !selectedEl?.isLocked && (
+          {!isTouchFriendly && selectedIds.length === 1 && selectedId && moveableTarget && !selectedEl?.isLocked && !croppingElementId && (
             <DynamicMoveable
               ref={moveableRef}
               target={moveableTarget}
@@ -1669,11 +1853,12 @@ export default function StudioCanvas() {
               horizontalGuidelines={[0, 400, 800, 1200, 1600, 2000, 2500, 3000, 3500, 4000, 4500, 5000]}
               isDisplaySnapDigit={true}
               snapThreshold={5}
-              bounds={{ left: 0, top: 0, right: canvas.width, bottom: canvas.height }}
+              bounds={{ left: -canvas.width, top: -300, right: canvas.width * 2, bottom: canvas.height + 500 }}
               renderDirections={['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se']}
               edge={false}
               zoom={zoom}
               onDragStart={({ set, target }: any) => {
+                isMoveableDraggingRef.current = true;
                 const left = parseFloat(target.style.left) || 0;
                 const top = parseFloat(target.style.top) || 0;
                 set([left, top]);
@@ -1683,6 +1868,7 @@ export default function StudioCanvas() {
                 target.style.top = `${top}px`;
               }}
               onDragEnd={({ target, isDrag }: any) => {
+                isMoveableDraggingRef.current = false;
                 if (!isDrag) return;
                 const left = parseFloat(target.style.left);
                 const top = parseFloat(target.style.top);
@@ -1729,142 +1915,212 @@ export default function StudioCanvas() {
           )}
 
           {/* Moveable Controller for Multiple Elements Selection Group */}
-          {!isTouchFriendly && selectedIds.length > 1 && moveableTargets.length > 0 && (
-            <DynamicMoveable
-              ref={moveableRef}
-              target={moveableTargets}
-              container={typeof document !== 'undefined' ? (document.getElementById('studio-main-canvas') as HTMLElement | null) : null}
-              draggable={true}
-              resizable={false}
-              rotatable={false}
-              origin={false}
-              zoom={zoom}
-              onDragGroupStart={({ events }: any) => {
-                events.forEach((ev: any) => {
-                  const left = parseFloat(ev.target.style.left) || 0;
-                  const top = parseFloat(ev.target.style.top) || 0;
-                  ev.set([left, top]);
-                });
-              }}
-              onDragGroup={({ events }: any) => {
-                events.forEach((ev: any) => {
-                  ev.target.style.left = `${ev.left}px`;
-                  ev.target.style.top = `${ev.top}px`;
-                });
-              }}
-              onDragGroupEnd={({ targets, isDrag }: any) => {
-                if (!isDrag) return;
-                const batchUpdates = targets.map((t: HTMLElement) => {
-                  const id = t.id.replace('canvas-node-', '');
-                  const left = parseFloat(t.style.left);
-                  const top = parseFloat(t.style.top);
-                  return { id, updates: { x: Math.round(left), y: Math.round(top) } };
-                });
-                updateElementsBatch(batchUpdates, true);
-              }}
-            />
-          )}
+          {!isTouchFriendly && selectedIds.length > 1 && moveableTargets.length > 1 && (() => {
+            const selectedItemsInGroup = elements.filter((item) => selectedIds.includes(item.id));
+            const anyGroupLocked = selectedItemsInGroup.some((item) => item.isLocked);
+            return (
+              <DynamicMoveable
+                ref={moveableRef}
+                target={moveableTargets}
+                container={typeof document !== 'undefined' ? (document.getElementById('studio-main-canvas') as HTMLElement | null) : null}
+                draggable={!anyGroupLocked}
+                resizable={false}
+                rotatable={false}
+                origin={false}
+                edge={false}
+                bounds={{ left: -canvas.width, top: -300, right: canvas.width * 2, bottom: canvas.height + 500 }}
+                zoom={zoom}
+                onDragGroupStart={({ events }: any) => {
+                  isMoveableDraggingRef.current = true;
+                  events.forEach((ev: any) => {
+                    const left = parseFloat(ev.target.style.left) || 0;
+                    const top = parseFloat(ev.target.style.top) || 0;
+                    ev.set([left, top]);
+                  });
+                }}
+                onDragGroup={({ events }: any) => {
+                  events.forEach((ev: any) => {
+                    ev.target.style.left = `${ev.left}px`;
+                    ev.target.style.top = `${ev.top}px`;
+                  });
+                }}
+                onDragGroupEnd={({ targets, isDrag }: any) => {
+                  isMoveableDraggingRef.current = false;
+                  if (!isDrag) return;
+                  const batchUpdates = targets
+                    .map((t: HTMLElement) => {
+                      const id = t.id.replace('canvas-node-', '');
+                      const left = parseFloat(t.style.left);
+                      const top = parseFloat(t.style.top);
+                      if (!Number.isFinite(left) || !Number.isFinite(top)) return null;
+                      return { id, updates: { x: Math.round(left), y: Math.round(top) } };
+                    })
+                    .filter((item: { id: string; updates: { x: number; y: number } } | null): item is { id: string; updates: { x: number; y: number } } => Boolean(item));
+                  if (batchUpdates.length > 0) {
+                    updateElementsBatch(batchUpdates, true);
+                  }
+                }}
+              />
+            );
+          })()}
 
           {/* FLOATING GROUP ACTION TOOLBAR FOR MULTI-SELECTION */}
-          {!isTouchFriendly && selectedIds.length > 1 && groupBounds && (
-            <div
-              data-export-ignore="true"
-              className="absolute z-50 flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl rounded-2xl px-3 py-1.5 gap-1.5 text-stone-700 dark:text-stone-200 animate-in fade-in zoom-in-95 duration-150"
-              style={{
-                left: `${Math.max(10, Math.min(canvas.width - 340, groupBounds.minX + groupBounds.width / 2 - 170))}px`,
-                top: `${groupBounds.minY > 60 ? groupBounds.minY - 56 : groupBounds.maxY + 16}px`,
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 mr-1 shrink-0">
-                ✓ {selectedIds.length} khối
-              </span>
+          {!isTouchFriendly && selectedIds.length > 1 && groupBounds && (() => {
+            const selectedItemsInGroup = elements.filter((item) => selectedIds.includes(item.id));
+            const allSelectedLocked =
+              selectedItemsInGroup.length > 0 && selectedItemsInGroup.every((item) => item.isLocked);
+            const anySelectedLocked = selectedItemsInGroup.some((item) => item.isLocked);
+            const sharedGroupIds = new Set(
+              selectedItemsInGroup.map((item) => item.groupId).filter(Boolean)
+            );
+            const isSinglePersistentGroup =
+              sharedGroupIds.size === 1 && selectedItemsInGroup.every((item) => Boolean(item.groupId));
 
-              {/* Align Left */}
-              <button
-                type="button"
-                onClick={() => alignSelectedElements('left')}
-                className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
-                title="Căn lề trái toàn bộ nhóm"
+            return (
+              <div
+                data-export-ignore="true"
+                className="absolute z-50 flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl rounded-2xl px-2.5 py-1.5 gap-1 text-stone-700 dark:text-stone-200 animate-in fade-in zoom-in-95 duration-150"
+                style={{
+                  left: `${Math.max(8, Math.min(canvas.width - 430, groupBounds.minX + groupBounds.width / 2 - 215))}px`,
+                  top: `${groupBounds.minY > 60 ? groupBounds.minY - 56 : groupBounds.maxY + 16}px`,
+                }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <AlignLeft className="w-3.5 h-3.5" />
-              </button>
+                <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 mr-0.5 shrink-0 flex items-center gap-1">
+                  {isSinglePersistentGroup ? `Nhóm (${selectedIds.length})` : `${selectedIds.length} khối`}
+                  {anySelectedLocked && <Lock className="w-3 h-3 text-amber-600" />}
+                </span>
 
-              {/* Align Center */}
-              <button
-                type="button"
-                onClick={() => alignSelectedElements('center')}
-                className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
-                title="Căn giữa ngang toàn bộ nhóm"
-              >
-                <AlignCenter className="w-3.5 h-3.5" />
-              </button>
+                {/* Persistent Group / Ungroup */}
+                {isSinglePersistentGroup ? (
+                  <button
+                    type="button"
+                    onClick={() => ungroupSelectedElements()}
+                    className="px-2 py-1 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold shrink-0"
+                    title="Rã nhóm để chỉnh từng phần tử độc lập"
+                  >
+                    <Ungroup className="w-3.5 h-3.5" />
+                    <span>Rã nhóm</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => groupSelectedElements()}
+                    className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-bold shrink-0"
+                    title="Nhóm lại thành 1 cụm cố định để kéo thả chung"
+                  >
+                    <Group className="w-3.5 h-3.5" />
+                    <span>Nhóm</span>
+                  </button>
+                )}
 
-              {/* Align Right */}
-              <button
-                type="button"
-                onClick={() => alignSelectedElements('right')}
-                className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
-                title="Căn lề phải toàn bộ nhóm"
-              >
-                <AlignRight className="w-3.5 h-3.5" />
-              </button>
+                {/* Group Lock / Unlock */}
+                <button
+                  type="button"
+                  onClick={() => setElementsLocked(selectedIds, !allSelectedLocked)}
+                  className={`px-2 py-1 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold shrink-0 ${
+                    anySelectedLocked
+                      ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/50 dark:text-amber-200'
+                      : 'hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300'
+                  }`}
+                  title={
+                    allSelectedLocked
+                      ? 'Mở khoá tất cả các phần tử đang chọn'
+                      : 'Khoá chung tất cả để tránh kéo nhầm'
+                  }
+                >
+                  {allSelectedLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                  <span>{allSelectedLocked ? 'Mở khoá' : 'Khoá chung'}</span>
+                </button>
 
-              <div className="w-[1px] h-4 bg-stone-200 dark:bg-stone-700 mx-0.5" />
+                <div className="w-[1px] h-4 bg-stone-200 dark:bg-stone-700 mx-0.5" />
 
-              {/* Shift Down +50px */}
-              <button
-                type="button"
-                onClick={() => pushSelectedElements(50)}
-                className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
-                title="Đẩy cả nhóm xuống +50px"
-              >
-                <ArrowDownToLine className="w-3.5 h-3.5" />
-              </button>
+                {/* Align Left */}
+                <button
+                  type="button"
+                  onClick={() => alignSelectedElements('left')}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
+                  title="Căn lề trái toàn bộ nhóm"
+                >
+                  <AlignLeft className="w-3.5 h-3.5" />
+                </button>
 
-              {/* Shift Up -50px */}
-              <button
-                type="button"
-                onClick={() => pushSelectedElements(-50)}
-                className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
-                title="Kéo cả nhóm lên -50px"
-              >
-                <ArrowUpToLine className="w-3.5 h-3.5" />
-              </button>
+                {/* Align Center */}
+                <button
+                  type="button"
+                  onClick={() => alignSelectedElements('center')}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
+                  title="Căn giữa ngang toàn bộ nhóm"
+                >
+                  <AlignCenter className="w-3.5 h-3.5" />
+                </button>
 
-              <div className="w-[1px] h-4 bg-stone-200 dark:bg-stone-700 mx-0.5" />
+                {/* Align Right */}
+                <button
+                  type="button"
+                  onClick={() => alignSelectedElements('right')}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
+                  title="Căn lề phải toàn bộ nhóm"
+                >
+                  <AlignRight className="w-3.5 h-3.5" />
+                </button>
 
-              {/* Duplicate Group */}
-              <button
-                type="button"
-                onClick={() => duplicateSelectedElements()}
-                className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
-                title="Nhân bản cả nhóm"
-              >
-                <Copy className="w-3.5 h-3.5" />
-              </button>
+                <div className="w-[1px] h-4 bg-stone-200 dark:bg-stone-700 mx-0.5" />
 
-              {/* Delete Group */}
-              <button
-                type="button"
-                onClick={() => removeSelectedElements()}
-                className="p-1.5 hover:bg-rose-50 text-rose-500 rounded-lg transition-colors"
-                title="Xóa cả nhóm"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+                {/* Shift Down +50px */}
+                <button
+                  type="button"
+                  onClick={() => pushSelectedElements(50)}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
+                  title="Đẩy cả nhóm xuống +50px"
+                >
+                  <ArrowDownToLine className="w-3.5 h-3.5" />
+                </button>
 
-              {/* Deselect */}
-              <button
-                type="button"
-                onClick={() => selectElement(null)}
-                className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-400 hover:text-stone-700 rounded-lg transition-colors"
-                title="Bỏ chọn"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+                {/* Shift Up -50px */}
+                <button
+                  type="button"
+                  onClick={() => pushSelectedElements(-50)}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
+                  title="Kéo cả nhóm lên -50px"
+                >
+                  <ArrowUpToLine className="w-3.5 h-3.5" />
+                </button>
+
+                <div className="w-[1px] h-4 bg-stone-200 dark:bg-stone-700 mx-0.5" />
+
+                {/* Duplicate Group */}
+                <button
+                  type="button"
+                  onClick={() => duplicateSelectedElements()}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors text-stone-600 dark:text-stone-300"
+                  title="Nhân bản cả nhóm"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+
+                {/* Delete Group */}
+                <button
+                  type="button"
+                  onClick={() => removeSelectedElements()}
+                  className="p-1.5 hover:bg-rose-50 text-rose-500 rounded-lg transition-colors"
+                  title="Xóa cả nhóm"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+
+                {/* Deselect */}
+                <button
+                  type="button"
+                  onClick={() => selectElement(null)}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-400 hover:text-stone-700 rounded-lg transition-colors"
+                  title="Bỏ chọn"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })()}
 
           {/* FLOATING MINI ACTION TOOLBAR DIRECTLY ABOVE THE SELECTED ELEMENT (Desktop only) */}
           {!isTouchFriendly && selectedEl && selectedIds.length <= 1 && (() => {
@@ -1884,29 +2140,35 @@ export default function StudioCanvas() {
             return (
               <div
                 data-export-ignore="true"
-                className="absolute z-50 flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-xl rounded-full px-2 py-1 gap-1 text-stone-700 dark:text-stone-200 transition-all"
+                className="absolute z-50 flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-xl rounded-full px-2 py-1 gap-1 text-stone-700 dark:text-stone-200"
                 style={{
-                  left: `${Math.max(10, selectedEl.x + selectedEl.width / 2 - 100)}px`,
-                  top: `${selectedEl.y > 60 ? selectedEl.y - 52 : selectedEl.y + selectedEl.height + 14}px`,
+                  left: `${Math.max(8, Math.min(canvas.width - 280, selectedEl.x + selectedEl.width / 2 - 135))}px`,
+                  top: `${selectedEl.y > 60 ? selectedEl.y - 52 : selectedEl.y + selectedEl.height + 48}px`,
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Lock / Unlock Toggle */}
+                {/* Lock / Unlock Individual Item Toggle */}
                 <button
                   onClick={() => {
-                    updateElement(selectedEl.id, { isLocked: !selectedEl.isLocked }, true);
-                    if (!selectedEl.isLocked) {
+                    const nextLocked = !selectedEl.isLocked;
+                    updateElement(selectedEl.id, { isLocked: nextLocked }, true);
+                    if (nextLocked) {
                       selectElement(null);
                     }
                   }}
-                  className={`p-1.5 rounded-full transition-colors ${
+                  className={`px-2 py-1 rounded-full transition-colors flex items-center gap-1 font-semibold text-[11px] shrink-0 ${
                     selectedEl.isLocked
-                      ? 'bg-amber-100 text-amber-700'
-                      : 'hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300'
+                      ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                      : 'hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200'
                   }`}
-                  title={selectedEl.isLocked ? 'Mở khóa phần tử' : 'Khóa đối tượng (chống click nhầm)'}
+                  title={
+                    selectedEl.isLocked
+                      ? 'Mở khoá riêng phần tử này'
+                      : 'Khoá riêng phần tử này để không kéo nhầm'
+                  }
                 >
-                  {selectedEl.isLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  {selectedEl.isLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                  <span>{selectedEl.isLocked ? 'Mở khoá' : 'Khoá'}</span>
                 </button>
 
                 {/* Overlapping Layer Selector Button: Selects layer beneath */}
@@ -1927,19 +2189,47 @@ export default function StudioCanvas() {
                   </button>
                 )}
 
+                {selectedEl.type === 'image' && (
+                  <button
+                    onClick={() => setCroppingElementId(croppingElementId === selectedEl.id ? null : selectedEl.id)}
+                    className={`p-1.5 rounded-full transition-colors ${
+                      croppingElementId === selectedEl.id
+                        ? 'bg-rose-600 text-white'
+                        : 'hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300'
+                    }`}
+                    title="Căn chỉnh ảnh trong khung (kéo & thu phóng)"
+                  >
+                    <Crop className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <button
                   onClick={() => duplicateElement(selectedEl.id)}
-                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-full transition-colors"
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-full transition-colors cursor-pointer"
                   title="Nhân bản (Ctrl+D)"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
                 <button
+                  onClick={() => bringToFront(selectedEl.id)}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-full transition-colors cursor-pointer"
+                  title="Đưa lên trên cùng"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => sendToBack(selectedEl.id)}
+                  className="p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-full transition-colors cursor-pointer"
+                  title="Cho xuống dưới cùng"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </button>
+                <div className="w-px h-3.5 bg-stone-200 dark:bg-stone-700 mx-0.5" />
+                <button
                   onClick={() => {
                     const pushAmount = selectedEl.height + 24;
                     pushElementsBelow(selectedEl.y + selectedEl.height - 10, pushAmount, true);
                   }}
-                  className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-blue-600 rounded-full transition-colors"
+                  className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-blue-600 rounded-full transition-colors cursor-pointer"
                   title="Đẩy các mục bên dưới xuống (Dãn cách để chèn mục - Alt+Down)"
                 >
                   <ArrowDownToLine className="w-3.5 h-3.5" />
@@ -2029,65 +2319,6 @@ export default function StudioCanvas() {
             );
           })()}
 
-          {/* FLOATING ACTION TOOLBAR FOR MULTI-SELECTION GROUP */}
-          {!isTouchFriendly && selectedIds.length > 1 && (() => {
-            const selectedEls = elements.filter((e) => selectedIds.includes(e.id));
-            if (selectedEls.length <= 1) return null;
-            const groupMinX = Math.min(...selectedEls.map((e) => e.x));
-            const groupMaxX = Math.max(...selectedEls.map((e) => e.x + e.width));
-            const groupMinY = Math.min(...selectedEls.map((e) => e.y));
-            const groupMaxY = Math.max(...selectedEls.map((e) => e.y + e.height));
-            const groupW = groupMaxX - groupMinX;
-
-            return (
-              <div
-                data-export-ignore="true"
-                className="absolute z-50 flex items-center bg-stone-900 text-white border border-stone-700 shadow-2xl rounded-full px-3 py-1.5 gap-2 text-xs font-medium animate-in fade-in"
-                style={{
-                  left: `${Math.max(10, groupMinX + groupW / 2 - 140)}px`,
-                  top: `${groupMinY > 60 ? groupMinY - 52 : groupMaxY + 14}px`,
-                }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span className="font-bold text-blue-400 whitespace-nowrap">
-                  ✨ Đã chọn {selectedIds.length} khối
-                </span>
-                <div className="w-px h-4 bg-stone-700" />
-                <button
-                  onClick={() => alignSelectedElements('center')}
-                  className="hover:text-blue-300 flex items-center gap-1 p-1 hover:bg-stone-800 rounded-md transition-colors"
-                  title="Canh giữa các khối đang chọn"
-                >
-                  <AlignCenter className="w-3.5 h-3.5" />
-                  <span>Canh giữa</span>
-                </button>
-                <button
-                  onClick={() => duplicateSelectedElements()}
-                  className="hover:text-blue-300 flex items-center gap-1 p-1 hover:bg-stone-800 rounded-md transition-colors"
-                  title="Nhân bản các khối đang chọn (Ctrl+D)"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Nhân bản</span>
-                </button>
-                <button
-                  onClick={() => removeSelectedElements()}
-                  className="hover:text-red-400 flex items-center gap-1 text-red-300 p-1 hover:bg-stone-800 rounded-md transition-colors"
-                  title="Xóa các khối đang chọn (Delete)"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Xóa</span>
-                </button>
-                <div className="w-px h-4 bg-stone-700" />
-                <button
-                  onClick={() => selectElement(null)}
-                  className="px-2 py-0.5 rounded-full bg-stone-800 hover:bg-stone-700 text-stone-300 text-[11px]"
-                >
-                  Bỏ chọn
-                </button>
-              </div>
-            );
-          })()}
-
           {/* RIGHT-CLICK CONTEXT MENU: PICK ANY OVERLAPPING LAYER DIRECTLY */}
           {contextMenu && (
             <div
@@ -2146,8 +2377,8 @@ export default function StudioCanvas() {
             </div>
           )}
 
-          {/* CIRCULAR MOVE & ROTATE HANDLES BELOW THE BOUNDING BOX (Screenshot 2) */}
-          {selectedEl && (
+          {/* CIRCULAR MOVE & ROTATE HANDLES BELOW THE BOUNDING BOX */}
+          {selectedEl && selectedIds.length <= 1 && !selectedEl.isLocked && !croppingElementId && (
             <div
               className="absolute z-50 flex items-center gap-2 pointer-events-auto"
               style={{
@@ -2158,7 +2389,7 @@ export default function StudioCanvas() {
             >
               {/* Native real-time dragging handle for Move icon */}
               <div
-                className="w-7 h-7 rounded-full bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-600 shadow-md flex items-center justify-center cursor-move text-stone-700 dark:text-stone-300 hover:bg-stone-100 transition-transform active:scale-90"
+                className="w-8 h-8 md:w-7 md:h-7 rounded-full bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-600 shadow-md flex items-center justify-center cursor-move touch-none text-stone-700 dark:text-stone-300 hover:bg-stone-100 transition-transform active:scale-90"
                 title="Kéo giữ để di chuyển phần tử"
                 onPointerDown={(e) => {
                   e.stopPropagation();
@@ -2193,7 +2424,7 @@ export default function StudioCanvas() {
 
               {/* Interactive Rotate handle */}
               <div
-                className="w-7 h-7 rounded-full bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-600 shadow-md flex items-center justify-center cursor-pointer text-stone-700 dark:text-stone-300 hover:bg-stone-100 transition-transform active:scale-90"
+                className="w-8 h-8 md:w-7 md:h-7 rounded-full bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-600 shadow-md flex items-center justify-center cursor-pointer touch-none text-stone-700 dark:text-stone-300 hover:bg-stone-100 transition-transform active:scale-90"
                 title="Kéo để xoay góc tự do; Nháy chuột để xoay 45°"
                 onClick={() => updateElement(selectedEl.id, { rotation: (selectedEl.rotation + 45) % 360 }, true)}
                 onPointerDown={(e) => {
@@ -2262,33 +2493,245 @@ export default function StudioCanvas() {
             }
           `}</style>
         </div>
+
+        {/* DIRECT DRAGGABLE BOTTOM EDGE RESIZE HANDLE FOR CARD HEIGHT */}
+        <div
+          data-export-ignore="true"
+          onPointerDown={handleStartCanvasHeightDrag}
+          style={{ width: `${canvas.width}px` }}
+          className="group relative pt-1.5 pb-2 cursor-ns-resize touch-none select-none flex flex-col items-center justify-center z-30"
+          title="Kéo lên/xuống để chỉnh chiều cao thiệp trực tiếp (Giữ Alt để tắt hít mốc)"
+        >
+          <div
+            className={`w-full h-0.5 rounded-full transition-colors ${
+              isResizingCanvas
+                ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
+                : 'bg-stone-300/80 dark:bg-stone-700 group-hover:bg-rose-400'
+            }`}
+          />
+          <div
+            className={`-mt-2.5 px-3 py-1 rounded-full border text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all ${
+              isResizingCanvas
+                ? 'bg-rose-600 text-white border-rose-500 scale-105 shadow-lg'
+                : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700 group-hover:border-rose-400 group-hover:text-rose-600'
+            }`}
+          >
+            <GripHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span className="font-mono">
+              {isResizingCanvas
+                ? canvasResizeHint || `${canvas.height} px`
+                : `Kéo chỉnh size thiệp (${canvas.height} px)`}
+            </span>
+          </div>
+        </div>
       </div>
 
-      {/* CANVAS HEIGHT ADJUSTER PILL (Screenshot 1: "- 5498 px +") */}
-      <div className="my-6 z-30 mb-24 md:mb-6">
-        <div className="flex items-center gap-2 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md px-3 py-1.5 rounded-full shadow-md border border-stone-200 dark:border-stone-700 text-xs font-medium text-stone-700 dark:text-stone-300">
+      {/* CANVAS HEIGHT ADJUSTER PILL */}
+      <div className="my-4 z-30 mb-8 md:mb-6">
+        <div className="flex items-center gap-1.5 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md px-3 py-1.5 rounded-full shadow-md border border-stone-200 dark:border-stone-700 text-xs font-medium text-stone-700 dark:text-stone-300">
           <button
-            onClick={() => setCanvasHeight(Math.max(1000, canvas.height - 200))}
+            type="button"
+            onPointerDown={handleStartCanvasHeightDrag}
+            className="w-6 h-6 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-center text-stone-600 hover:text-stone-900 dark:text-stone-300 cursor-ns-resize touch-none"
+            title="Giữ và kéo lên/xuống để đổi chiều cao thiệp"
+          >
+            <GripHorizontal className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCanvasHeight(Math.max(850, canvas.height - 50))}
             className="w-6 h-6 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-center font-bold text-stone-500 hover:text-stone-900"
-            title="Giảm chiều cao thiệp"
+            title="Giảm chiều cao thiệp (-50px)"
           >
             -
           </button>
-          <span className="font-mono text-stone-800 dark:text-stone-100 px-1">
-            {canvas.height} px
-          </span>
+          <div className="flex items-center gap-0.5 px-1">
+            <input
+              type="number"
+              min={850}
+              step={10}
+              aria-label="Chiều cao thiệp (px)"
+              value={heightInputDraft}
+              onChange={(e) => setHeightInputDraft(e.target.value)}
+              onBlur={() => {
+                const parsed = parseInt(heightInputDraft, 10);
+                if (!Number.isNaN(parsed)) {
+                  setCanvasHeight(parsed);
+                } else {
+                  setHeightInputDraft(String(canvas.height));
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const parsed = parseInt(heightInputDraft, 10);
+                  if (!Number.isNaN(parsed)) setCanvasHeight(parsed);
+                  (e.currentTarget as HTMLInputElement).blur();
+                }
+              }}
+              className="w-16 text-center font-mono font-semibold text-stone-800 dark:text-stone-100 bg-transparent border-b border-transparent focus:border-rose-400 outline-none"
+            />
+            <span className="font-mono text-stone-400 text-[11px]">px</span>
+          </div>
           <button
-            onClick={() => setCanvasHeight(canvas.height + 200)}
+            type="button"
+            onClick={() => setCanvasHeight(canvas.height + 50)}
             className="w-6 h-6 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-center font-bold text-stone-500 hover:text-stone-900"
-            title="Tăng chiều cao thiệp"
+            title="Tăng chiều cao thiệp (+50px)"
           >
             +
+          </button>
+          <div className="w-px h-4 bg-stone-200 dark:bg-stone-700 mx-0.5" />
+          <button
+            type="button"
+            onClick={fitCanvasHeightToContent}
+            className="px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 dark:bg-stone-800 dark:hover:bg-stone-700 dark:text-stone-200 text-[11px] font-semibold transition-colors cursor-pointer"
+            title="Tự căn chiều cao vừa khít đáy phần tử cuối cùng trên thiệp"
+          >
+            Vừa nội dung
           </button>
         </div>
       </div>
 
+      {/* FLOATING QUICK INDIVIDUAL LOCK DRAWER */}
+      {showQuickLockPanel && (
+        <div
+          className="fixed right-16 md:right-96 bottom-20 md:bottom-28 z-40 w-72 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[420px]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="px-3 py-2.5 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between bg-stone-50 dark:bg-stone-950/50">
+            <div className="flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-amber-600" />
+              <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                Khoá riêng từng mục ({elements.filter((e) => e.isLocked).length}/{elements.length})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowQuickLockPanel(false)}
+              className="p-1 rounded-lg hover:bg-stone-200/70 dark:hover:bg-stone-800 text-stone-500"
+              title="Đóng bảng khoá"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="px-2.5 py-2 border-b border-stone-100 dark:border-stone-800 flex items-center gap-1.5 bg-white dark:bg-stone-900">
+            <button
+              type="button"
+              onClick={() => {
+                const mediaIds = elements
+                  .filter((e) => e.type === 'image' || e.type === 'shape' || e.type === 'graphic')
+                  .map((e) => e.id);
+                if (mediaIds.length > 0) setElementsLocked(mediaIds, true);
+              }}
+              className="flex-1 py-1 px-2 rounded-lg bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-[10px] font-semibold text-stone-700 dark:text-stone-200"
+              title="Khoá nhanh toàn bộ ảnh, khung và hoạ tiết nền"
+            >
+              Khoá ảnh/khung nền
+            </button>
+            {elements.some((e) => e.isLocked) && (
+              <button
+                type="button"
+                onClick={() =>
+                  setElementsLocked(
+                    elements.filter((e) => e.isLocked).map((e) => e.id),
+                    false
+                  )
+                }
+                className="py-1 px-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-semibold"
+              >
+                Mở hết
+              </button>
+            )}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {elements.length === 0 ? (
+              <p className="text-[11px] text-stone-400 text-center py-6">
+                Chưa có phần tử nào trên thiệp
+              </p>
+            ) : (
+              [...elements]
+                .sort((a, b) => (b.zIndex || 0) - (a.zIndex || 0))
+                .map((el) => {
+                  const isItemSelected = selectedId === el.id || selectedIds.includes(el.id);
+                  const shortName =
+                    el.type === 'text'
+                      ? `"${el.text?.slice(0, 22) || 'Văn bản'}"`
+                      : el.type === 'image'
+                      ? 'Ảnh cưới'
+                      : el.type === 'graphic'
+                      ? 'Đồ hoạ trang trí'
+                      : el.type === 'shape'
+                      ? 'Hình khối'
+                      : `Tiện ích (${el.widgetType || 'widget'})`;
+                  return (
+                    <div
+                      key={el.id}
+                      className={`px-2 py-1.5 rounded-xl border flex items-center justify-between gap-2 text-[11px] transition-colors ${
+                        el.isLocked
+                          ? 'bg-amber-50/80 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800'
+                          : isItemSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800'
+                          : 'bg-stone-50/70 dark:bg-stone-800/50 border-stone-200/70 dark:border-stone-700/60 hover:bg-stone-100 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          selectElement(el.id, true);
+                          const node = document.getElementById(`canvas-node-${el.id}`);
+                          node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }}
+                        className="flex items-center gap-1.5 min-w-0 flex-1 text-left"
+                        title="Chọn riêng mục này và cuộn tới vị trí"
+                      >
+                        {el.groupId && <Group className="w-3 h-3 text-indigo-500 shrink-0" />}
+                        <span className="truncate font-medium text-stone-800 dark:text-stone-200">
+                          {shortName}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateElement(el.id, { isLocked: !el.isLocked }, true)}
+                        className={`px-2 py-1 rounded-lg shrink-0 flex items-center gap-1 font-semibold text-[10px] transition-colors ${
+                          el.isLocked
+                            ? 'bg-amber-200/80 text-amber-900 hover:bg-amber-300'
+                            : 'bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:border-amber-400 hover:text-amber-700'
+                        }`}
+                        title={el.isLocked ? 'Mở khoá mục này' : 'Khoá riêng mục này'}
+                      >
+                        {el.isLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                        <span>{el.isLocked ? 'Đã khoá' : 'Khoá'}</span>
+                      </button>
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        </div>
+      )}
+
       {/* FLOATING ZOOM & SCREEN GUIDES CONTROLLER */}
-      <div className="fixed right-3 md:right-84 bottom-20 md:bottom-28 z-30 flex flex-col items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-full shadow-lg p-1.5 text-stone-600 dark:text-stone-300 gap-1">
+      <div className="fixed right-2 md:right-84 bottom-20 md:bottom-28 z-30 flex flex-col items-center bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200 dark:border-stone-700 rounded-full shadow-lg p-1 md:p-1.5 text-stone-600 dark:text-stone-300 gap-1">
+        {/* Toggle Quick Individual Lock & Layer Panel */}
+        <button
+          onClick={() => setShowQuickLockPanel(!showQuickLockPanel)}
+          className={`relative p-1.5 rounded-full transition-all ${
+            showQuickLockPanel || elements.some((e) => e.isLocked)
+              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 shadow-xs'
+              : 'hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500'
+          }`}
+          title="Mở danh sách Lớp & Khoá riêng từng mục"
+        >
+          <Lock className="w-4 h-4" />
+          {elements.some((e) => e.isLocked) && (
+            <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-amber-600 text-white text-[9px] font-bold flex items-center justify-center">
+              {elements.filter((e) => e.isLocked).length}
+            </span>
+          )}
+        </button>
+        <div className="w-3.5 h-[1px] bg-stone-200 dark:bg-stone-700 my-0.5" />
         {/* Toggle Multi-Select Mode Button */}
         <button
           onClick={() => toggleMultiSelectMode()}

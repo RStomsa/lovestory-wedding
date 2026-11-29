@@ -1,4 +1,5 @@
 import { WeddingProfileData } from '@/components/editor/studio/studioTypes';
+import { resolveCoupleNames, formatCeremonyDateParts } from '@/lib/weddingProfileHelpers';
 
 export interface WeddingTextTemplate {
   id: string;
@@ -25,7 +26,7 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     title: 'Tên cặp đôi',
     category: 'couple',
     sampleText: 'Minh & Ngọc',
-    fontFamily: 'Paris Regular',
+    fontFamily: 'Corinthia',
     fontSize: 48,
     previewFontSize: 34,
     color: '#7A1E28', // Quý tộc đỏ rượu burgundy
@@ -33,12 +34,8 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     defaultWidth: 420,
     defaultHeight: 70,
     getDynamicText: (p) => {
-      const g = p.groom?.shortName || p.groom?.fullName;
-      const b = p.bride?.shortName || p.bride?.fullName;
-      if (g && b) {
-        return `${g} & ${b}`;
-      }
-      return 'Minh & Ngọc';
+      const { groomShort, brideShort } = resolveCoupleNames(p);
+      return `${groomShort} & ${brideShort}`;
     },
   },
   {
@@ -46,7 +43,7 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     title: 'Tên cặp đôi (Thanh lịch)',
     category: 'couple',
     sampleText: 'M I N H  ♥  N G Ọ C',
-    fontFamily: 'Cinzel',
+    fontFamily: 'Cormorant SC',
     fontSize: 22,
     previewFontSize: 18,
     fontWeight: '600',
@@ -56,14 +53,10 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     defaultWidth: 440,
     defaultHeight: 50,
     getDynamicText: (p) => {
-      const g = p.groom?.shortName || p.groom?.fullName;
-      const b = p.bride?.shortName || p.bride?.fullName;
-      if (g && b) {
-        const gSpaced = g.toUpperCase().split('').join(' ');
-        const bSpaced = b.toUpperCase().split('').join(' ');
-        return `${gSpaced}  ♥  ${bSpaced}`;
-      }
-      return 'M I N H  ♥  N G Ọ C';
+      const { groomShort, brideShort } = resolveCoupleNames(p);
+      const gSpaced = groomShort.toUpperCase().split('').join(' ');
+      const bSpaced = brideShort.toUpperCase().split('').join(' ');
+      return `${gSpaced}  ♥  ${bSpaced}`;
     },
   },
   {
@@ -80,12 +73,8 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     defaultWidth: 400,
     defaultHeight: 55,
     getDynamicText: (p) => {
-      const g = p.groom?.shortName || p.groom?.fullName;
-      const b = p.bride?.shortName || p.bride?.fullName;
-      if (g && b) {
-        return `${g} & ${b}`;
-      }
-      return 'Minh & Ngọc';
+      const { groomShort, brideShort } = resolveCoupleNames(p);
+      return `${groomShort} & ${brideShort}`;
     },
   },
   {
@@ -93,7 +82,7 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     title: 'Ngày cưới',
     category: 'date',
     sampleText: '19 . 06 . 2027',
-    fontFamily: 'Cinzel',
+    fontFamily: 'Cormorant SC',
     fontSize: 24,
     previewFontSize: 18,
     letterSpacing: 4,
@@ -102,14 +91,8 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     defaultWidth: 360,
     defaultHeight: 45,
     getDynamicText: (p) => {
-      const c = p.ceremonies?.find((x) => x.isMain) || p.ceremonies?.[0];
-      if (c?.date) {
-        const parts = c.date.split('-');
-        if (parts.length === 3) {
-          return `${parts[2]} . ${parts[1]} . ${parts[0]}`;
-        }
-      }
-      return '19 . 06 . 2027';
+      const { mainCeremony } = resolveCoupleNames(p);
+      return formatCeremonyDateParts(mainCeremony?.date).spacedDotDate;
     },
   },
   {
@@ -126,14 +109,8 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     defaultWidth: 440,
     defaultHeight: 45,
     getDynamicText: (p) => {
-      const c = p.ceremonies?.find((x) => x.isMain) || p.ceremonies?.[0];
-      if (c?.date) {
-        const parts = c.date.split('-');
-        if (parts.length === 3) {
-          return `Thứ Bảy, ngày ${parts[2]} tháng ${parts[1]} năm ${parts[0]}`;
-        }
-      }
-      return 'Thứ Bảy, ngày 19 tháng 06 năm 2027';
+      const { mainCeremony } = resolveCoupleNames(p);
+      return formatCeremonyDateParts(mainCeremony?.date).formalViDate;
     },
   },
   {
@@ -201,7 +178,7 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     title: 'Hôn trường Nhà Trai',
     category: 'family',
     sampleText: 'TIỆC CƯỚI NHÀ TRAI',
-    fontFamily: 'Cinzel',
+    fontFamily: 'Cormorant SC',
     fontSize: 20,
     previewFontSize: 15,
     fontWeight: '600',
@@ -216,7 +193,7 @@ export const WEDDING_TEXT_TEMPLATES: WeddingTextTemplate[] = [
     title: 'Thời gian & Địa điểm',
     category: 'date',
     sampleText: 'Vào lúc 11:00 • 19 . 06 . 2027',
-    fontFamily: 'Cinzel',
+    fontFamily: 'Cormorant SC',
     fontSize: 18,
     previewFontSize: 14,
     letterSpacing: 2,

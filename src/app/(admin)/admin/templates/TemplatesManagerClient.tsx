@@ -24,6 +24,7 @@ import {
   Music,
   Code2,
   Globe,
+  FilePlus2,
 } from 'lucide-react';
 import { CatalogTemplate } from '@/data/templatesCatalog';
 import minviteTemplates from '@/data/minvite_templates.json';
@@ -645,6 +646,14 @@ export default function TemplatesManagerClient({
           >
             <Sparkles className="w-4 h-4 text-white animate-pulse" />
             <span>✨ Tạo Mẫu Bằng AI</span>
+          </Link>
+          <Link
+            href="/admin/studio?blank=1"
+            className="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-all transform active:scale-95"
+            title="Mở trang trắng trống hoàn toàn để tự tạo thiệp mẫu mới"
+          >
+            <FilePlus2 className="w-4 h-4" />
+            <span>Tạo Trang Trống</span>
           </Link>
           <Link
             href="/admin/studio"

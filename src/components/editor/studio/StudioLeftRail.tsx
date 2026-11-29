@@ -28,13 +28,17 @@ import {
   Globe,
   X,
   CheckCircle2,
+  FilePlus2,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
+import { useAuth } from '@/context/AuthContext';
+import { resolveCoupleNames } from '@/lib/weddingProfileHelpers';
 import { SidebarTab } from './studioTypes';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { GRAPHICS_CATALOG, GraphicSticker } from '@/data/graphicsCatalog';
 import weddingMusicCatalog from '@/data/weddingMusicCatalog.json';
 import StudioColorPalette from './StudioColorPalette';
+import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
 import harvestedTemplates from '@/data/harvested_templates/index.json';
 import minviteTemplates from '@/data/minvite_templates.json';
 import { resolveFontFamily } from '@/lib/studioFonts';
@@ -76,6 +80,7 @@ export const ENVELOPE_COVER_PRESETS = [
 ];
 
 export default function StudioLeftRail() {
+  const { isAdmin } = useAuth();
   const {
     canvas,
     activeTab,
@@ -98,6 +103,7 @@ export default function StudioLeftRail() {
     currentTemplateSlug,
     setCurrentTemplateSlug,
     setAiDesignerModalOpen,
+    createBlankCanvas,
   } = useStudioStore();
 
   const [profileToast, setProfileToast] = useState<string | null>(null);
@@ -129,6 +135,21 @@ export default function StudioLeftRail() {
   const [componentBlocksList, setComponentBlocksList] = useState<any[]>(initialComponentBlocks);
   const [selectedBlockCategory, setSelectedBlockCategory] = useState<string>('all');
   const [shapeSubCategory, setShapeSubCategory] = useState<'all' | 'frames' | 'dividers' | 'geometry'>('all');
+
+  // Sync newly created component blocks saved from Inspector
+  React.useEffect(() => {
+    const handleBlocksUpdated = (event: Event) => {
+      const block = (event as CustomEvent)?.detail?.block;
+      if (block && block.id) {
+        setComponentBlocksList((prev) => {
+          const filtered = prev.filter((b) => b.id !== block.id);
+          return [block, ...filtered];
+        });
+      }
+    };
+    window.addEventListener('lovestory:blocks-updated', handleBlocksUpdated);
+    return () => window.removeEventListener('lovestory:blocks-updated', handleBlocksUpdated);
+  }, []);
 
   const filteredComponentBlocks = React.useMemo(() => {
     if (selectedBlockCategory === 'all') return componentBlocksList;
@@ -264,36 +285,57 @@ export default function StudioLeftRail() {
     }
   };
 
-  // Fetch dynamic assets on mount
-  React.useEffect(() => {
-    let isCancelled = false;
-    fetch('/api/studio/assets')
-      .then((res) => res.json())
-      .then((data) => {
-        if (isCancelled || !data.success) return;
-        if (Array.isArray(data.graphics) && data.graphics.length > 0) {
-          const map = new Map();
-          data.graphics.forEach((g: any) => map.set(g.id, g));
-          GRAPHICS_CATALOG.forEach((g) => {
-            if (!map.has(g.id)) map.set(g.id, g);
-          });
-          setGraphicsList(Array.from(map.values()));
-        }
-        if (Array.isArray(data.music) && data.music.length > 0) {
-          const map = new Map();
-          data.music.forEach((m: any) => map.set(m.id || m.url, m));
-          weddingMusicCatalog.forEach((m) => {
-            if (!map.has(m.id || m.url)) map.set(m.id || m.url, m);
-          });
-          setMusicCatalog(Array.from(map.values()));
-        }
-      })
-      .catch((err) => console.error('Failed to load dynamic studio assets:', err));
-
-    return () => {
-      isCancelled = true;
-    };
+  // Fetch dynamic assets (graphics & music) and sync live on saves
+  const refreshStudioAssets = React.useCallback(async () => {
+    try {
+      const res = await fetch(`/api/studio/assets?t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (!data.success) return;
+      if (Array.isArray(data.graphics) && data.graphics.length > 0) {
+        const map = new Map();
+        data.graphics.forEach((g: any) => map.set(g.id, g));
+        GRAPHICS_CATALOG.forEach((g) => {
+          if (!map.has(g.id)) map.set(g.id, g);
+        });
+        setGraphicsList(Array.from(map.values()));
+      }
+      if (Array.isArray(data.music) && data.music.length > 0) {
+        const map = new Map();
+        data.music.forEach((m: any) => map.set(m.id || m.url, m));
+        weddingMusicCatalog.forEach((m) => {
+          if (!map.has(m.id || m.url)) map.set(m.id || m.url, m);
+        });
+        setMusicCatalog(Array.from(map.values()));
+      }
+    } catch (err) {
+      console.error('Failed to load dynamic studio assets:', err);
+    }
   }, []);
+
+  React.useEffect(() => {
+    void refreshStudioAssets();
+  }, [refreshStudioAssets]);
+
+  React.useEffect(() => {
+    if (activeTab === 'graphic' || activeTab === 'music') {
+      void refreshStudioAssets();
+    }
+  }, [activeTab, refreshStudioAssets]);
+
+  React.useEffect(() => {
+    const handleAssetsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent)?.detail;
+      if (detail?.graphic) {
+        setGraphicsList((prev) => {
+          const filtered = prev.filter((g) => g.id !== detail.graphic.id);
+          return [detail.graphic, ...filtered];
+        });
+      }
+      void refreshStudioAssets();
+    };
+    window.addEventListener('lovestory:assets-updated', handleAssetsUpdated);
+    return () => window.removeEventListener('lovestory:assets-updated', handleAssetsUpdated);
+  }, [refreshStudioAssets]);
 
   // State for Graphics Category filter & search
   const [graphicCategory, setGraphicCategory] = useState<string>('Tất cả');
@@ -353,20 +395,52 @@ export default function StudioLeftRail() {
     return canvas.title || currentTemplateSlug;
   }, [currentTemplateSlug, canvas.title, marketTemplates, isMatchTemplateSlug]);
 
-  React.useEffect(() => {
-    let isCancelled = false;
-    fetch('/api/templates/studio')
-      .then((r) => r.json())
-      .then((d) => {
-        if (!isCancelled && d.success && Array.isArray(d.catalog)) {
-          setMarketTemplates(d.catalog);
-        }
-      })
-      .catch((e) => console.warn('Fetch market templates error:', e));
-    return () => {
-      isCancelled = true;
-    };
+  const refreshMarketTemplates = React.useCallback(async () => {
+    try {
+      const r = await fetch(`/api/templates/studio?t=${Date.now()}`, { cache: 'no-store' });
+      const d = await r.json();
+      if (d.success && Array.isArray(d.catalog)) {
+        setMarketTemplates(d.catalog);
+      }
+    } catch (e) {
+      console.warn('Fetch market templates error:', e);
+    }
   }, []);
+
+  React.useEffect(() => {
+    void refreshMarketTemplates();
+  }, [refreshMarketTemplates]);
+
+  React.useEffect(() => {
+    if (activeTab === 'template') {
+      void refreshMarketTemplates();
+    }
+  }, [activeTab, refreshMarketTemplates]);
+
+  // Listen for immediate warehouse template saves from StudioTopBar / AI Designer Modal
+  React.useEffect(() => {
+    const handleTemplatesUpdated = (event: Event) => {
+      const detail = (event as CustomEvent)?.detail;
+      const item = detail?.catalogItem;
+      if (item && (item.slug || item.id)) {
+        setMarketTemplates((prev) => {
+          const itemKey = String(item.slug || item.id).toLowerCase();
+          const filtered = prev.filter(
+            (m: any) =>
+              String(m.slug || '').toLowerCase() !== itemKey &&
+              String(m.id || '').toLowerCase() !== itemKey
+          );
+          return [item, ...filtered];
+        });
+      }
+      void refreshMarketTemplates();
+    };
+
+    window.addEventListener('lovestory:templates-updated', handleTemplatesUpdated);
+    return () => {
+      window.removeEventListener('lovestory:templates-updated', handleTemplatesUpdated);
+    };
+  }, [refreshMarketTemplates]);
 
   const handleApplyTemplate = async (slug: string, fallbackPreset?: any, title?: string) => {
     const tName = title || fallbackPreset?.name || slug;
@@ -1346,7 +1420,7 @@ export default function StudioLeftRail() {
               </div>
               <p className="text-[11px] text-stone-600 dark:text-stone-300 leading-relaxed">
                 {weddingProfile.isLinked
-                  ? `Đã gắn: ${weddingProfile.groom.shortName || 'Bảo'} & ${weddingProfile.bride.shortName || 'Vy'}. Chạm để điền nhanh lên toàn bộ thiệp.`
+                  ? `Đã gắn: ${resolveCoupleNames(weddingProfile).coupleNames}. Chạm để điền nhanh lên toàn bộ thiệp.`
                   : 'Tạo hồ sơ cưới để tự động điền tên cô dâu, chú rể, ngày cưới, địa điểm và các lễ lên thiệp.'}
               </p>
 
@@ -1356,7 +1430,8 @@ export default function StudioLeftRail() {
                     type="button"
                     onClick={() => {
                       applyWeddingProfileToCanvas(weddingProfile);
-                      setProfileToast(`✓ Đã điền thông tin ${weddingProfile.groom.shortName || 'Bảo'} & ${weddingProfile.bride.shortName || 'Vy'} lên thiệp thành công!`);
+                      const names = resolveCoupleNames(weddingProfile).coupleNames;
+                      setProfileToast(`✓ Đã điền thông tin ${names} lên thiệp thành công!`);
                       setTimeout(() => setProfileToast(null), 3500);
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
@@ -1525,7 +1600,7 @@ export default function StudioLeftRail() {
                     rotation: 0,
                     opacity: 1,
                     text: 'Nhập nội dung đoạn văn bản lời mời cưới hoặc thông điệp của bạn tại đây.',
-                    fontFamily: 'Paris Regular',
+                    fontFamily: 'Cormorant Garamond',
                     fontSize: 15,
                     color: '#5C5248',
                     textAlign: 'center',
@@ -1553,16 +1628,29 @@ export default function StudioLeftRail() {
             {/* Current Active Background Card (Screenshot 0) */}
             <div className="p-3 bg-stone-50 dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 flex items-center gap-3">
               <div
-                className="w-12 h-12 rounded-xl border border-stone-300 dark:border-stone-600 shadow-inner flex-shrink-0"
-                style={{ background: canvas.background }}
+                className="w-12 h-12 rounded-xl border border-stone-300 dark:border-stone-600 shadow-inner flex-shrink-0 bg-cover bg-center"
+                style={{
+                  background: canvas.background,
+                  ...(canvas.backgroundImage
+                    ? { backgroundImage: `url("${resolveStudioAssetUrl(canvas.backgroundImage)}")`, backgroundSize: 'cover' }
+                    : {}),
+                }}
               />
               <div className="overflow-hidden">
                 <span className="text-[10px] text-stone-400 block font-medium">Nền đang dùng</span>
                 <h4 className="font-bold text-stone-800 dark:text-stone-100 text-xs">
-                  {canvas.background.includes('gradient') ? 'Hiệu ứng Gradient' : 'Màu trơn'}
+                  {canvas.backgroundImage
+                    ? 'Ảnh nền toàn thiệp'
+                    : canvas.background.includes('gradient')
+                    ? 'Hiệu ứng Gradient'
+                    : 'Màu trơn'}
                 </h4>
                 <p className="font-mono text-[11px] text-stone-500 uppercase truncate">
-                  {canvas.background.includes('gradient') ? 'Đa sắc dải màu' : canvas.background}
+                  {canvas.backgroundImage
+                    ? canvas.backgroundImageMode || 'cover'
+                    : canvas.background.includes('gradient')
+                    ? 'Đa sắc dải màu'
+                    : canvas.background}
                 </p>
               </div>
             </div>
@@ -1683,9 +1771,11 @@ export default function StudioLeftRail() {
                 </div>
               </>
             ) : (
-              /* Subtab: Hình nền & Họa tiết giấy texture */
+              /* Subtab: Ảnh nền & Họa tiết giấy texture */
               <div className="space-y-3">
-                <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                <CanvasBackgroundImageControls />
+
+                <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block pt-1">
                   Họa tiết giấy cao cấp
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -1851,40 +1941,53 @@ export default function StudioLeftRail() {
                       };
                       let continuousAnimation: any = undefined;
 
+                      const mainCeremony =
+                        weddingProfile.ceremonies.find((c) => c.isMain) || weddingProfile.ceremonies[0];
+                      const dateParts = (mainCeremony?.date || '2026-11-28').split('-');
+                      const pYear = parseInt(dateParts[0] || '2026', 10) || 2026;
+                      const pMonth = parseInt(dateParts[1] || '11', 10) || 11;
+                      const pDay = parseInt(dateParts[2] || '28', 10) || 28;
+                      const pTime = mainCeremony?.time || '11:00';
+
                       if (w.type === 'countdown') {
                         widgetConfig = {
                           ...widgetConfig,
                           style: 'boxes',
+                          syncWithProfile: true,
                           quote: 'Cùng đếm ngược đến khoảnh khắc trọng đại của chúng mình',
-                          targetDate: '2026-12-28T18:00',
+                          targetDate: `${mainCeremony?.date || '2026-11-28'}T${pTime}:00`,
                           accentColor: '#d97706',
                         };
                       } else if (w.type === 'calendar') {
                         widgetConfig = {
                           ...widgetConfig,
                           style: 'classic-grid',
-                          selectedDay: 28,
-                          selectedMonth: 12,
-                          selectedYear: 2026,
+                          syncWithProfile: true,
+                          date: mainCeremony?.date || '2026-11-28',
+                          selectedDay: pDay,
+                          selectedMonth: pMonth,
+                          selectedYear: pYear,
                           markerColor: '#e11d48',
-                          monthTitle: 'THÁNG 12 / 2026',
+                          monthYear: `Tháng ${pMonth} / ${pYear}`,
+                          monthTitle: `THÁNG ${pMonth} / ${pYear}`,
+                          weddingTitle: mainCeremony?.name || 'Ngày Trọng Đại',
                           subtitle: 'SAVE THE DATE',
                         };
                       } else if (w.type === 'family_info') {
                         widgetConfig = {
                           ...widgetConfig,
                           style: 'two-column-card',
-                          header: 'HÔN PHỐI TRÂN TRỌNG KÍNH BÁO',
-                          subheader: 'Gia Đình Hai Bên',
+                          headerText: 'HÔN PHỐI TRÂN TRỌNG KÍNH BÁO',
+                          subHeader: 'Gia Đình Hai Bên',
                           invitationNote: 'Kính mời quý quan viên hai họ và bạn bè thân hữu tới dự',
-                          groomFather: 'Ông: Nguyễn Văn An',
-                          groomMother: 'Bà: Trần Thị Mai',
+                          groomFather: weddingProfile.groom.fatherName ? `Ông: ${weddingProfile.groom.fatherName}` : 'Ông: Nguyễn Văn An',
+                          groomMother: weddingProfile.groom.motherName ? `Bà: ${weddingProfile.groom.motherName}` : 'Bà: Trần Thị Mai',
                           groomTitle: 'Trưởng Nam',
-                          groomName: 'Minh Trí',
-                          brideFather: 'Ông: Lê Hoàng Long',
-                          brideMother: 'Bà: Phạm Thu Cúc',
+                          groomName: weddingProfile.groom.shortName || weddingProfile.groom.fullName || 'Minh Trí',
+                          brideFather: weddingProfile.bride.fatherName ? `Ông: ${weddingProfile.bride.fatherName}` : 'Ông: Lê Hoàng Long',
+                          brideMother: weddingProfile.bride.motherName ? `Bà: ${weddingProfile.bride.motherName}` : 'Bà: Phạm Thu Cúc',
                           brideTitle: 'Út Nữ',
-                          brideName: 'Ngọc Anh',
+                          brideName: weddingProfile.bride.shortName || weddingProfile.bride.fullName || 'Ngọc Anh',
                           accentColor: '#be185d',
                         };
                       }
@@ -2063,26 +2166,69 @@ export default function StudioLeftRail() {
               ))}
             </div>
 
-            {/* ✨ AI Studio Designer Card Banner */}
-            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 text-white space-y-2.5 shadow-md shadow-purple-600/20">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4 text-white animate-pulse" />
+            {/* ✨ AI Studio Designer Card Banner (Admin-only) */}
+            {isAdmin && (
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 text-white space-y-2.5 shadow-md shadow-purple-600/20">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+                    <Sparkles className="w-4 h-4 text-white animate-pulse" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-xs leading-tight">AI Thiết Kế Mẫu Tự Động</h4>
+                    <p className="text-[10px] text-white/80 leading-tight">Tạo mẫu thiệp scrollytelling theo yêu cầu</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="font-bold text-xs leading-tight">AI Thiết Kế Mẫu Tự Động</h4>
-                  <p className="text-[10px] text-white/80 leading-tight">Tạo mẫu thiệp scrollytelling theo yêu cầu</p>
+                <button
+                  type="button"
+                  onClick={() => setAiDesignerModalOpen(true)}
+                  className="w-full py-2 px-3 rounded-xl bg-white hover:bg-stone-100 text-purple-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-transform active:scale-95 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                  <span>Mở Trợ Lý AI Thiết Kế</span>
+                </button>
+              </div>
+            )}
+
+            {/* Admin Blank Page Template Starter */}
+            {isAdmin && (
+              <div className="p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
+                    <FilePlus2 className="w-4 h-4 text-emerald-600" />
+                    <span>Tạo Trang Trống (Mẫu Mới)</span>
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-stone-500 leading-snug">
+                  Bắt đầu với nền trắng sạch để tự sắp xếp ảnh, chữ và tiện ích theo ý muốn.
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { label: '1 Màn', h: 850 },
+                    { label: '3 Màn', h: 2550 },
+                    { label: '5 Màn', h: 4250 },
+                  ].map((opt) => (
+                    <button
+                      key={opt.h}
+                      type="button"
+                      onClick={() => {
+                        createBlankCanvas({
+                          height: opt.h,
+                          background: '#FAF7F2',
+                          title: 'Mẫu Thiệp Mới LoveStory',
+                        });
+                        if (typeof window !== 'undefined') {
+                          const nextUrl = `${window.location.pathname}?blank=1`;
+                          window.history.replaceState({ ...window.history.state, as: nextUrl, url: nextUrl }, '', nextUrl);
+                        }
+                      }}
+                      className="py-1.5 px-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 hover:border-emerald-500 hover:text-emerald-700 text-[11px] font-semibold text-stone-700 dark:text-stone-200 cursor-pointer transition-colors"
+                    >
+                      + {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setAiDesignerModalOpen(true)}
-                className="w-full py-2 px-3 rounded-xl bg-white hover:bg-stone-100 text-purple-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-transform active:scale-95 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                <span>Mở Trợ Lý AI Thiết Kế</span>
-              </button>
-            </div>
+            )}
 
             {/* Pinned Active Template Card */}
             {currentTemplateSlug && (
@@ -2426,94 +2572,132 @@ export default function StudioLeftRail() {
                   Kiểu hiệu ứng
                 </span>
 
-                {/* 7 Effect cards in 3-column grid (Screenshot 5) */}
+                {/* 12 Premium Vector Falling Effect cards */}
                 <div className="grid grid-cols-3 gap-2">
                 {[
                   {
-                    id: 'snow',
-                    label: 'Tuyết',
+                    id: 'petals',
+                    label: 'Hoa anh đào',
                     icon: (
-                      <svg className="w-7 h-7 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                        <line x1="12" y1="2" x2="12" y2="22" />
-                        <line x1="2" y1="12" x2="22" y2="12" />
-                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
-                        <line x1="19.07" y1="4.93" x2="4.93" y2="19.07" />
+                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#FDA4AF">
+                        <path d="M12 18c-3.5-2.5-6-7-4-11 1.5-2 3.2-1 4 .8.8-1.8 2.5-2.8 4-.8 2 4-.5 8.5-4 11z" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: 'rose-petals',
+                    label: 'Cánh hoa hồng',
+                    icon: (
+                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#BE123C">
+                        <path d="M12 19c-4.5-2.8-6.8-8-4-11.8 1.6-2 3.3-.6 4 1.2.7-1.8 2.4-3.2 4-1.2 2.8 3.8.5 9-4 11.8z" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: 'gold-leaf',
+                    label: 'Vàng lá kim',
+                    icon: (
+                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#D4AF37">
+                        <polygon points="6,8 14,4 19,12 13,19 5,15" opacity="0.9" />
+                        <polygon points="14,15 19,14 18,20" fill="#FDE68A" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: 'fireflies',
+                    label: 'Bokeh ánh sáng',
+                    icon: (
+                      <svg className="w-7 h-7" viewBox="0 0 24 24">
+                        <circle cx="10" cy="11" r="5" fill="#FDE68A" opacity="0.85" />
+                        <circle cx="10" cy="11" r="2.2" fill="#FFFBEB" />
+                        <circle cx="17" cy="16" r="3" fill="#FCD34D" opacity="0.7" />
+                        <circle cx="16" cy="7" r="2" fill="#FEF3C7" opacity="0.9" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: 'eucalyptus',
+                    label: 'Lá Botanical',
+                    icon: (
+                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#4D7C5D">
+                        <path d="M12 3C8 8 8 15 12 21c4-6 4-13 0-18z" />
+                        <line x1="12" y1="6" x2="12" y2="19" stroke="#DCFCE7" strokeWidth="1.2" strokeLinecap="round" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: 'stars',
+                    label: 'Bụi sao lấp lánh',
+                    icon: (
+                      <svg className="w-7 h-7 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2 Q13.5 10.5 22 12 Q13.5 13.5 12 22 Q10.5 13.5 2 12 Q10.5 10.5 12 2 Z" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: 'snow',
+                    label: 'Tuyết pha lê',
+                    icon: (
+                      <svg className="w-7 h-7 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                        <line x1="12" y1="3" x2="12" y2="21" />
+                        <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
+                        <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
                         <circle cx="12" cy="12" r="2" fill="currentColor" />
                       </svg>
                     ),
                   },
                   {
                     id: 'hearts',
-                    label: 'Trái tim',
+                    label: 'Trái tim pastel',
                     icon: (
-                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#F43F5E">
-                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#FB7185">
+                        <path d="M12 20.5l-1.3-1.2C5.6 14.8 2.5 12 2.5 8.5 2.5 5.6 4.7 3.5 7.5 3.5c1.6 0 3.2.8 4.5 2.1 1.3-1.3 2.9-2.1 4.5-2.1 2.8 0 5 2.1 5 5 0 3.5-3.1 6.3-8.2 10.8L12 20.5z" />
                       </svg>
                     ),
                   },
                   {
-                    id: 'petals',
-                    label: 'Hoa',
+                    id: 'bubbles',
+                    label: 'Bong bóng ngọc',
                     icon: (
-                      <svg className="w-7 h-7 text-pink-400" viewBox="0 0 24 24" fill="currentColor">
-                        <circle cx="12" cy="7" r="3" />
-                        <circle cx="17" cy="10" r="3" />
-                        <circle cx="16" cy="16" r="3" />
-                        <circle cx="8" cy="16" r="3" />
-                        <circle cx="7" cy="10" r="3" />
-                        <circle cx="12" cy="12" r="2" fill="#FDE047" />
-                      </svg>
-                    ),
-                  },
-                  {
-                    id: 'stars',
-                    label: 'Sao',
-                    icon: (
-                      <svg className="w-7 h-7 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
-                        <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26" />
+                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none">
+                        <circle cx="11" cy="12" r="6" fill="#E0F2FE" fillOpacity="0.65" stroke="#7DD3FC" strokeWidth="1.5" />
+                        <circle cx="9" cy="10" r="1.4" fill="#FFFFFF" />
+                        <circle cx="17" cy="16" r="2.8" fill="#FCE7F3" fillOpacity="0.7" stroke="#F9A8D4" strokeWidth="1.2" />
                       </svg>
                     ),
                   },
                   {
                     id: 'confetti',
-                    label: 'Pháo giấy',
+                    label: 'Ruy băng lụa',
                     icon: (
                       <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none">
-                        <path d="M4 20 L10 14 L14 18 Z" fill="#F59E0B" />
-                        <circle cx="14" cy="6" r="1.5" fill="#EF4444" />
-                        <circle cx="18" cy="10" r="1.5" fill="#3B82F6" />
-                        <circle cx="8" cy="8" r="1.5" fill="#10B981" />
-                        <path d="M12 4 Q14 2 16 5" stroke="#EC4899" strokeWidth="2" strokeLinecap="round" />
-                        <path d="M18 14 Q20 12 22 15" stroke="#8B5CF6" strokeWidth="2" strokeLinecap="round" />
+                        <rect x="4" y="7" width="8" height="3" rx="1.5" transform="rotate(-25 4 7)" fill="#D4AF37" />
+                        <rect x="13" y="5" width="7" height="3" rx="1.5" transform="rotate(20 13 5)" fill="#FB7185" />
+                        <rect x="9" y="15" width="8" height="3" rx="1.5" transform="rotate(15 9 15)" fill="#60A5FA" />
                       </svg>
                     ),
                   },
                   {
                     id: 'butterfly',
-                    label: 'Bướm',
+                    label: 'Bướm lụa bay',
                     icon: (
-                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#F97316">
-                        <ellipse cx="7" cy="9" rx="5" ry="4" fill="#FB923C" stroke="#EA580C" strokeWidth="1" />
-                        <ellipse cx="17" cy="9" rx="5" ry="4" fill="#FB923C" stroke="#EA580C" strokeWidth="1" />
-                        <ellipse cx="8" cy="15" rx="3.5" ry="3" fill="#FDBA74" stroke="#EA580C" strokeWidth="1" />
-                        <ellipse cx="16" cy="15" rx="3.5" ry="3" fill="#FDBA74" stroke="#EA580C" strokeWidth="1" />
-                        <line x1="12" y1="5" x2="12" y2="19" stroke="#7C2D12" strokeWidth="2" strokeLinecap="round" />
+                      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="#E2B13C">
+                        <path d="M12 11C9 5 4 5.5 4.5 10c.3 2.5 3.5 3 7.5 2.5zm0 0c3-6 8-5.5 7.5-1-.3 2.5-3.5 3-7.5 2.5zm0 2c-4 1-6 4-4.5 6.5 1.5 2 4-.5 4.5-4zm0 0c4 1 6 4 4.5 6.5-1.5 2-4-.5-4.5-4z" />
                       </svg>
                     ),
                   },
                   {
                     id: 'heart-snow',
-                    label: 'Tim và tuyết',
+                    label: 'Tim & Pha lê',
                     icon: (
                       <div className="flex items-center justify-center gap-1">
-                        <svg className="w-3.5 h-3.5 text-rose-500" viewBox="0 0 24 24" fill="currentColor">
+                        <svg className="w-3.5 h-3.5 text-rose-400" viewBox="0 0 24 24" fill="currentColor">
                           <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                         </svg>
-                        <svg className="w-3.5 h-3.5 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                          <line x1="12" y1="2" x2="12" y2="22" />
-                          <line x1="2" y1="12" x2="22" y2="12" />
-                          <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
-                          <line x1="19.07" y1="4.93" x2="4.93" y2="19.07" />
+                        <svg className="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                          <line x1="12" y1="3" x2="12" y2="21" />
+                          <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
+                          <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
                         </svg>
                       </div>
                     ),

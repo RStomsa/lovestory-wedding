@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { SystemWidgetDefinition, WidgetStylePreset } from '@/lib/widgetsService';
 import StudioWidgetRenderer from '@/components/editor/studio/StudioWidgetRenderer';
+import StandaloneWidgetEditor from './StandaloneWidgetEditor';
 import { CanvasElement } from '@/components/editor/studio/studioTypes';
 import {
   CalendarWidgetIcon,
@@ -60,6 +61,7 @@ export default function WidgetsManagerClient({ initialWidgets }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<'all' | 'event_info' | 'guest_interaction' | 'media'>('all');
   const [selectedWidget, setSelectedWidget] = useState<SystemWidgetDefinition | null>(null);
+  const [standaloneEditorWidgetId, setStandaloneEditorWidgetId] = useState<string | null>(null);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -511,7 +513,21 @@ export default function WidgetsManagerClient({ initialWidgets }: Props) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              setStandaloneEditorWidgetId(standaloneEditorWidgetId ? null : widgets[0]?.id || 'calendar')
+            }
+            className={`px-4 py-2.5 rounded-2xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer ${
+              standaloneEditorWidgetId
+                ? 'bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200'
+                : 'bg-rose-600 hover:bg-rose-700 text-white'
+            }`}
+          >
+            <Palette className="w-4 h-4" />
+            <span>{standaloneEditorWidgetId ? 'Về Danh Sách' : 'Trình Soạn Thảo Riêng'}</span>
+          </button>
           <button
             type="button"
             onClick={() => setIsNewWidgetModalOpen(true)}
@@ -529,6 +545,17 @@ export default function WidgetsManagerClient({ initialWidgets }: Props) {
           </Link>
         </div>
       </div>
+
+      {standaloneEditorWidgetId ? (
+        <StandaloneWidgetEditor
+          widgets={widgets}
+          initialWidgetId={standaloneEditorWidgetId}
+          onBackToList={() => setStandaloneEditorWidgetId(null)}
+          onWidgetsUpdated={(updater) => setWidgets(updater)}
+          showToast={showToast}
+        />
+      ) : (
+        <>
 
       {/* Metric Cards (Real DB data) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -701,25 +728,29 @@ export default function WidgetsManagerClient({ initialWidgets }: Props) {
 
                 <div className="flex items-center gap-1.5">
                   <button
-                    onClick={() => handleOpenConfigModal(widget)}
-                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    type="button"
+                    onClick={() => setStandaloneEditorWidgetId(widget.id)}
+                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                   >
-                    <Palette className="w-3.5 h-3.5 text-rose-600" />
-                    <span>Sửa Thiết Kế &amp; Mẫu</span>
+                    <Palette className="w-3.5 h-3.5 text-white" />
+                    <span>Soạn Thảo Tiện Ích</span>
                   </button>
-                  <Link
-                    href={`/admin/studio?widget=${widget.type}`}
-                    className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors"
-                    title="Mở Studio để kiểm tra và thiết kế"
+                  <button
+                    type="button"
+                    onClick={() => handleOpenConfigModal(widget)}
+                    className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+                    title="Chỉnh nhanh dạng hộp thoại"
                   >
-                    <ExternalLink className="w-4 h-4" />
-                  </Link>
+                    <Settings className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             </div>
           );
         })}
       </div>
+        </>
+      )}
 
       {/* =========================================================================
           MODAL: CẤU HÌNH & TRỰC TIẾP SỬA THIẾT KẾ TIỆN ÍCH (DUAL-PANE LIVE EDITOR)

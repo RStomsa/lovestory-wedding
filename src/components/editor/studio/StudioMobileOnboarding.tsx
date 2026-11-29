@@ -64,7 +64,7 @@ export default function StudioMobileOnboarding() {
           /* Welcome Screen (Matches Screenshot 1 & 13) */
           <>
             <div className="w-16 h-16 rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
-              <Hand className="w-8 h-8 stroke-[1.8] animate-bounce" />
+              <Hand className="w-8 h-8 stroke-[1.8] animate-float" />
             </div>
 
             <div className="space-y-1.5">

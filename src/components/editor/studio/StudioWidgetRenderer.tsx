@@ -31,7 +31,404 @@ import {
   Star,
   Radio,
 } from 'lucide-react';
-import { CanvasElement } from './studioTypes';
+import { CanvasElement, WeddingProfileData } from './studioTypes';
+import { resolveStudioAssetUrl } from '@/lib/studioUtils';
+import StudioAlbumGallery from './StudioAlbumGallery';
+import StudioVideoPlayer from './StudioVideoPlayer';
+
+function resolveWidgetStyle(
+  widgetConfig: Record<string, any>,
+  knownStyles: string[],
+  fallback: string
+): string {
+  const s = String(widgetConfig.style || '').trim();
+  if (knownStyles.includes(s)) return s;
+  const base = String(widgetConfig.baseLayout || widgetConfig.layout || '').trim();
+  if (knownStyles.includes(base)) return base;
+  return s || fallback;
+}
+
+export interface FreeOrnamentItem {
+  id: string;
+  src: string;
+  x: number; // % (0..100) from left
+  y: number; // % (0..100) from top
+  size: number; // px
+  rotation: number; // degrees
+  opacity: number; // 0..1
+  flipX?: boolean;
+  layer?: 'front' | 'back';
+}
+
+function FreeOrnamentsLayer({
+  items,
+  targetLayer,
+}: {
+  items?: FreeOrnamentItem[];
+  targetLayer: 'back' | 'front';
+}) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const filtered = items.filter((it) => (it?.layer || 'back') === targetLayer && it?.src);
+  if (filtered.length === 0) return null;
+
+  return (
+    <div
+      className={`pointer-events-none absolute inset-0 overflow-hidden ${
+        targetLayer === 'front' ? 'z-20' : 'z-[1]'
+      }`}
+    >
+      {filtered.map((item) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={item.id}
+          src={resolveStudioAssetUrl(item.src)}
+          alt=""
+          className="absolute object-contain select-none"
+          style={{
+            left: `${item.x ?? 50}%`,
+            top: `${item.y ?? 50}%`,
+            width: `${item.size ?? 64}px`,
+            height: `${item.size ?? 64}px`,
+            opacity: typeof item.opacity === 'number' ? item.opacity : 0.85,
+            transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scaleX(${item.flipX ? -1 : 1})`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function WidgetOrnamentOverlay({
+  ornament,
+  ornamentSrc,
+  ornamentPosition = 'corners',
+  ornamentOpacity,
+  ornamentSize = 56,
+  freeOrnaments,
+  accentColor,
+}: {
+  ornament?: string;
+  ornamentSrc?: string;
+  ornamentPosition?: string;
+  ornamentOpacity?: number;
+  ornamentSize?: number;
+  freeOrnaments?: FreeOrnamentItem[];
+  accentColor: string;
+}) {
+  const resolvedGraphic = ornamentSrc ? resolveStudioAssetUrl(ornamentSrc) : '';
+  const graphicOpacity =
+    typeof ornamentOpacity === 'number'
+      ? ornamentOpacity
+      : ornamentPosition === 'watermark'
+      ? 0.14
+      : 0.42;
+
+  return (
+    <>
+      <FreeOrnamentsLayer items={freeOrnaments} targetLayer="back" />
+
+      {resolvedGraphic && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          {ornamentPosition === 'watermark' ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={resolvedGraphic}
+              alt=""
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 object-contain"
+              style={{
+                width: `${Math.max(88, ornamentSize * 2)}px`,
+                height: `${Math.max(88, ornamentSize * 2)}px`,
+                opacity: graphicOpacity,
+              }}
+            />
+          ) : ornamentPosition === 'top' ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={resolvedGraphic}
+              alt=""
+              className="absolute top-1.5 left-1/2 -translate-x-1/2 object-contain"
+              style={{
+                width: `${ornamentSize}px`,
+                height: `${ornamentSize}px`,
+                opacity: graphicOpacity,
+              }}
+            />
+          ) : ornamentPosition === 'top-right' ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={resolvedGraphic}
+              alt=""
+              className="absolute top-1.5 right-1.5 object-contain"
+              style={{
+                width: `${ornamentSize}px`,
+                height: `${ornamentSize}px`,
+                opacity: graphicOpacity,
+              }}
+            />
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={resolvedGraphic}
+                alt=""
+                className="absolute -top-1 -left-1 object-contain"
+                style={{
+                  width: `${ornamentSize}px`,
+                  height: `${ornamentSize}px`,
+                  opacity: graphicOpacity,
+                }}
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={resolvedGraphic}
+                alt=""
+                className="absolute -bottom-1 -right-1 object-contain rotate-180"
+                style={{
+                  width: `${ornamentSize}px`,
+                  height: `${ornamentSize}px`,
+                  opacity: graphicOpacity,
+                }}
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {ornament === 'floral_corners' && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          <svg viewBox="0 0 120 120" className="absolute -top-2 -left-2 w-24 h-24 opacity-35" fill="none">
+            <path d="M8 78C14 48 34 22 68 12" stroke="#6B8E78" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M26 42C18 35 16 24 22 18C28 24 30 33 26 42Z" fill="#84A98C" fillOpacity="0.55" />
+            <path d="M44 26C38 18 42 8 50 7C53 14 50 22 44 26Z" fill="#6B8E78" fillOpacity="0.5" />
+            <circle cx="28" cy="24" r="9" fill={accentColor} fillOpacity="0.28" />
+            <circle cx="26" cy="22" r="5" fill={accentColor} fillOpacity="0.5" />
+            <circle cx="15" cy="48" r="5" fill={accentColor} fillOpacity="0.32" />
+          </svg>
+          <svg viewBox="0 0 120 120" className="absolute -bottom-2 -right-2 w-24 h-24 opacity-35 rotate-180" fill="none">
+            <path d="M8 78C14 48 34 22 68 12" stroke="#6B8E78" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M26 42C18 35 16 24 22 18C28 24 30 33 26 42Z" fill="#84A98C" fillOpacity="0.55" />
+            <path d="M44 26C38 18 42 8 50 7C53 14 50 22 44 26Z" fill="#6B8E78" fillOpacity="0.5" />
+            <circle cx="28" cy="24" r="9" fill={accentColor} fillOpacity="0.28" />
+            <circle cx="26" cy="22" r="5" fill={accentColor} fillOpacity="0.5" />
+          </svg>
+        </div>
+      )}
+
+      {ornament === 'botanical_branch' && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          <svg viewBox="0 0 300 40" className="absolute top-1 left-1/2 -translate-x-1/2 w-52 h-5 opacity-45" fill="none">
+            <path d="M20 22C80 10 220 10 280 22" stroke="#6B8E78" strokeWidth="1.1" strokeLinecap="round" />
+            <ellipse cx="75" cy="14" rx="8" ry="3.5" transform="rotate(-18 75 14)" fill="#84A98C" fillOpacity="0.55" />
+            <ellipse cx="115" cy="11" rx="7" ry="3" transform="rotate(14 115 11)" fill="#6B8E78" fillOpacity="0.5" />
+            <ellipse cx="185" cy="11" rx="7" ry="3" transform="rotate(-14 185 11)" fill="#6B8E78" fillOpacity="0.5" />
+            <ellipse cx="225" cy="14" rx="8" ry="3.5" transform="rotate(18 225 14)" fill="#84A98C" fillOpacity="0.55" />
+            <circle cx="150" cy="13" r="3.2" fill={accentColor} fillOpacity="0.7" />
+          </svg>
+        </div>
+      )}
+
+      {ornament === 'arch_gold' && (
+        <div
+          className="pointer-events-none absolute inset-2.5 rounded-t-[80px] rounded-b-xl border opacity-35 z-0"
+          style={{ borderColor: accentColor }}
+        />
+      )}
+
+      {ornament === 'editorial_crest' && (
+        <div className="pointer-events-none absolute inset-2 border opacity-25 z-0" style={{ borderColor: accentColor }}>
+          <span
+            className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 border bg-white/80"
+            style={{ borderColor: accentColor }}
+          />
+        </div>
+      )}
+
+      {ornament === 'sakura_drift' && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          <svg viewBox="0 0 80 80" className="absolute top-2 right-2 w-14 h-14 opacity-40" fill="none">
+            <circle cx="52" cy="22" r="5" fill={accentColor} fillOpacity="0.35" />
+            <circle cx="59" cy="25" r="4" fill={accentColor} fillOpacity="0.25" />
+            <circle cx="34" cy="14" r="3" fill={accentColor} fillOpacity="0.3" />
+            <circle cx="64" cy="40" r="2.5" fill={accentColor} fillOpacity="0.35" />
+          </svg>
+          <svg viewBox="0 0 80 80" className="absolute bottom-2 left-2 w-14 h-14 opacity-35" fill="none">
+            <circle cx="20" cy="56" r="5.5" fill={accentColor} fillOpacity="0.3" />
+            <circle cx="29" cy="61" r="3.5" fill={accentColor} fillOpacity="0.25" />
+          </svg>
+        </div>
+      )}
+    </>
+  );
+}
+
+const ENGLISH_MONTHS = [
+  'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+  'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER',
+] as const;
+
+function renderCalendarDayMarker(
+  day: number,
+  isWedding: boolean,
+  markerShape: string,
+  markerColor: string,
+  bodyTextClass: string,
+  cellSizeClass = 'h-7'
+) {
+  if (!isWedding) {
+    return (
+      <div key={`cal-d-${day}`} className={`${cellSizeClass} flex items-center justify-center font-medium ${bodyTextClass}`}>
+        <span className="tabular-nums">{day}</span>
+      </div>
+    );
+  }
+
+  if (markerShape === 'heart-sketch') {
+    return (
+      <div key={`cal-w-${day}`} className={`${cellSizeClass} flex items-center justify-center relative font-bold`} style={{ color: markerColor }}>
+        <svg viewBox="0 0 36 34" className="absolute inset-0 m-auto w-8 h-8 pointer-events-none" fill="none">
+          <path
+            d="M18 30C12 25.5 4.5 19.5 4.5 12.2C4.5 7.8 8 4.8 12.1 5.1C15 5.3 17.1 7.2 18 9.2C19.2 6.8 21.5 4.9 24.4 5C28.8 5.1 31.8 8.4 31.5 12.8C31.1 19.8 23.2 25.6 17.5 30.2"
+            stroke={markerColor}
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="relative z-10 text-[11px] font-bold tabular-nums">{day}</span>
+      </div>
+    );
+  }
+
+  if (markerShape === 'circle-ink') {
+    return (
+      <div key={`cal-w-${day}`} className={`${cellSizeClass} flex items-center justify-center relative font-bold`} style={{ color: markerColor }}>
+        <svg viewBox="0 0 36 32" className="absolute inset-0 m-auto w-8 h-7 pointer-events-none" fill="none">
+          <path
+            d="M27 8.5C22 4.5 10.5 4.8 6.5 12C2.5 19.2 8.2 26.8 18 26.8C27.8 26.8 32.5 20.4 30.5 13.5C29.1 8.8 23 6.2 15.5 6.8"
+            stroke={markerColor}
+            strokeWidth="1.85"
+            strokeLinecap="round"
+          />
+        </svg>
+        <span className="relative z-10 text-[11px] font-bold tabular-nums">{day}</span>
+      </div>
+    );
+  }
+
+  if (markerShape === 'heart-fill') {
+    return (
+      <div key={`cal-w-${day}`} className={`${cellSizeClass} flex items-center justify-center relative`}>
+        <span
+          className="px-2 py-0.5 rounded-full text-white font-bold text-[10.5px] inline-flex items-center gap-0.5 shadow-xs tabular-nums"
+          style={{ backgroundColor: markerColor }}
+        >
+          <Heart className="w-2.5 h-2.5 fill-white text-white" />
+          {day}
+        </span>
+      </div>
+    );
+  }
+
+  if (markerShape === 'badge') {
+    return (
+      <div key={`cal-w-${day}`} className={`${cellSizeClass} flex items-center justify-center`}>
+        <span
+          className="w-7 h-7 rounded-lg text-white font-bold text-[11px] flex items-center justify-center shadow-sm tabular-nums"
+          style={{ backgroundColor: markerColor }}
+        >
+          {day}
+        </span>
+      </div>
+    );
+  }
+
+  if (markerShape === 'sparkle') {
+    return (
+      <div key={`cal-w-${day}`} className={`${cellSizeClass} flex items-center justify-center relative font-bold`} style={{ color: markerColor }}>
+        <span
+          className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-[11px] relative tabular-nums"
+          style={{
+            backgroundColor: `${markerColor}20`,
+            boxShadow: `0 0 0 1.5px ${markerColor}`,
+          }}
+        >
+          {day}
+          <Sparkles className="w-2.5 h-2.5 absolute -top-1 -right-1" style={{ color: markerColor }} />
+        </span>
+      </div>
+    );
+  }
+
+  // Default: 'ring'
+  return (
+    <div key={`cal-w-${day}`} className={`${cellSizeClass} flex items-center justify-center`}>
+      <span
+        className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-[11px] tabular-nums"
+        style={{
+          backgroundColor: `${markerColor}1C`,
+          border: `1.5px solid ${markerColor}`,
+          color: markerColor,
+        }}
+      >
+        {day}
+      </span>
+    </div>
+  );
+}
+
+const VIETNAMESE_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+
+function parseDateParts(isoDate?: string, fallbackYear = 2026, fallbackMonth = 11, fallbackDay = 28) {
+  if (isoDate) {
+    const m = isoDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      return {
+        year: parseInt(m[1], 10) || fallbackYear,
+        month: parseInt(m[2], 10) || fallbackMonth,
+        day: parseInt(m[3], 10) || fallbackDay,
+      };
+    }
+  }
+  return { year: fallbackYear, month: fallbackMonth, day: fallbackDay };
+}
+
+function parseMonthYearText(monthYearStr?: string): { month?: number; year?: number } {
+  if (!monthYearStr) return {};
+  const match = monthYearStr.match(/(\d{1,2})\s*[\/\-]\s*(\d{4})/);
+  if (match) {
+    return {
+      month: parseInt(match[1], 10),
+      year: parseInt(match[2], 10),
+    };
+  }
+  return {};
+}
+
+function computeCountdownTimeLeft(targetIso: string) {
+  let targetMs = NaN;
+  const isoMatch = targetIso.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  if (isoMatch) {
+    const yr = parseInt(isoMatch[1], 10);
+    const mo = parseInt(isoMatch[2], 10) - 1;
+    const dy = parseInt(isoMatch[3], 10);
+    const hr = parseInt(isoMatch[4] ?? '11', 10);
+    const mn = parseInt(isoMatch[5] ?? '0', 10);
+    const sc = parseInt(isoMatch[6] ?? '0', 10);
+    targetMs = new Date(yr, mo, dy, hr, mn, sc).getTime();
+  } else {
+    targetMs = new Date(targetIso).getTime();
+  }
+  if (Number.isNaN(targetMs)) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0 };
+  }
+  const diff = Math.max(0, targetMs - Date.now());
+  return {
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    minutes: Math.floor((diff / (1000 * 60)) % 60),
+    seconds: Math.floor((diff / 1000) % 60),
+  };
+}
 
 function isDarkColor(color?: string): boolean {
   if (!color || color === 'transparent') return false;
@@ -60,46 +457,72 @@ interface Props {
   element: CanvasElement;
   isSelected?: boolean;
   canvasBackground?: string;
+  weddingProfile?: WeddingProfileData;
 }
 
-export default function StudioWidgetRenderer({ element, canvasBackground }: Props) {
+export default function StudioWidgetRenderer({ element, isSelected = false, canvasBackground, weddingProfile }: Props) {
   const { widgetType, widgetConfig = {} } = element;
 
-  // Live countdown state for countdown widget
-  const [timeLeft, setTimeLeft] = useState({
-    days: 28,
-    hours: 14,
-    minutes: 9,
-    seconds: 45,
-  });
+  const mainCeremony =
+    weddingProfile?.ceremonies?.find((c) => c.isMain) || weddingProfile?.ceremonies?.[0];
+  const syncWithProfile = widgetConfig.syncWithProfile !== false;
+  const effectiveTargetDate =
+    syncWithProfile && mainCeremony?.date
+      ? `${mainCeremony.date}T${mainCeremony.time || '11:00'}:00`
+      : widgetConfig.targetDate ||
+        (mainCeremony?.date ? `${mainCeremony.date}T${mainCeremony.time || '11:00'}:00` : '2026-11-28T11:00:00');
+
+  // Live countdown state synced with wedding profile / targetDate (initialized deterministically for SSR hydration)
+  const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
 
   useEffect(() => {
     if (widgetType !== 'countdown') return;
 
+    setTimeLeft(computeCountdownTimeLeft(effectiveTargetDate));
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev.seconds > 0) {
-          return { ...prev, seconds: prev.seconds - 1 };
-        }
-        if (prev.minutes > 0) {
-          return { ...prev, minutes: 59, seconds: 59 };
-        }
-        return { ...prev, seconds: 59 };
-      });
+      setTimeLeft(computeCountdownTimeLeft(effectiveTargetDate));
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [widgetType]);
+  }, [widgetType, effectiveTargetDate]);
 
-  // Calendar days grid
-  const weddingDay = widgetConfig.selectedDay ?? 28;
-  const calendarDays = [
-    null, null, 1, 2, 3, 4, 5,
-    6, 7, 8, 9, 10, 11, 12,
-    13, 14, 15, 16, 17, 18, 19,
-    20, 21, 22, 23, 24, 25, 26,
-    27, 28, 29, 30, 31, null, null,
+  // Dynamic calendar grid synced with wedding profile / selected date
+  const profileDateParts = parseDateParts(mainCeremony?.date, 2026, 11, 28);
+  const manualDateParts = parseDateParts(widgetConfig.date, profileDateParts.year, profileDateParts.month, profileDateParts.day);
+  const parsedMonthYear = parseMonthYearText(widgetConfig.monthYear);
+
+  const calYear =
+    syncWithProfile && mainCeremony?.date
+      ? profileDateParts.year
+      : widgetConfig.selectedYear ?? parsedMonthYear.year ?? manualDateParts.year;
+  const calMonth =
+    syncWithProfile && mainCeremony?.date
+      ? profileDateParts.month
+      : widgetConfig.selectedMonth ?? parsedMonthYear.month ?? manualDateParts.month;
+  const rawWeddingDay =
+    syncWithProfile && mainCeremony?.date
+      ? profileDateParts.day
+      : widgetConfig.selectedDay ?? manualDateParts.day;
+
+  const safeMonth = Math.min(12, Math.max(1, calMonth || 11));
+  const safeYear = calYear || 2026;
+  const daysInMonth = new Date(safeYear, safeMonth, 0).getDate();
+  const firstDayWeekdaySun = new Date(safeYear, safeMonth - 1, 1).getDay();
+  const weekStartsOn = widgetConfig.weekStartsOn === 'monday' ? 'monday' : 'sunday';
+  const leadingBlankCount = weekStartsOn === 'monday' ? (firstDayWeekdaySun + 6) % 7 : firstDayWeekdaySun;
+  const weekdayLabels =
+    weekStartsOn === 'monday'
+      ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+      : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const weddingDay = Math.min(Math.max(1, rawWeddingDay || 28), daysInMonth);
+
+  const calendarDays: (number | null)[] = [
+    ...Array(leadingBlankCount).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
+  while (calendarDays.length % 7 !== 0) {
+    calendarDays.push(null);
+  }
 
   const isTransparent = !widgetConfig.backgroundColor || widgetConfig.backgroundColor === 'transparent';
   const hasCustomBg = !!widgetConfig.backgroundColor && widgetConfig.backgroundColor !== 'transparent';
@@ -109,8 +532,28 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
   const effectiveBg = isTransparent ? canvasBackground : widgetConfig.backgroundColor;
   const isDarkBg = isDarkColor(effectiveBg);
 
+  const accentColor = widgetConfig.accentColor || widgetConfig.markerColor || '#e11d48';
+
+  const shadowStyleMap: Record<string, string> = {
+    soft: '0 6px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04)',
+    elevated: '0 14px 36px -8px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.06)',
+    glow: `0 12px 32px -6px ${accentColor}40, 0 0 0 1px ${accentColor}22`,
+  };
+  const resolvedShadow =
+    widgetConfig.shadowStyle && widgetConfig.shadowStyle !== 'none'
+      ? shadowStyleMap[widgetConfig.shadowStyle]
+      : isTransparent || isBorderless
+      ? 'none'
+      : undefined;
+
   const customWrapperStyle: React.CSSProperties = {
     backgroundColor: isTransparent ? 'transparent' : widgetConfig.backgroundColor,
+    ...(widgetConfig.backdropBlur
+      ? {
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+        }
+      : {}),
     ...(widgetConfig.textColor ? { color: widgetConfig.textColor } : {}),
     ...(widgetConfig.borderRadius !== undefined
       ? { borderRadius: `${widgetConfig.borderRadius}px` }
@@ -127,10 +570,9 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
           border: 'none',
         }),
     ...(widgetConfig.fontFamily ? { fontFamily: widgetConfig.fontFamily } : {}),
-    ...(isTransparent || isBorderless ? { boxShadow: 'none' } : {}),
+    ...(resolvedShadow ? { boxShadow: resolvedShadow } : {}),
   };
 
-  const accentColor = widgetConfig.accentColor || widgetConfig.markerColor || '#e11d48';
   const showTitle = widgetConfig.showTitle !== false;
 
   // Semantic transparent & adaptive surface helpers so widgets blend seamlessly into any canvas background
@@ -150,11 +592,41 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     : 'bg-white/30 dark:bg-stone-800/40 border border-stone-900/12 dark:border-stone-700/60 text-stone-600 dark:text-stone-300';
 
   const renderContent = () => {
-    // 1. COUNTDOWN TIMER WIDGET (Đa dạng kiểu hiển thị: Hộp vàng, Kính mờ, Huy hiệu tròn, Đồng hồ lật, Trái tim)
+    // Style 1: COUNTDOWN TIMER WIDGET
     if (widgetType === 'countdown') {
     const style = widgetConfig.layout || widgetConfig.baseLayout || widgetConfig.style || 'boxes';
     const quote = widgetConfig.quote ?? 'Cùng đếm ngược đến khoảnh khắc trọng đại của chúng mình';
     const hasQuote = showTitle && quote.trim().length > 0;
+
+    // Style NEW: EDITORIAL VOGUE SPLIT (Số lớn tạp chí + gạch dọc)
+    if (style === 'editorial-split') {
+      return (
+        <div className="w-full h-full p-3 flex flex-col justify-center items-center select-none">
+          <div className={`grid grid-cols-4 divide-x w-full max-w-[390px] text-center ${dividerClass}`}>
+            {[
+              { val: timeLeft.days, label: 'DAYS' },
+              { val: timeLeft.hours, label: 'HOURS' },
+              { val: timeLeft.minutes, label: 'MINS' },
+              { val: timeLeft.seconds < 10 ? `0${timeLeft.seconds}` : timeLeft.seconds, label: 'SECS' },
+            ].map((item, i) => (
+              <div key={i} className="px-1.5 flex flex-col items-center">
+                <span className="text-3xl font-serif font-light tabular-nums leading-none" style={{ color: accentColor }}>
+                  {item.val}
+                </span>
+                <span className={`text-[8.5px] font-mono uppercase tracking-[0.24em] mt-1.5 ${mutedTextClass}`}>
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+          {hasQuote && (
+            <p className={`text-[10px] font-serif italic mt-2 text-center ${subHeadingTextClass}`}>
+              &ldquo;{quote}&rdquo;
+            </p>
+          )}
+        </div>
+      );
+    }
 
     // Style 2: KÍNH MỜ HIỆN ĐẠI (Frosted Glass)
     if (style === 'glass' || style === 'frosted-glass' || style.includes('glass')) {
@@ -226,7 +698,7 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     // Style 4: ĐỒNG HỒ LẬT 3D CỔ ĐIỂN (Retro Flip Clock)
     if (style === 'flip' || style === 'flip-card' || style.includes('flip')) {
       return (
-        <div className="w-full h-full bg-stone-950/95 rounded-2xl p-3 border border-stone-800 shadow-xl flex flex-col justify-center items-center select-none text-white">
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-center items-center select-none">
           <div className="grid grid-cols-4 gap-2 w-full max-w-[380px]">
             {[
               { val: timeLeft.days, label: 'NGÀY' },
@@ -239,15 +711,15 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
                   {item.val}
                 </span>
                 <div className="h-px w-full bg-stone-950/80 my-1 shadow-xs" />
-                <span className="text-[9px] font-semibold text-stone-400 uppercase tracking-widest block">
+                <span className="text-[9px] font-semibold text-stone-300 uppercase tracking-widest block">
                   {item.label}
                 </span>
               </div>
             ))}
           </div>
           {hasQuote && (
-            <p className="text-[10px] text-amber-200/80 font-mono mt-2 text-center">
-              {quote}
+            <p className={`text-[11px] font-serif italic mt-2 text-center ${isDarkBg ? 'text-amber-200/85' : 'text-stone-700 dark:text-stone-300'}`}>
+              &ldquo;{quote}&rdquo;
             </p>
           )}
         </div>
@@ -376,52 +848,476 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     );
   }
 
-  // 2. CALENDAR WIDGET (Đa dạng kiểu hiển thị: Lưới tháng, Thanh ngang, Bưu thiếp vintage, Pha lê kính mờ)
+  // 2. CALENDAR WIDGET (12 kiến trúc: 6 mẫu Hot Trend trên mạng + 6 mẫu chuẩn mực + Tùy biến linh hoạt không cố định)
   if (widgetType === 'calendar') {
-    const style = widgetConfig.style || 'classic-grid';
-    const monthYear = widgetConfig.monthYear ?? 'Tháng 12 / 2026';
-    const markerColor = widgetConfig.markerColor || '#f43f5e';
-    const weddingTitle = widgetConfig.weddingTitle ?? 'Ngày Trọng Đại';
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      [
+        'heart-handdrawn',
+        'swiss-minimal',
+        'ticket-pass',
+        'polaroid-torn',
+        'arch-mirror',
+        'floating-pill',
+        'editorial-poster',
+        'botanical-arch',
+        'mini-strip',
+        'card-pin',
+        'vintage-postcard',
+        'frosted-glass',
+        'glass-crystal',
+        'classic-grid',
+      ],
+      'classic-grid'
+    );
+    const headerFormat = widgetConfig.headerFormat || 'vi';
+    const defaultFormattedMonth =
+      headerFormat === 'en'
+        ? `${ENGLISH_MONTHS[safeMonth - 1]} ${safeYear}`
+        : headerFormat === 'numeric'
+        ? `${safeMonth < 10 ? `0${safeMonth}` : safeMonth} . ${safeYear}`
+        : `Tháng ${safeMonth} / ${safeYear}`;
+    const rawCustomMonth = widgetConfig.monthYear ?? widgetConfig.monthTitle;
+    const monthYear =
+      syncWithProfile && mainCeremony?.date
+        ? defaultFormattedMonth
+        : headerFormat !== 'vi'
+        ? defaultFormattedMonth
+        : rawCustomMonth || defaultFormattedMonth;
+
+    const showMonthYear = widgetConfig.showMonthYear !== false;
+    const showNote = widgetConfig.showNote !== false;
+    const showAddCalendarBtn = Boolean(widgetConfig.showAddCalendarBtn);
+    const markerColor = widgetConfig.markerColor || accentColor || '#9F1239';
+    const markerShape = widgetConfig.markerShape || (style === 'heart-handdrawn' ? 'heart-sketch' : style === 'polaroid-torn' ? 'circle-ink' : 'ring');
+    const calTypoFont = `'${widgetConfig.typoFont || 'Corinthia'}', 'Great Vibes', cursive`;
+    const weddingTitle = widgetConfig.weddingTitle ?? mainCeremony?.name ?? 'Ngày Trọng Đại';
+    const scriptHeader = widgetConfig.scriptHeader ?? '';
     const note = widgetConfig.invitationNote ?? 'Trân trọng kính mời quý khách tới tham dự buổi tiệc thành hôn';
     const hasCalTitle = showTitle && weddingTitle.trim().length > 0;
-    const hasCalNote = note.trim().length > 0;
+    const hasMonthYear = showMonthYear && monthYear.trim().length > 0;
+    const hasCalHeader = hasCalTitle || hasMonthYear;
+    const hasCalNote = showNote && note.trim().length > 0;
+    const calJustifyClass = hasCalHeader || hasCalNote ? 'justify-between' : 'justify-center';
+    const weekdayNameFull = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][
+      new Date(safeYear, safeMonth - 1, weddingDay).getDay()
+    ];
 
-    // Style 2: THANH NGANG TỐI GIẢN (Horizontal Week Mini Strip)
-    if (style === 'mini-strip') {
-      const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-      const startDay = Math.max(1, weddingDay - 3);
-      const weekDates = [startDay, startDay + 1, startDay + 2, startDay + 3, startDay + 4, startDay + 5, startDay + 6];
+    const openGoogleCalendar = () => {
+      if (typeof window === 'undefined') return;
+      const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+      const d = `${safeYear}${pad(safeMonth)}${pad(weddingDay)}`;
+      const title = encodeURIComponent(`${weddingTitle || 'Lễ Cưới'} - Save the Date`);
+      const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${d}/${d}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
 
+    const renderWeekdayRow = (extraClass = '') => (
+      <div className={`grid grid-cols-7 gap-1 text-[10px] font-semibold pb-1 text-center ${mutedTextClass} ${extraClass}`}>
+        {weekdayLabels.map((lbl) => (
+          <span key={lbl}>{lbl}</span>
+        ))}
+      </div>
+    );
+
+    const renderCalendarGrid = (cellHeight = 'h-7') => (
+      <div className="grid grid-cols-7 gap-1 text-xs mt-1 text-center">
+        {calendarDays.map((day, idx) => {
+          if (!day) return <div key={`empty-${idx}`} className={cellHeight} />;
+          return renderCalendarDayMarker(day, day === weddingDay, markerShape, markerColor, bodyTextClass, cellHeight);
+        })}
+      </div>
+    );
+
+    const addCalChip = showAddCalendarBtn ? (
+      <div className="pt-1.5 flex justify-center">
+        <button
+          type="button"
+          onClick={openGoogleCalendar}
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-wide border transition-opacity hover:opacity-85 cursor-pointer"
+          style={{
+            borderColor: `${markerColor}45`,
+            backgroundColor: `${markerColor}12`,
+            color: markerColor,
+          }}
+        >
+          <CalendarIcon className="w-3 h-3" />
+          <span>Lưu vào Lịch</span>
+        </button>
+      </div>
+    ) : null;
+
+    // Style HOT 1: KHOANH TRÁI TIM VIẾT TAY (Pinterest / Korean Trend)
+    if (style === 'heart-handdrawn') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between select-none">
-          <div className={`flex items-center justify-between border-b pb-1.5 ${dividerClass}`}>
-            <div className="flex items-center gap-1.5">
-              <CalendarIcon className="w-3.5 h-3.5 text-rose-500" />
-              <span className={`text-xs font-serif font-bold ${headingTextClass}`}>{monthYear}</span>
+        <div className={`w-full h-full px-5 py-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          <div className="text-center space-y-0.5">
+            <span className="text-2xl block leading-tight" style={{ fontFamily: calTypoFont, color: markerColor }}>
+              {scriptHeader || "We're Getting Married"}
+            </span>
+            {hasMonthYear && (
+              <p className={`text-[10.5px] uppercase tracking-[0.28em] font-semibold ${subHeadingTextClass}`}>
+                {monthYear}
+              </p>
+            )}
+          </div>
+
+          <div className="my-2">
+            {renderWeekdayRow(`border-b ${dividerClass}`)}
+            {renderCalendarGrid('h-7')}
+          </div>
+
+          <div className="text-center space-y-1">
+            {hasCalNote && (
+              <p className={`text-[10px] font-serif italic ${subHeadingTextClass}`}>{note}</p>
+            )}
+            {addCalChip}
+          </div>
+        </div>
+      );
+    }
+
+    // Style HOT 2: TỐI GIẢN THỤY SĨ (Bliss & Bone / Vogue Split 2026)
+    if (style === 'swiss-minimal') {
+      const mmStr = safeMonth < 10 ? `0${safeMonth}` : `${safeMonth}`;
+      const ddStr = weddingDay < 10 ? `0${weddingDay}` : `${weddingDay}`;
+      return (
+        <div className={`w-full h-full p-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          <div className={`flex items-end justify-between border-b-2 pb-2 ${dividerClass}`} style={{ borderColor: `${markerColor}40` }}>
+            <div className="leading-none">
+              <span className={`text-[9px] uppercase tracking-[0.3em] font-bold block mb-1 ${mutedTextClass}`}>
+                {weekdayNameFull}
+              </span>
+              <div className="flex items-baseline gap-1 font-sans font-black tracking-tight tabular-nums">
+                <span className="text-4xl leading-none" style={{ color: markerColor }}>{ddStr}</span>
+                <span className={`text-xl font-light ${mutedTextClass}`}>.{mmStr}</span>
+                <span className={`text-sm font-medium ${mutedTextClass}`}>.{safeYear}</span>
+              </div>
             </div>
+            <div className="text-right">
+              {scriptHeader && (
+                <span className="text-lg block leading-none" style={{ fontFamily: calTypoFont, color: markerColor }}>
+                  {scriptHeader}
+                </span>
+              )}
+              {hasCalTitle && (
+                <span className={`text-[9px] uppercase tracking-[0.2em] font-bold block mt-0.5 ${headingTextClass}`}>
+                  {weddingTitle}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="my-1.5">
+            {renderWeekdayRow()}
+            {renderCalendarGrid('h-6')}
+          </div>
+
+          {(hasCalNote || showAddCalendarBtn) && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              {hasCalNote ? (
+                <p className={`text-[9.5px] tracking-wide truncate ${mutedTextClass}`}>{note}</p>
+              ) : <span />}
+              {addCalChip}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Style HOT 3: VÉ CƯỚI BOARDING PASS / CONCERT TICKET
+    if (style === 'ticket-pass') {
+      const ddStr = weddingDay < 10 ? `0${weddingDay}` : `${weddingDay}`;
+      const mmStr = safeMonth < 10 ? `0${safeMonth}` : `${safeMonth}`;
+      return (
+        <div className={`w-full h-full p-3.5 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          <div
+            className="flex-1 rounded-xl border relative overflow-hidden flex flex-col justify-between p-3"
+            style={{ borderColor: `${markerColor}38`, backgroundColor: isDarkBg ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.5)' }}
+          >
+            {/* Ticket Top Bar */}
+            <div className={`flex items-center justify-between text-[9px] font-mono uppercase tracking-widest border-b border-dashed pb-1.5 ${mutedTextClass}`} style={{ borderColor: `${markerColor}35` }}>
+              <span>WEDDING PASS • {safeYear}</span>
+              <span style={{ color: markerColor }} className="font-bold">VIP INVITE</span>
+            </div>
+
+            {/* Hero Date Row */}
+            <div className="grid grid-cols-12 gap-2 items-center my-1.5">
+              <div className="col-span-4 text-center border-r border-dashed pr-2 flex flex-col items-center justify-center" style={{ borderColor: `${markerColor}35` }}>
+                <span className="text-[9px] uppercase tracking-widest font-semibold block" style={{ color: markerColor }}>
+                  {ENGLISH_MONTHS[safeMonth - 1].slice(0, 3)}
+                </span>
+                <span className={`text-4xl font-serif font-bold leading-none my-0.5 tabular-nums ${headingTextClass}`} style={{ color: markerColor }}>
+                  {ddStr}
+                </span>
+                <span className={`text-[9px] font-mono ${mutedTextClass}`}>{ddStr}.{mmStr}.{safeYear}</span>
+              </div>
+              <div className="col-span-8">
+                {renderWeekdayRow('!text-[8.5px] !pb-0.5')}
+                {renderCalendarGrid('h-5')}
+              </div>
+            </div>
+
+            {/* Ticket Bottom Stub */}
+            <div className={`flex items-center justify-between pt-1.5 border-t border-dashed text-[9.5px] ${dividerClass}`} style={{ borderColor: `${markerColor}35` }}>
+              <span className="text-base leading-none" style={{ fontFamily: calTypoFont, color: markerColor }}>
+                {scriptHeader || weddingTitle}
+              </span>
+              {addCalChip || <span className={`font-mono text-[8.5px] tracking-widest ${mutedTextClass}`}>NO. {ddStr}{mmStr}</span>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Style HOT 4: BƯU ẢNH POLAROID / BĂNG DÍNH WASHI TAPE
+    if (style === 'polaroid-torn') {
+      return (
+        <div className={`w-full h-full px-4 pt-5 pb-3.5 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          {/* Translucent Washi Tape Strip at Top */}
+          <div
+            className="absolute top-1.5 left-1/2 -translate-x-1/2 w-20 h-4 -rotate-2 rounded-xs opacity-60 pointer-events-none"
+            style={{ backgroundColor: `${markerColor}45` }}
+          />
+          <div className="text-center space-y-0.5">
+            {scriptHeader && (
+              <span className="text-xl block leading-none" style={{ fontFamily: calTypoFont, color: markerColor }}>
+                {scriptHeader}
+              </span>
+            )}
+            {hasMonthYear && (
+              <h4 className={`font-serif text-sm font-bold tracking-wide uppercase ${headingTextClass}`}>
+                {monthYear}
+              </h4>
+            )}
+          </div>
+
+          <div className="my-1.5 px-1">
+            {renderWeekdayRow(`border-b ${dividerClass}`)}
+            {renderCalendarGrid('h-6')}
+          </div>
+
+          <div className="text-center space-y-1">
             {hasCalTitle && (
-              <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                isDarkBg ? 'bg-rose-500/20 text-rose-200' : 'bg-rose-500/10 text-rose-600 dark:text-rose-300'
-              }`}>
+              <p className="text-base leading-none" style={{ fontFamily: calTypoFont, color: markerColor }}>
                 {weddingTitle}
+              </p>
+            )}
+            {hasCalNote && (
+              <p className={`text-[9.5px] font-serif italic ${subHeadingTextClass}`}>{note}</p>
+            )}
+            {addCalChip}
+          </div>
+        </div>
+      );
+    }
+
+    // Style HOT 5: KHUNG VÒM GƯƠNG HOÀNG GIA (Arch Mirror Glow)
+    if (style === 'arch-mirror') {
+      return (
+        <div className={`w-full h-full p-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          <div
+            className="mx-auto w-full max-w-[300px] rounded-t-[110px] rounded-b-xl border px-4 pt-4 pb-2 text-center"
+            style={{ borderColor: `${markerColor}45`, backgroundColor: `${markerColor}08` }}
+          >
+            <span className={`text-[9px] uppercase tracking-[0.28em] font-semibold block ${mutedTextClass}`}>
+              {monthYear}
+            </span>
+            <span className="text-2xl block leading-tight mt-0.5" style={{ fontFamily: calTypoFont, color: markerColor }}>
+              {scriptHeader || 'Save the Date'}
+            </span>
+            {hasCalTitle && (
+              <p className={`text-[10px] font-serif font-bold uppercase tracking-widest ${headingTextClass}`}>
+                {weddingTitle}
+              </p>
+            )}
+          </div>
+
+          <div className="my-1.5">
+            {renderWeekdayRow()}
+            {renderCalendarGrid('h-6')}
+          </div>
+
+          {addCalChip || (hasCalNote ? <p className={`text-[9.5px] font-serif italic text-center ${subHeadingTextClass}`}>{note}</p> : null)}
+        </div>
+      );
+    }
+
+    // Style HOT 6: KÍNH LỎNG DIGITAL UI (Dribbble 2026 Floating Pill)
+    if (style === 'floating-pill') {
+      return (
+        <div className={`w-full h-full p-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <div
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase"
+              style={{ backgroundColor: `${markerColor}16`, color: markerColor }}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>{monthYear}</span>
+            </div>
+            {scriptHeader && (
+              <span className="text-lg leading-none" style={{ fontFamily: calTypoFont, color: markerColor }}>
+                {scriptHeader}
               </span>
             )}
           </div>
 
+          <div className="my-1">
+            {renderWeekdayRow()}
+            {renderCalendarGrid('h-7')}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-black/5">
+            <span className={`text-[10px] font-medium truncate ${subHeadingTextClass}`}>
+              {hasCalTitle ? `${weekdayNameFull}, ${weddingDay}/${safeMonth} • ${weddingTitle}` : note}
+            </span>
+            <button
+              type="button"
+              onClick={openGoogleCalendar}
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9.5px] font-bold text-white cursor-pointer hover:opacity-90"
+              style={{ backgroundColor: markerColor }}
+            >
+              <CalendarIcon className="w-2.5 h-2.5" />
+              <span>Lưu Lịch</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // Style A: TẠP CHÍ EDITORIAL POSTER (Số ngày lớn nghệ thuật bên trái + Typo + Lịch mini bên phải)
+    if (style === 'editorial-poster') {
+      return (
+        <div className={`w-full h-full p-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          <div className={`flex items-baseline justify-between border-b pb-1.5 ${dividerClass}`}>
+            <span
+              className="text-xl leading-none"
+              style={{ fontFamily: calTypoFont, color: markerColor }}
+            >
+              {scriptHeader || 'Save the Date'}
+            </span>
+            {hasMonthYear && (
+              <span className={`text-[10px] uppercase tracking-[0.22em] font-semibold ${subHeadingTextClass}`}>
+                {monthYear}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-12 gap-3 items-center my-auto py-2">
+            <div className={`col-span-5 pr-2 border-r text-center flex flex-col items-center justify-center ${dividerClass}`}>
+              <span className={`text-[9px] uppercase tracking-[0.25em] font-bold ${mutedTextClass}`}>
+                {weekdayNameFull}
+              </span>
+              <span
+                className={`text-5xl font-serif font-bold leading-none my-1 tabular-nums ${headingTextClass}`}
+                style={{ color: markerColor }}
+              >
+                {weddingDay < 10 ? `0${weddingDay}` : weddingDay}
+              </span>
+              {hasCalTitle && (
+                <span className={`text-[10px] font-serif italic line-clamp-2 leading-tight ${subHeadingTextClass}`}>
+                  {weddingTitle}
+                </span>
+              )}
+            </div>
+
+            <div className="col-span-7">
+              {renderWeekdayRow('!text-[9px] !font-bold')}
+              {renderCalendarGrid('h-5')}
+            </div>
+          </div>
+
+          {hasCalNote && (
+            <p className={`text-[10px] font-serif italic text-center border-t pt-1.5 ${dividerClass} ${subHeadingTextClass}`}>
+              {note}
+            </p>
+          )}
+          {addCalChip}
+        </div>
+      );
+    }
+
+    // Style B: VÒM HOA BOTANICAL ARCH (Thư pháp nghệ thuật + Khung vòm mềm + Ngày cưới vòng tim)
+    if (style === 'botanical-arch') {
+      return (
+        <div className={`w-full h-full px-5 py-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          <div className="text-center space-y-0.5 pt-1">
+            <span
+              className="text-2xl block leading-tight"
+              style={{ fontFamily: calTypoFont, color: markerColor }}
+            >
+              {scriptHeader || 'Ngày Chung Đôi'}
+            </span>
+            {hasCalTitle && (
+              <h4 className={`font-serif text-sm font-bold tracking-wide uppercase ${headingTextClass}`}>
+                {weddingTitle}
+              </h4>
+            )}
+            {hasMonthYear && (
+              <span className={`text-[10px] tracking-[0.25em] uppercase block ${mutedTextClass}`}>
+                {monthYear}
+              </span>
+            )}
+          </div>
+
+          <div className="my-2 px-1">
+            {renderWeekdayRow(`border-b ${dividerClass}`)}
+            {renderCalendarGrid('h-7')}
+          </div>
+
+          {hasCalNote && (
+            <p className={`text-[10px] font-serif italic text-center pt-1.5 border-t ${dividerClass} ${subHeadingTextClass}`}>
+              {note}
+            </p>
+          )}
+          {addCalChip}
+        </div>
+      );
+    }
+
+    // Style 2: THANH NGANG TỐI GIẢN (Horizontal Week Mini Strip)
+    if (style === 'mini-strip') {
+      const startDay = Math.min(Math.max(1, weddingDay - 3), Math.max(1, daysInMonth - 6));
+      const weekDates = Array.from({ length: Math.min(7, daysInMonth) }, (_, i) => startDay + i);
+      const vnDays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+      return (
+        <div className={`w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          {hasCalHeader && (
+            <div className={`flex items-center justify-between border-b pb-1.5 ${dividerClass}`}>
+              {hasMonthYear ? (
+                <div className="flex items-center gap-1.5">
+                  <CalendarIcon className="w-3.5 h-3.5" style={{ color: markerColor }} />
+                  <span className={`text-xs font-serif font-bold ${headingTextClass}`}>{monthYear}</span>
+                </div>
+              ) : (
+                <span />
+              )}
+              {hasCalTitle && (
+                <span
+                  className="text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider"
+                  style={{ backgroundColor: `${markerColor}1A`, color: markerColor }}
+                >
+                  {weddingTitle}
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-7 gap-1.5 text-center my-1.5">
             {weekDates.map((dayNum, i) => {
               const isW = dayNum === weddingDay;
+              const weekdayLabel = vnDays[new Date(safeYear, safeMonth - 1, dayNum).getDay()];
               return (
                 <div
                   key={i}
                   className={`flex flex-col items-center justify-center p-1 rounded-xl transition-transform ${
-                    isW
-                      ? 'bg-rose-500 text-white font-bold scale-110 shadow-sm ring-2 ring-rose-300'
-                      : `${bodyTextClass} hover:bg-black/5`
+                    isW ? 'text-white font-bold scale-105 shadow-sm' : `${bodyTextClass} hover:bg-black/5`
                   }`}
+                  style={isW ? { backgroundColor: markerColor } : undefined}
                 >
-                  <span className={`text-[9px] block ${isW ? 'text-white/80' : mutedTextClass}`}>
-                    {weekdays[i]}
+                  <span className={`text-[9px] block ${isW ? 'text-white/85' : mutedTextClass}`}>
+                    {weekdayLabel}
                   </span>
                   <span className="text-xs font-bold tabular-nums block mt-0.5">
                     {dayNum}
@@ -437,59 +1333,50 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
               {note}
             </p>
           )}
+          {addCalChip}
         </div>
       );
     }
 
     // Style 3: BƯU THIẾP VINTAGE / WABI-SABI (Craft Paper & Stamp)
-    if (style === 'card-pin') {
+    if (style === 'card-pin' || style === 'vintage-postcard') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 flex flex-col justify-between select-none relative overflow-hidden">
-          {/* Decorative Stamp badge */}
-          <div className="absolute top-2.5 right-2.5 px-2 py-1 rounded border border-rose-400/50 bg-rose-500/10 text-[8px] font-bold text-rose-600 dark:text-rose-300 uppercase tracking-widest rotate-6 pointer-events-none">
-            SAVE THE DATE
-          </div>
+        <div className={`w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 flex flex-col ${calJustifyClass} select-none relative overflow-hidden z-10`}>
+          {hasCalHeader && (
+            <div
+              className="absolute top-2.5 right-2.5 px-2 py-1 rounded border text-[8px] font-bold uppercase tracking-widest rotate-6 pointer-events-none"
+              style={{ borderColor: `${markerColor}70`, backgroundColor: `${markerColor}12`, color: markerColor }}
+            >
+              SAVE THE DATE
+            </div>
+          )}
 
-          <div className="text-center">
-            {hasCalTitle && (
-              <span className={`text-[10px] uppercase tracking-[0.25em] font-bold block ${subHeadingTextClass}`}>
-                {weddingTitle}
-              </span>
-            )}
-            <h4 className={`font-serif text-base font-bold mt-0.5 ${headingTextClass}`}>
-              {monthYear}
-            </h4>
-          </div>
+          {hasCalHeader && (
+            <div className="text-center">
+              {scriptHeader && (
+                <span
+                  className="text-xl block leading-none mb-0.5"
+                  style={{ fontFamily: calTypoFont, color: markerColor }}
+                >
+                  {scriptHeader}
+                </span>
+              )}
+              {hasCalTitle && (
+                <span className={`text-[10px] uppercase tracking-[0.25em] font-bold block ${subHeadingTextClass}`}>
+                  {weddingTitle}
+                </span>
+              )}
+              {hasMonthYear && (
+                <h4 className={`font-serif text-base font-bold mt-0.5 ${headingTextClass}`}>
+                  {monthYear}
+                </h4>
+              )}
+            </div>
+          )}
 
           <div className="my-1.5">
-            <div className={`grid grid-cols-7 gap-1 text-[10px] font-bold pb-1 border-b text-center ${mutedTextClass} ${dividerClass}`}>
-              <span>CN</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span>
-            </div>
-            <div className="grid grid-cols-7 gap-1 text-xs mt-1 text-center">
-              {calendarDays.map((day, idx) => {
-                if (!day) return <div key={`empty-${idx}`} />;
-                const isWedding = day === weddingDay;
-                return (
-                  <div
-                    key={`day-${day}`}
-                    className={`h-6 flex items-center justify-center rounded-full font-medium ${
-                      isWedding
-                        ? 'border-2 border-rose-500 text-rose-600 font-black scale-110 bg-rose-500/15'
-                        : bodyTextClass
-                    }`}
-                  >
-                    {isWedding ? (
-                      <span className="flex items-center justify-center gap-0.5">
-                        <Heart className="w-2 h-2 fill-rose-500" />
-                        {day}
-                      </span>
-                    ) : (
-                      <span>{day}</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            {renderWeekdayRow(`border-b ${dividerClass}`)}
+            {renderCalendarGrid('h-6')}
           </div>
 
           {hasCalNote && (
@@ -499,120 +1386,91 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
               </p>
             </div>
           )}
+          {addCalChip}
         </div>
       );
     }
 
-    // Style 4: PHA LÊ KÍNH MỜ (Luxury Frosted Glass)
-    if (style === 'frosted-glass') {
+    // Style 4: PHA LÊ KÍNH MỜ (Luxury Frosted Glass - tôn trọng màu & backdropBlur từ wrapper)
+    if (style === 'frosted-glass' || style === 'glass-crystal') {
       return (
-        <div className="w-full h-full backdrop-blur-xl bg-white/25 dark:bg-stone-900/35 rounded-3xl p-4 border border-amber-300/40 dark:border-amber-600/30 flex flex-col justify-between select-none">
-          <div className="text-center">
-            {hasCalTitle && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-100/50 dark:bg-amber-950/40 border border-amber-300/40 text-[10px] uppercase font-bold text-amber-800 dark:text-amber-200 tracking-widest mb-1">
-                <Sparkles className="w-3 h-3 text-amber-500" />
-                <span>{weddingTitle}</span>
-              </div>
-            )}
-            <h4 className={`font-serif text-lg font-black ${headingTextClass}`}>
-              {monthYear}
-            </h4>
-          </div>
+        <div className={`w-full h-full p-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+          {hasCalHeader && (
+            <div className="text-center space-y-0.5">
+              {scriptHeader && (
+                <span
+                  className="text-xl block leading-none"
+                  style={{ fontFamily: calTypoFont, color: markerColor }}
+                >
+                  {scriptHeader}
+                </span>
+              )}
+              {hasCalTitle && (
+                <div
+                  className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-[10px] uppercase font-bold tracking-widest mb-0.5"
+                  style={{
+                    backgroundColor: `${markerColor}14`,
+                    borderColor: `${markerColor}40`,
+                    color: markerColor,
+                  }}
+                >
+                  <Sparkles className="w-2.5 h-2.5" style={{ color: markerColor }} />
+                  <span>{weddingTitle}</span>
+                </div>
+              )}
+              {hasMonthYear && (
+                <h4 className={`font-serif text-base font-bold ${headingTextClass}`}>
+                  {monthYear}
+                </h4>
+              )}
+            </div>
+          )}
 
           <div className="my-1.5">
-            <div className={`grid grid-cols-7 gap-1 text-[11px] font-semibold pb-1 text-center ${mutedTextClass}`}>
-              <span>CN</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span>
-            </div>
-            <div className="grid grid-cols-7 gap-1 text-xs text-center">
-              {calendarDays.map((day, idx) => {
-                if (!day) return <div key={`empty-${idx}`} />;
-                const isWedding = day === weddingDay;
-                return (
-                  <div
-                    key={`day-${day}`}
-                    className={`h-7 flex items-center justify-center rounded-xl font-medium ${
-                      isWedding
-                        ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white font-bold shadow-md scale-105'
-                        : `${bodyTextClass} hover:bg-white/30`
-                    }`}
-                  >
-                    {isWedding ? (
-                      <span className="flex items-center justify-center gap-0.5">
-                        <Heart className="w-2.5 h-2.5 fill-white" />
-                        {day}
-                      </span>
-                    ) : (
-                      <span>{day}</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            {renderWeekdayRow('!text-[10.5px]')}
+            {renderCalendarGrid('h-7')}
           </div>
 
           {hasCalNote && (
-            <p className={`text-[9px] font-serif italic text-center ${mutedTextClass}`}>
+            <p className={`text-[9.5px] font-serif italic text-center ${mutedTextClass}`}>
               {note}
             </p>
           )}
+          {addCalChip}
         </div>
       );
     }
 
-    // Default Style 1: LƯỚI THÁNG CỔ ĐIỂN (Classic Grid)
+    // Default Style 1: LƯỚI THÁNG CỔ ĐIỂN (Classic Grid - tinh tế với vòng tròn hoa văn)
     return (
-      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 flex flex-col justify-between select-none">
-        <div className="text-center">
-          <div className={`flex items-center justify-center gap-1.5 text-xs uppercase tracking-[0.2em] font-semibold mb-1 ${subHeadingTextClass}`}>
-            <CalendarIcon className="w-3.5 h-3.5" />
-            <span>{monthYear}</span>
+      <div className={`w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 flex flex-col ${calJustifyClass} select-none relative z-10`}>
+        {hasCalHeader && (
+          <div className="text-center">
+            {scriptHeader && (
+              <span
+                className="text-xl block leading-none mb-0.5"
+                style={{ fontFamily: calTypoFont, color: markerColor }}
+              >
+                {scriptHeader}
+              </span>
+            )}
+            {hasMonthYear && (
+              <div className={`flex items-center justify-center gap-1.5 text-xs uppercase tracking-[0.2em] font-semibold mb-1 ${subHeadingTextClass}`}>
+                <CalendarIcon className="w-3.5 h-3.5" style={{ color: markerColor }} />
+                <span>{monthYear}</span>
+              </div>
+            )}
+            {hasCalTitle && (
+              <h4 className={`font-serif text-lg font-bold ${headingTextClass}`}>
+                {weddingTitle}
+              </h4>
+            )}
           </div>
-          {hasCalTitle && (
-            <h4 className={`font-serif text-lg font-bold ${headingTextClass}`}>
-              {weddingTitle}
-            </h4>
-          )}
-        </div>
+        )}
 
         <div className="my-2">
-          {/* Weekday headers */}
-          <div className={`grid grid-cols-7 gap-1 text-[11px] font-semibold pb-1.5 border-b text-center ${mutedTextClass} ${dividerClass}`}>
-            <span>CN</span>
-            <span>T2</span>
-            <span>T3</span>
-            <span>T4</span>
-            <span>T5</span>
-            <span>T6</span>
-            <span>T7</span>
-          </div>
-
-          {/* Days Grid */}
-          <div className="grid grid-cols-7 gap-1 text-xs mt-1 text-center">
-            {calendarDays.map((day, idx) => {
-              if (!day) return <div key={`empty-${idx}`} />;
-              const isWedding = day === weddingDay;
-              return (
-                <div
-                  key={`day-${day}`}
-                  className={`h-7 flex items-center justify-center rounded-lg relative font-medium ${
-                    isWedding
-                      ? 'text-white font-bold shadow-xs scale-105'
-                      : bodyTextClass
-                  }`}
-                  style={isWedding ? { backgroundColor: markerColor } : undefined}
-                >
-                  {isWedding ? (
-                    <span className="flex items-center justify-center gap-0.5">
-                      <Heart className="w-2.5 h-2.5 fill-white" />
-                      {day}
-                    </span>
-                  ) : (
-                    <span>{day}</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          {renderWeekdayRow(`!text-[11px] pb-1.5 border-b ${dividerClass}`)}
+          {renderCalendarGrid('h-7')}
         </div>
 
         {hasCalNote && (
@@ -622,13 +1480,18 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
             </p>
           </div>
         )}
+        {addCalChip}
       </div>
     );
   }
 
   // 3. RSVP FORM WIDGET (Full interactive wedding attendance card)
   if (widgetType === 'rsvp' || widgetType === 'custom_form') {
-    const rsvpStyle = widgetConfig.style || 'elegant-form';
+    const rsvpStyle = resolveWidgetStyle(
+      widgetConfig,
+      ['elegant-form', 'compact-modal', 'classic-card', 'glass-morphism'],
+      'elegant-form'
+    );
     const title = widgetConfig.title ?? 'Xác Nhận Tham Dự Tiệc Cưới';
     const subtitle = widgetConfig.subtitle ?? 'Sự hiện diện của quý khách là niềm vinh hạnh lớn của gia đình';
     const hasRsvpTitle = showTitle && title.trim().length > 0;
@@ -862,7 +1725,11 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
 
   // 4. GIFT BOX / VIETQR WIDGET (Mừng cưới online qua mã QR)
   if (widgetType === 'giftbox') {
-    const giftboxStyle = widgetConfig.style || 'qr-card';
+    const giftboxStyle = resolveWidgetStyle(
+      widgetConfig,
+      ['qr-card', 'dual-qr', 'red-envelope', 'bank-card'],
+      'qr-card'
+    );
     const giftTitle = widgetConfig.title ?? 'Hộp Mừng Cưới Chúc Phúc';
     const hasGiftTitle = showTitle && giftTitle.trim().length > 0;
 
@@ -1066,11 +1933,98 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
       );
     }
 
-    const style = widgetConfig.style || 'interactive-card';
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      ['interactive-card', 'minimal-pin', 'directions-card', 'editorial-concierge', 'dark-luxury-map', 'split-venue'],
+      'interactive-card'
+    );
     const venueName = widgetConfig.venueName ?? widgetConfig.title ?? 'Trung Tâm Hội Nghị White Palace';
     const address = widgetConfig.address ?? '194 Hoàng Văn Thụ, Phường 9, Quận Phú Nhuận, TP. Hồ Chí Minh';
     const hasVenueTitle = showTitle && venueName.trim().length > 0;
     const hasAddress = address.trim().length > 0;
+
+    // Style 4 (NEW): THẺ CONCIERGE TẠP CHÍ (Editorial Concierge)
+    if (style === 'editorial-concierge') {
+      return (
+        <div className="w-full h-full p-4 flex flex-col justify-between select-none relative z-10">
+          <div className={`flex items-baseline justify-between border-b pb-2 ${dividerClass}`}>
+            <span className={`text-[9px] font-mono uppercase tracking-[0.26em] font-bold ${mutedTextClass}`}>
+              VENUE &amp; LOCATION
+            </span>
+            <span className="text-[9px] font-semibold uppercase tracking-widest" style={{ color: accentColor }}>
+              GOOGLE MAPS
+            </span>
+          </div>
+          <div className="my-auto py-2 text-center space-y-1">
+            {hasVenueTitle && <h4 className={`font-serif text-base font-bold ${headingTextClass}`}>{venueName}</h4>}
+            {hasAddress && <p className={`text-[11px] leading-relaxed ${mutedTextClass}`}>{address}</p>}
+          </div>
+          <button
+            type="button"
+            className="w-full py-2 rounded-full border text-xs font-bold tracking-wider uppercase flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-85"
+            style={{ borderColor: accentColor, color: accentColor, backgroundColor: `${accentColor}0E` }}
+          >
+            <Compass className="w-3.5 h-3.5" />
+            <span>Mở Bản Đồ Chỉ Đường</span>
+          </button>
+        </div>
+      );
+    }
+
+    // Style 5 (NEW): THẺ ĐÊM TIỆC NOCTURNE (Dark Luxury Map)
+    if (style === 'dark-luxury-map') {
+      return (
+        <div className="w-full h-full p-4 flex flex-col justify-between select-none relative z-10">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="text-[9px] font-mono uppercase tracking-[0.25em] block" style={{ color: accentColor }}>
+                CEREMONY HALL
+              </span>
+              {hasVenueTitle && <h4 className={`font-serif text-base font-bold mt-0.5 ${headingTextClass}`}>{venueName}</h4>}
+            </div>
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: `${accentColor}1C`, border: `1px solid ${accentColor}45` }}>
+              <MapPin className="w-4 h-4" style={{ color: accentColor }} />
+            </div>
+          </div>
+          {hasAddress && <p className={`text-[11px] leading-relaxed my-1.5 ${bodyTextClass}`}>{address}</p>}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              style={{ backgroundColor: accentColor }}
+              className="flex-1 py-2 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+            >
+              <Navigation className="w-3.5 h-3.5" />
+              <span>Chỉ Đường GPS</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // Style 6 (NEW): CHIA ĐÔI SẢNH & GIỜ ĐÓN KHÁCH (Split Venue)
+    if (style === 'split-venue') {
+      return (
+        <div className="w-full h-full p-3.5 grid grid-cols-12 gap-3 items-center select-none relative z-10">
+          <div className={`col-span-4 border-r pr-2 text-center flex flex-col items-center justify-center ${dividerClass}`}>
+            <MapPin className="w-5 h-5 mb-1" style={{ color: accentColor }} />
+            <span className="text-xs font-serif font-bold tabular-nums" style={{ color: accentColor }}>18:00</span>
+            <span className={`text-[9px] uppercase tracking-wider ${mutedTextClass}`}>ĐÓN KHÁCH</span>
+          </div>
+          <div className="col-span-8 space-y-1.5">
+            {hasVenueTitle && <h4 className={`font-serif text-sm font-bold leading-snug ${headingTextClass}`}>{venueName}</h4>}
+            {hasAddress && <p className={`text-[10px] leading-snug ${mutedTextClass}`}>{address}</p>}
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-[10.5px] font-bold underline underline-offset-4 cursor-pointer"
+              style={{ color: accentColor }}
+            >
+              <Navigation className="w-3 h-3" />
+              <span>Xem vị trí Google Maps</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
 
     // Style 2: GHIM VỊ TRÍ TỐI GIẢN (Minimal Pin)
     if (style === 'minimal-pin') {
@@ -1186,50 +2140,165 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     );
   }
 
-  // 6. CALL CONTACT BUTTONS WIDGET (Matching Screenshot 4: 2 Brown Pill Buttons)
+  // 6. CALL CONTACT BUTTONS WIDGET (4 kiểu: Pill đôi, Đường kẻ tối giản, Thẻ Concierge, Kính mờ)
   if (widgetType === 'call') {
+    const style = resolveWidgetStyle(widgetConfig, ['hotline-bar', 'minimal-line', 'editorial-concierge', 'glass-buttons'], 'hotline-bar');
+    const gLabel = widgetConfig.groomLabel || 'Liên hệ Nhà Trai';
+    const bLabel = widgetConfig.brideLabel || 'Liên hệ Nhà Gái';
+    if (style === 'minimal-line') {
+      return (
+        <div className="w-full h-full flex items-center justify-center gap-4 p-2 select-none">
+          <button type="button" className="flex-1 py-2 border-b-2 text-xs font-semibold flex items-center justify-center gap-1.5" style={{ borderColor: accentColor, color: accentColor }}>
+            <Phone className="w-3.5 h-3.5" />
+            <span>{gLabel}</span>
+          </button>
+          <button type="button" className="flex-1 py-2 border-b-2 text-xs font-semibold flex items-center justify-center gap-1.5" style={{ borderColor: accentColor, color: accentColor }}>
+            <Phone className="w-3.5 h-3.5" />
+            <span>{bLabel}</span>
+          </button>
+        </div>
+      );
+    }
+    if (style === 'editorial-concierge') {
+      return (
+        <div className="w-full h-full flex items-center justify-between gap-2 px-3 py-2 border rounded-xl select-none" style={{ borderColor: `${accentColor}35` }}>
+          <span className={`text-[10px] font-mono uppercase tracking-widest ${mutedTextClass}`}>HOTLINE</span>
+          <div className="flex items-center gap-2">
+            <button type="button" className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border" style={{ borderColor: accentColor, color: accentColor }}>{gLabel}</button>
+            <button type="button" className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white" style={{ backgroundColor: accentColor }}>{bLabel}</button>
+          </div>
+        </div>
+      );
+    }
+    if (style === 'glass-buttons') {
+      return (
+        <div className="w-full h-full flex items-center justify-center gap-3 p-2 select-none">
+          {[gLabel, bLabel].map((lbl, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className="flex-1 py-2.5 px-4 rounded-2xl border backdrop-blur-md text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs"
+              style={{ backgroundColor: `${accentColor}16`, borderColor: `${accentColor}40`, color: accentColor }}
+            >
+              <Phone className="w-3.5 h-3.5" />
+              <span>{lbl}</span>
+            </button>
+          ))}
+        </div>
+      );
+    }
     return (
       <div className="w-full h-full flex items-center justify-center gap-3 p-2 select-none">
         <button
           type="button"
-          className="flex-1 py-2.5 px-4 rounded-full bg-[#B26B27] hover:bg-[#97581E] text-white text-xs font-medium tracking-wide shadow-md flex items-center justify-center gap-1.5"
+          style={{ backgroundColor: accentColor }}
+          className="flex-1 py-2.5 px-4 rounded-full text-white text-xs font-medium tracking-wide shadow-md flex items-center justify-center gap-1.5"
         >
           <Phone className="w-3.5 h-3.5" />
-          <span>{widgetConfig.groomLabel || 'Liên hệ Nhà Trai'}</span>
+          <span>{gLabel}</span>
         </button>
 
         <button
           type="button"
-          className="flex-1 py-2.5 px-4 rounded-full bg-[#B26B27] hover:bg-[#97581E] text-white text-xs font-medium tracking-wide shadow-md flex items-center justify-center gap-1.5"
+          style={{ backgroundColor: accentColor }}
+          className="flex-1 py-2.5 px-4 rounded-full text-white text-xs font-medium tracking-wide shadow-md flex items-center justify-center gap-1.5"
         >
           <Phone className="w-3.5 h-3.5" />
-          <span>{widgetConfig.brideLabel || 'Liên hệ Nhà Gái'}</span>
+          <span>{bLabel}</span>
         </button>
       </div>
     );
   }
 
-  // 7. REMINDER WIDGET (Thêm vào lịch Google / Apple)
+  // 7. REMINDER WIDGET (4 kiểu: Nút Pill, Thẻ Ngày Tạp Chí, Kính Mờ, Viền Mảnh)
   if (widgetType === 'reminder') {
+    const style = resolveWidgetStyle(widgetConfig, ['pill-button', 'editorial-date-bar', 'floating-glass', 'minimal-outline'], 'pill-button');
+    const btnText = widgetConfig.buttonText || 'Đặt Lời Nhắc Lịch Vào Google Calendar';
+    if (style === 'editorial-date-bar') {
+      return (
+        <div className="w-full h-full flex items-center justify-between px-4 py-2 border-y select-none" style={{ borderColor: `${accentColor}40` }}>
+          <span className={`font-serif text-xs font-semibold ${headingTextClass}`}>{btnText}</span>
+          <span className="px-3 py-1 rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: accentColor }}>+ LƯU LỊCH</span>
+        </div>
+      );
+    }
+    if (style === 'floating-glass') {
+      return (
+        <div className="w-full h-full flex items-center justify-center p-2 select-none">
+          <button
+            type="button"
+            className="w-full py-2.5 px-4 rounded-full text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm"
+            style={{ backgroundColor: accentColor }}
+          >
+            <Bell className="w-4 h-4" />
+            <span>{btnText}</span>
+          </button>
+        </div>
+      );
+    }
+    if (style === 'minimal-outline') {
+      return (
+        <div className="w-full h-full flex items-center justify-center p-2 select-none">
+          <button
+            type="button"
+            className="w-full py-2 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2"
+            style={{ borderColor: accentColor, color: accentColor }}
+          >
+            <CalendarIcon className="w-3.5 h-3.5" />
+            <span>{btnText}</span>
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="w-full h-full flex items-center justify-center p-2 select-none">
         <button
           type="button"
-          className="w-full py-2.5 px-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center justify-center gap-2 shadow-xs"
+          className="w-full py-2.5 px-4 rounded-2xl border text-xs font-semibold flex items-center justify-center gap-2 shadow-xs"
+          style={{ backgroundColor: `${accentColor}16`, borderColor: `${accentColor}45`, color: accentColor }}
         >
-          <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <span>Đặt Lời Nhắc Lịch Vào Google Calendar</span>
+          <Bell className="w-4 h-4" style={{ color: accentColor }} />
+          <span>{btnText}</span>
         </button>
       </div>
     );
   }
 
-  // 8. GUEST NAME BANNER WIDGET
+  // 8. GUEST NAME BANNER WIDGET (6 kiểu)
   if (widgetType === 'guest_name') {
-    const style = widgetConfig.style || 'gold-badge';
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      ['gold-badge', 'calligraphy', 'ticket-seal', 'editorial-name', 'ribbon-banner', 'glass-name'],
+      'gold-badge'
+    );
     const prefix = widgetConfig.prefix ?? 'Trân Trọng Kính Mời';
     const guestName = widgetConfig.defaultGuestName ?? widgetConfig.defaultName ?? '[Tên Khách Mời]';
     const hasPrefix = showTitle && prefix.trim().length > 0;
+
+    if (style === 'editorial-name') {
+      return (
+        <div className={`w-full h-full p-3 flex items-center justify-between border-y select-none ${dividerClass}`}>
+          {hasPrefix && <span className={`text-[9px] font-mono uppercase tracking-[0.25em] ${mutedTextClass}`}>{prefix}</span>}
+          <h4 className="font-serif text-lg font-bold tracking-wide" style={{ color: accentColor }}>{guestName}</h4>
+        </div>
+      );
+    }
+    if (style === 'ribbon-banner') {
+      return (
+        <div className="w-full h-full p-3 flex flex-col items-center justify-center text-center select-none">
+          {hasPrefix && <span className="px-3 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest text-white mb-1" style={{ backgroundColor: accentColor }}>{prefix}</span>}
+          <h4 className={`font-serif text-xl font-bold ${headingTextClass}`}>{guestName}</h4>
+        </div>
+      );
+    }
+    if (style === 'glass-name') {
+      return (
+        <div className="w-full h-full p-3 rounded-2xl border backdrop-blur-md flex flex-col items-center justify-center text-center select-none" style={{ borderColor: `${accentColor}40`, backgroundColor: `${accentColor}0D` }}>
+          {hasPrefix && <span className={`text-[9.5px] uppercase tracking-[0.22em] font-semibold ${subHeadingTextClass}`}>{prefix}</span>}
+          <h4 className="font-serif text-lg font-bold mt-0.5" style={{ color: accentColor }}>{guestName}</h4>
+        </div>
+      );
+    }
 
     // Style 2: THƯ PHÁP BAY BỔNG (Calligraphy)
     if (style === 'calligraphy') {
@@ -1306,254 +2375,30 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     );
   }
 
-  // 9. PHOTO ALBUM / SLIDESHOW WIDGET (HỖ TRỢ 5 LOẠI BỐ CỤC: GRID-2, GRID-3, MASONRY, SLIDESHOW, SINGLE-STACK)
+  // 9. PHOTO ALBUM / SLIDESHOW WIDGET (10 BỐ CỤC TẠP CHÍ & HIỆU ỨNG ẢNH + LIGHTBOX PHÓNG TO)
   if (widgetType === 'album' || widgetType === 'slideshow') {
-    const title = widgetConfig.title ?? 'Album Kỷ Niệm Cưới';
-    const hasAlbumTitle = showTitle && title.trim().length > 0;
-    const layout = widgetConfig.layout || (widgetType === 'slideshow' ? 'slideshow' : 'grid-2');
-    const rawPhotos: string[] =
-      Array.isArray(widgetConfig.photos) && widgetConfig.photos.length > 0
-        ? widgetConfig.photos
-        : [
-            '/assets/wedding/samples/sample_01.jpg',
-            '/assets/wedding/samples/sample_02.jpg',
-            '/assets/wedding/samples/sample_03.jpg',
-            '/assets/wedding/samples/sample_04.jpg',
-          ];
-    const borderRadius = widgetConfig.borderRadius ?? 16;
-    const gap = widgetConfig.gap ?? 8;
-    const photoCountText = `${rawPhotos.length} bức ảnh`;
-
     return (
-      <div
-        className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between select-none"
-        style={{ borderRadius: `${borderRadius}px` }}
-      >
-        {hasAlbumTitle && (
-          <div className={`flex items-center justify-between pb-2 border-b ${dividerClass}`}>
-            <span className={`text-xs font-serif font-bold flex items-center gap-1.5 ${headingTextClass}`}>
-              <ImageIcon className="w-3.5 h-3.5 text-rose-500" />
-              <span>{title}</span>
-            </span>
-            <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold ${
-              isDarkBg ? 'bg-white/10 text-white/80' : 'bg-black/[0.05] dark:bg-stone-800 text-stone-600 dark:text-stone-300'
-            }`}>
-              {photoCountText}
-            </span>
-          </div>
-        )}
-
-        {/* Layout Mode 1: grid-2 (2 Cột Song Song) */}
-        {layout === 'grid-2' && (
-          <div className="grid grid-cols-2 flex-1 my-2 overflow-hidden" style={{ gap: `${gap}px` }}>
-            {rawPhotos.slice(0, 4).map((src: string, idx: number) => (
-              <div
-                key={idx}
-                className="rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-800 relative group aspect-square shadow-2xs"
-                style={{ borderRadius: `${Math.max(4, borderRadius - 4)}px` }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={src}
-                  alt={`Album photo ${idx + 1}`}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.src = `/assets/wedding/samples/sample_0${(idx % 4) + 1}.jpg`;
-                  }}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                {idx === 3 && rawPhotos.length > 4 && (
-                  <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center text-white font-bold text-xs">
-                    +{rawPhotos.length - 3} ảnh
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Layout Mode 2: grid-3 (Lưới 3 Cột Bento) */}
-        {layout === 'grid-3' && (
-          <div className="grid grid-cols-3 flex-1 my-2 overflow-hidden" style={{ gap: `${gap}px` }}>
-            {rawPhotos.slice(0, 6).map((src: string, idx: number) => (
-              <div
-                key={idx}
-                className="rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-800 relative group aspect-square shadow-2xs"
-                style={{ borderRadius: `${Math.max(4, borderRadius - 6)}px` }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={src}
-                  alt={`Album photo ${idx + 1}`}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.src = `/assets/wedding/samples/sample_0${(idx % 4) + 1}.jpg`;
-                  }}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                {idx === 5 && rawPhotos.length > 6 && (
-                  <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center text-white font-bold text-xs">
-                    +{rawPhotos.length - 5}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Layout Mode 3: masonry (Xếp Tầng So Le Nghệ Thuật) */}
-        {layout === 'masonry' && (
-          <div className="grid grid-cols-2 flex-1 my-2 overflow-hidden" style={{ gap: `${gap}px` }}>
-            <div className="flex flex-col" style={{ gap: `${gap}px` }}>
-              <div
-                className="rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-800 aspect-[3/4] shadow-2xs relative"
-                style={{ borderRadius: `${Math.max(4, borderRadius - 4)}px` }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={rawPhotos[0]}
-                  alt="Album photo 1"
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.src = '/assets/wedding/samples/sample_01.jpg';
-                  }}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              {rawPhotos[2] && (
-                <div
-                  className="rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-800 aspect-square shadow-2xs relative"
-                  style={{ borderRadius: `${Math.max(4, borderRadius - 4)}px` }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={rawPhotos[2]}
-                    alt="Album photo 3"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.src = '/assets/wedding/samples/sample_03.jpg';
-                    }}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col" style={{ gap: `${gap}px` }}>
-              {rawPhotos[1] && (
-                <div
-                  className="rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-800 aspect-square shadow-2xs relative"
-                  style={{ borderRadius: `${Math.max(4, borderRadius - 4)}px` }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={rawPhotos[1]}
-                    alt="Album photo 2"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.src = '/assets/wedding/samples/sample_02.jpg';
-                    }}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              )}
-              {rawPhotos[3] && (
-                <div
-                  className="rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-800 aspect-[3/4] shadow-2xs relative"
-                  style={{ borderRadius: `${Math.max(4, borderRadius - 4)}px` }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={rawPhotos[3]}
-                    alt="Album photo 4"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.src = '/assets/wedding/samples/sample_04.jpg';
-                    }}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Layout Mode 4: slideshow (Trượt Carousel Có Nút & Dots) */}
-        {layout === 'slideshow' && (
-          <div
-            className="flex-1 my-2 relative rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-800 flex flex-col justify-between shadow-2xs"
-            style={{ borderRadius: `${Math.max(4, borderRadius - 4)}px` }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={rawPhotos[0]}
-              alt="Slideshow"
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.src = '/assets/wedding/samples/sample_01.jpg';
-              }}
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20" />
-            <div className="relative z-10 flex items-center justify-between p-2 mt-auto">
-              <span className="text-[10px] text-white font-medium drop-shadow-xs">1 / {rawPhotos.length}</span>
-              <div className="flex items-center gap-1">
-                {rawPhotos.slice(0, 5).map((_: any, dotIdx: number) => (
-                  <span
-                    key={dotIdx}
-                    className={`w-1.5 h-1.5 rounded-full ${dotIdx === 0 ? 'bg-white scale-125' : 'bg-white/50'}`}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Layout Mode 5: single-stack (Khung Ảnh Lớn Xếp Lớp) */}
-        {layout === 'single-stack' && (
-          <div className="flex-1 my-2 relative flex items-center justify-center p-2">
-            <div className="absolute inset-x-5 inset-y-1 bg-stone-200 dark:bg-stone-800 rounded-2xl rotate-2 shadow-xs" />
-            <div
-              className="relative w-full h-full rounded-2xl overflow-hidden bg-stone-100 dark:bg-stone-800 border-2 border-white dark:border-stone-700 shadow-md"
-              style={{ borderRadius: `${borderRadius}px` }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={rawPhotos[0]}
-                alt="Single stack preview"
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.src = '/assets/wedding/samples/sample_01.jpg';
-                }}
-                className="w-full h-full object-cover"
-              />
-              <span className="absolute bottom-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                {photoCountText}
-              </span>
-            </div>
-          </div>
-        )}
-
-        <div className={`pt-1.5 border-t ${dividerClass} flex items-center justify-between text-[10px] ${mutedTextClass}`}>
-          <span>Chạm vào ảnh để mở Lightbox phóng to</span>
-          <span className="font-semibold text-rose-500 uppercase text-[9px] tracking-wider">
-            {layout === 'grid-2'
-              ? '2 Cột'
-              : layout === 'grid-3'
-              ? '3 Cột'
-              : layout === 'masonry'
-              ? 'So Le'
-              : layout === 'slideshow'
-              ? 'Slideshow'
-              : 'Khung Đơn'}
-          </span>
-        </div>
-      </div>
+      <StudioAlbumGallery
+        widgetConfig={widgetConfig}
+        widgetType={widgetType}
+        showTitle={showTitle}
+        isDarkBg={isDarkBg}
+        accentColor={accentColor}
+        headingTextClass={headingTextClass}
+        mutedTextClass={mutedTextClass}
+        dividerClass={dividerClass}
+        isInteractive={!isSelected}
+      />
     );
   }
 
   // 10. WISHES / SỔ LƯU BÚT & LỜI CHÚC
   if (widgetType === 'wishes') {
-    const style = widgetConfig.style || 'bubble-wall';
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      ['bubble-wall', 'glass-card', 'vintage-scroll', 'minimal-list'],
+      'bubble-wall'
+    );
     const wishesTitle = widgetConfig.title ?? 'Sổ Lưu Bút & Lời Chúc';
     const hasWishesTitle = showTitle && wishesTitle.trim().length > 0;
     const placeholder = widgetConfig.placeholder ?? 'Gửi lời chúc mừng đến cô dâu chú rể...';
@@ -1811,9 +2656,50 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
 
   // 11. MUSIC PLAYER / ĐĨA THAN ÂM NHẠC TƯƠNG TÁC
   if (widgetType === 'music_player') {
-    const style = widgetConfig.style || 'vinyl-retro';
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      ['vinyl-retro', 'cassette', 'compact-bar', 'glass-pill-player', 'editorial-track'],
+      'vinyl-retro'
+    );
     const trackTitle = widgetConfig.audioTitle || widgetConfig.trackTitle || 'Beautiful In White';
     const artist = widgetConfig.artist || 'Shane Filan • Nhạc nền LoveStory';
+
+    if (style === 'glass-pill-player') {
+      return (
+        <div className="w-full h-full p-3 flex items-center justify-between gap-3 rounded-full border backdrop-blur-md select-none" style={{ borderColor: `${accentColor}40`, backgroundColor: `${accentColor}12` }}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm" style={{ backgroundColor: accentColor }}>
+              <Music className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h4 className={`text-xs font-bold truncate ${headingTextClass}`}>{trackTitle}</h4>
+              <p className={`text-[10px] truncate ${mutedTextClass}`}>{artist}</p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider text-white shrink-0" style={{ backgroundColor: accentColor }}>
+            Playing
+          </span>
+        </div>
+      );
+    }
+
+    if (style === 'editorial-track') {
+      return (
+        <div className="w-full h-full p-4 flex flex-col justify-between select-none">
+          <div className={`flex items-center justify-between border-b pb-1.5 ${dividerClass}`}>
+            <span className={`text-[9px] font-mono uppercase tracking-[0.25em] ${mutedTextClass}`}>WEDDING SOUNDTRACK</span>
+            <Disc className="w-3.5 h-3.5 animate-[spin_6s_linear_infinite]" style={{ color: accentColor }} />
+          </div>
+          <div className="text-center my-auto py-1">
+            <h4 className={`font-serif text-base font-bold truncate ${headingTextClass}`}>{trackTitle}</h4>
+            <p className={`text-[10px] italic truncate ${mutedTextClass}`}>{artist}</p>
+          </div>
+          <div className="h-1 w-full rounded-full overflow-hidden" style={{ backgroundColor: `${accentColor}22` }}>
+            <div className="h-full w-1/2 rounded-full" style={{ backgroundColor: accentColor }} />
+          </div>
+        </div>
+      );
+    }
 
     // Style 2: BĂNG CASSETTE VINTAGE (Cassette Tape)
     if (style === 'cassette') {
@@ -1944,13 +2830,200 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     );
   }
 
-  // 12. STORY TIMELINE / DÒNG THỜI GIAN TÌNH YÊU
+  // 12. STORY TIMELINE / DÒNG THỜI GIAN TÌNH YÊU (4 Bố cục tách biệt: Trục Dọc, Thẻ Xen Kẽ Zigzag, Biên Niên Sử Editorial, Nhánh Hoa Kỷ Niệm)
   if (widgetType === 'story_timeline') {
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      ['vertical-dots', 'milestone-cards', 'editorial-chronicle', 'floral-ribbon', 'polaroid-story', 'minimal-chapters'],
+      'vertical-dots'
+    );
     const storySubtitle = widgetConfig.subtitle ?? 'Câu chuyện của chúng mình';
     const storyTitle = widgetConfig.title ?? 'Dòng Thời Gian Tình Yêu';
     const hasStoryHeader = showTitle && (storyTitle.trim().length > 0 || storySubtitle.trim().length > 0);
+    const milestones = Array.isArray(widgetConfig.milestones) && widgetConfig.milestones.length > 0
+      ? widgetConfig.milestones
+      : [
+          { year: '20.10.2021', title: 'Lần đầu gặp gỡ', desc: 'Buổi chiều thu nhẹ nhàng tại quán cà phê quen thuộc' },
+          { year: '14.02.2024', title: 'Lời cầu hôn ngọt ngào', desc: 'Dưới ánh hoàng hôn Đà Lạt rực rỡ, em đã nói "Yes!"' },
+          { year: '2026', title: 'Ngày chung đôi', desc: 'Cùng nhau viết tiếp những chương hạnh phúc nhất' },
+        ];
+
+    if (style === 'polaroid-story') {
+      return (
+        <div className="w-full h-full p-4 select-none flex flex-col justify-between relative z-10">
+          {hasStoryHeader && (
+            <div className="text-center pb-2">
+              <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{storyTitle}</h4>
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-2 my-auto">
+            {milestones.slice(0, 3).map((m: any, idx: number) => (
+              <div key={idx} className={`p-2 rounded-xl border text-center flex flex-col justify-between ${subCardClass}`}>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full mx-auto mb-1 text-white" style={{ backgroundColor: accentColor }}>{m.year}</span>
+                <p className={`text-[10.5px] font-bold leading-tight ${headingTextClass}`}>{m.title}</p>
+                <p className={`text-[8.5px] leading-tight mt-1 line-clamp-3 ${mutedTextClass}`}>{m.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (style === 'minimal-chapters') {
+      return (
+        <div className="w-full h-full p-4 select-none flex flex-col justify-between relative z-10">
+          {hasStoryHeader && (
+            <div className={`text-left pb-2 border-b ${dividerClass}`}>
+              <span className={`text-[9px] font-mono uppercase tracking-[0.25em] ${mutedTextClass}`}>CHAPTERS OF LOVE</span>
+              <h4 className={`font-serif text-base font-bold ${headingTextClass}`}>{storyTitle}</h4>
+            </div>
+          )}
+          <div className="space-y-2 my-auto py-1">
+            {milestones.slice(0, 3).map((m: any, idx: number) => (
+              <div key={idx} className="flex items-start gap-2.5">
+                <span className="text-xs font-serif italic font-bold shrink-0" style={{ color: accentColor }}>0{idx + 1}.</span>
+                <div className="min-w-0">
+                  <p className={`text-xs font-bold leading-tight ${headingTextClass}`}>{m.title} <span className={`font-normal text-[10px] ${mutedTextClass}`}>({m.year})</span></p>
+                  <p className={`text-[9.5px] leading-snug ${mutedTextClass}`}>{m.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // Style 2: THẺ CỘT MỐC XEN KẼ ZIGZAG TRÁI PHẢI
+    if (style === 'milestone-cards') {
+      return (
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
+          {hasStoryHeader && (
+            <div className="text-center pb-2">
+              {storySubtitle.trim().length > 0 && (
+                <span className={`text-[9px] uppercase font-bold tracking-[0.25em] block ${subHeadingTextClass}`}>{storySubtitle}</span>
+              )}
+              {storyTitle.trim().length > 0 && (
+                <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{storyTitle}</h4>
+              )}
+            </div>
+          )}
+
+          <div className="relative space-y-2.5 my-1">
+            <div
+              className="absolute left-1/2 top-2 bottom-2 w-px -translate-x-1/2"
+              style={{ backgroundColor: `${accentColor}40` }}
+            />
+            {milestones.slice(0, 4).map((m: any, idx: number) => {
+              const isLeft = idx % 2 === 0;
+              return (
+                <div key={idx} className="grid grid-cols-2 gap-4 items-center relative">
+                  <div
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white border flex items-center justify-center shadow-2xs z-10"
+                    style={{ borderColor: accentColor }}
+                  >
+                    <Heart className="w-2.5 h-2.5" style={{ fill: accentColor, color: accentColor }} />
+                  </div>
+                  {isLeft ? (
+                    <>
+                      <div className={`p-2 rounded-xl text-right ${subCardClass}`}>
+                        <span className="text-[9px] font-bold block" style={{ color: accentColor }}>{m.year}</span>
+                        <p className={`text-[11px] font-bold leading-tight ${headingTextClass}`}>{m.title}</p>
+                        <p className={`text-[9px] leading-tight mt-0.5 line-clamp-2 ${mutedTextClass}`}>{m.desc}</p>
+                      </div>
+                      <div />
+                    </>
+                  ) : (
+                    <>
+                      <div />
+                      <div className={`p-2 rounded-xl text-left ${subCardClass}`}>
+                        <span className="text-[9px] font-bold block" style={{ color: accentColor }}>{m.year}</span>
+                        <p className={`text-[11px] font-bold leading-tight ${headingTextClass}`}>{m.title}</p>
+                        <p className={`text-[9px] leading-tight mt-0.5 line-clamp-2 ${mutedTextClass}`}>{m.desc}</p>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // Style 3: BIÊN NIÊN SỬ TẠP CHÍ EDITORIAL (Editorial Chronicle Rows)
+    if (style === 'editorial-chronicle') {
+      return (
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
+          {hasStoryHeader && (
+            <div className={`flex items-baseline justify-between pb-2 border-b ${dividerClass}`}>
+              {storyTitle.trim().length > 0 && (
+                <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{storyTitle}</h4>
+              )}
+              {storySubtitle.trim().length > 0 && (
+                <span className={`text-[9px] uppercase tracking-[0.2em] font-semibold ${mutedTextClass}`}>{storySubtitle}</span>
+              )}
+            </div>
+          )}
+
+          <div className={`divide-y ${dividerClass} my-auto`}>
+            {milestones.slice(0, 4).map((m: any, idx: number) => (
+              <div key={idx} className="grid grid-cols-12 gap-2.5 py-2 items-baseline">
+                <div className="col-span-4">
+                  <span className="font-serif text-sm font-bold tabular-nums" style={{ color: accentColor }}>
+                    {m.year}
+                  </span>
+                </div>
+                <div className="col-span-8">
+                  <p className={`text-xs font-bold ${headingTextClass}`}>{m.title}</p>
+                  <p className={`text-[10px] leading-snug mt-0.5 ${mutedTextClass}`}>{m.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // Style 4: NHÁNH HOA KỶ NIỆM (Botanical Ribbon)
+    if (style === 'floral-ribbon') {
+      return (
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
+          {hasStoryHeader && (
+            <div className="text-center pb-2">
+              {storyTitle.trim().length > 0 && (
+                <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{storyTitle}</h4>
+              )}
+              <div className="flex items-center justify-center gap-2 mt-1">
+                <span className="h-px w-8" style={{ backgroundColor: `${accentColor}60` }} />
+                <Sparkles className="w-3 h-3" style={{ color: accentColor }} />
+                <span className="h-px w-8" style={{ backgroundColor: `${accentColor}60` }} />
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2 my-1">
+            {milestones.slice(0, 4).map((m: any, idx: number) => (
+              <div key={idx} className={`flex items-center gap-3 p-2 rounded-2xl ${subCardClass}`}>
+                <div
+                  className="px-2 py-1 rounded-full text-[9px] font-bold shrink-0 text-white"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  {m.year}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-xs font-bold truncate ${headingTextClass}`}>{m.title}</p>
+                  <p className={`text-[10px] truncate ${mutedTextClass}`}>{m.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // Default Style 1: TRỤC DỌC ĐIỂM CHẤM (Vertical Dots - dùng accentColor chuẩn)
     return (
-      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between">
+      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
         {hasStoryHeader && (
           <div className={`text-center pb-2 border-b ${dividerClass}`}>
             {storySubtitle.trim().length > 0 && (
@@ -1962,51 +3035,166 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
           </div>
         )}
 
-        <div className="relative pl-6 space-y-3.5 my-2">
-          {/* Vertical dashed line */}
-          <div className="absolute left-2.5 top-1 bottom-1 w-0.5 border-l-2 border-dashed border-rose-300 dark:border-rose-900" />
-
-          {/* Node 1 */}
-          <div className="relative">
-            <div className="absolute -left-[21px] top-0.5 w-3.5 h-3.5 rounded-full bg-white border-2 border-rose-500 flex items-center justify-center">
-              <div className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+        <div className="relative pl-6 space-y-3 my-2">
+          <div
+            className="absolute left-2.5 top-1 bottom-1 w-px border-l-2 border-dashed"
+            style={{ borderColor: `${accentColor}50` }}
+          />
+          {milestones.slice(0, 4).map((m: any, idx: number) => (
+            <div key={idx} className="relative">
+              <div
+                className="absolute -left-[21px] top-0.5 w-3.5 h-3.5 rounded-full flex items-center justify-center"
+                style={
+                  idx === 1
+                    ? { backgroundColor: accentColor }
+                    : { backgroundColor: '#FFFFFF', border: `2px solid ${accentColor}` }
+                }
+              >
+                {idx === 1 ? (
+                  <Heart className="w-2 h-2 text-white fill-white" />
+                ) : (
+                  <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: accentColor }} />
+                )}
+              </div>
+              <span className="text-[10px] font-bold" style={{ color: accentColor }}>{m.year}</span>
+              <p className={`text-xs font-semibold ${headingTextClass}`}>{m.title}</p>
+              <p className={`text-[10px] leading-tight ${mutedTextClass}`}>{m.desc}</p>
             </div>
-            <span className="text-[10px] font-bold text-rose-500">20.10.2021</span>
-            <p className={`text-xs font-semibold ${headingTextClass}`}>Lần đầu gặp gỡ</p>
-            <p className={`text-[10px] leading-tight ${mutedTextClass}`}>Buổi chiều thu nhẹ nhàng tại quán cà phê quen thuộc</p>
-          </div>
-
-          {/* Node 2 */}
-          <div className="relative">
-            <div className="absolute -left-[21px] top-0.5 w-3.5 h-3.5 rounded-full bg-rose-500 flex items-center justify-center">
-              <Heart className="w-2 h-2 text-white fill-white" />
-            </div>
-            <span className="text-[10px] font-bold text-rose-500">14.02.2024</span>
-            <p className={`text-xs font-semibold ${headingTextClass}`}>Lời cầu hôn ngọt ngào</p>
-            <p className={`text-[10px] leading-tight ${mutedTextClass}`}>Dưới ánh hoàng hôn Đà Lạt rực rỡ, em đã nói &quot;Yes!&quot;</p>
-          </div>
-
-          {/* Node 3 */}
-          <div className="relative">
-            <div className="absolute -left-[21px] top-0.5 w-3.5 h-3.5 rounded-full bg-white border-2 border-amber-500 flex items-center justify-center">
-              <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-            </div>
-            <span className="text-[10px] font-bold text-amber-500">2026</span>
-            <p className={`text-xs font-semibold ${headingTextClass}`}>Ngày chung đôi</p>
-            <p className={`text-[10px] leading-tight ${mutedTextClass}`}>Cùng nhau viết tiếp những chương hạnh phúc nhất</p>
-          </div>
+          ))}
         </div>
       </div>
     );
   }
 
-  // 13. DRESS CODE / BẢNG MÀU TRANG PHỤC THAM DỰ
+  // 13. DRESS CODE / BẢNG MÀU TRANG PHỤC THAM DỰ (3 kiểu tách biệt: Chấm Tròn, Thẻ Pantone Thời Trang, Dải Pill Tạp Chí)
   if (widgetType === 'dresscode') {
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      ['color-swatches', 'palette-cards', 'editorial-strip', 'lookbook-arch', 'fabric-tags', 'minimal-dots'],
+      'color-swatches'
+    );
     const dresscodeSubtitle = widgetConfig.subtitle ?? 'Gợi Ý Trang Phục';
     const dresscodeTitle = widgetConfig.title ?? 'Dress Code Tham Dự';
     const hasDresscodeHeader = showTitle && (dresscodeTitle.trim().length > 0 || dresscodeSubtitle.trim().length > 0);
+    const paletteList = Array.isArray(widgetConfig.colors) && widgetConfig.colors.length > 0
+      ? widgetConfig.colors.slice(0, 5).map((hex: string, idx: number) => ({
+          hex,
+          label: ['Trắng', 'Kem Sứ', 'Champagne', 'Pastel', 'Rượu Vang'][idx] || hex,
+        }))
+      : [
+          { hex: '#FFFFFF', label: 'Trắng' },
+          { hex: '#EADBC8', label: 'Be / Kem' },
+          { hex: '#F3C5C5', label: 'Pastel' },
+          { hex: '#7A1E28', label: 'Đỏ Rượu' },
+        ];
+
+    if (style === 'lookbook-arch') {
+      return (
+        <div className="w-full h-full p-3 flex flex-col justify-between text-center select-none relative z-10">
+          {hasDresscodeHeader && <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{dresscodeTitle}</h4>}
+          <div className="grid grid-cols-4 gap-2 my-1.5">
+            {paletteList.slice(0, 4).map((c: any, idx: number) => (
+              <div key={idx} className="flex flex-col items-center">
+                <div className="w-full h-11 rounded-t-full rounded-b-lg border border-stone-300/60 shadow-2xs" style={{ backgroundColor: c.hex }} />
+                <span className={`text-[8.5px] font-semibold mt-1 truncate ${mutedTextClass}`}>{c.label}</span>
+              </div>
+            ))}
+          </div>
+          <span className={`text-[9px] italic ${mutedTextClass}`}>{widgetConfig.note || 'Kính mời chọn trang phục theo bảng màu'}</span>
+        </div>
+      );
+    }
+
+    if (style === 'fabric-tags') {
+      return (
+        <div className="w-full h-full p-3 flex flex-col justify-between text-center select-none relative z-10">
+          {hasDresscodeHeader && <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{dresscodeTitle}</h4>}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 my-1.5">
+            {paletteList.map((c: any, idx: number) => (
+              <div key={idx} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${subCardClass}`}>
+                <span className="w-3.5 h-3.5 rounded-full border border-stone-300" style={{ backgroundColor: c.hex }} />
+                <span className={`text-[9.5px] font-semibold ${bodyTextClass}`}>{c.label}</span>
+              </div>
+            ))}
+          </div>
+          <span className={`text-[9px] ${mutedTextClass}`}>{widgetConfig.note || 'Dresscode đồng điệu ngày vui'}</span>
+        </div>
+      );
+    }
+
+    if (style === 'minimal-dots') {
+      return (
+        <div className="w-full h-full p-3 flex flex-col justify-center items-center gap-2 text-center select-none relative z-10">
+          <span className={`text-[9px] font-mono uppercase tracking-[0.28em] ${mutedTextClass}`}>{dresscodeTitle}</span>
+          <div className="flex items-center justify-center gap-2.5">
+            {paletteList.map((c: any, idx: number) => (
+              <div key={idx} className="w-7 h-7 rounded-full border border-stone-300/80 shadow-xs" style={{ backgroundColor: c.hex }} title={c.label} />
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (style === 'palette-cards') {
+      return (
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none relative z-10">
+          {hasDresscodeHeader && (
+            <div>
+              {dresscodeSubtitle.trim().length > 0 && (
+                <span className={`text-[9px] uppercase font-bold tracking-[0.22em] ${subHeadingTextClass}`}>{dresscodeSubtitle}</span>
+              )}
+              {dresscodeTitle.trim().length > 0 && (
+                <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{dresscodeTitle}</h4>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-4 gap-2 my-1.5">
+            {paletteList.slice(0, 4).map((c: any, idx: number) => (
+              <div key={idx} className="rounded-xl overflow-hidden border border-stone-200/80 bg-white/80 shadow-2xs flex flex-col">
+                <div className="h-9 w-full" style={{ backgroundColor: c.hex }} />
+                <span className="text-[8.5px] font-semibold text-stone-700 py-1 px-1 truncate">{c.label}</span>
+              </div>
+            ))}
+          </div>
+
+          <span className={`text-[9px] italic ${mutedTextClass}`}>
+            {widgetConfig.note || 'Kính mời quý khách lựa chọn trang phục theo bảng màu gợi ý'}
+          </span>
+        </div>
+      );
+    }
+
+    if (style === 'editorial-strip') {
+      return (
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none relative z-10">
+          {hasDresscodeHeader && (
+            <div className="flex items-center justify-between border-b pb-1.5 border-stone-200/70">
+              <h4 className={`font-serif text-xs font-bold uppercase tracking-wider ${headingTextClass}`}>{dresscodeTitle}</h4>
+              <span className={`text-[9px] uppercase tracking-widest ${mutedTextClass}`}>{dresscodeSubtitle}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-center gap-1.5 my-2">
+            {paletteList.map((c: any, idx: number) => (
+              <div
+                key={idx}
+                className="h-7 flex-1 rounded-full border border-stone-300/60 shadow-2xs"
+                style={{ backgroundColor: c.hex }}
+                title={c.label}
+              />
+            ))}
+          </div>
+
+          <span className={`text-[9px] ${mutedTextClass}`}>
+            {widgetConfig.note || 'Tông màu trang phục đồng điệu cho buổi tiệc'}
+          </span>
+        </div>
+      );
+    }
+
     return (
-      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none">
+      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none relative z-10">
         {hasDresscodeHeader && (
           <div>
             {dresscodeSubtitle.trim().length > 0 && (
@@ -2022,22 +3210,15 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
         )}
 
         <div className="flex items-center justify-center gap-3 my-1">
-          <div className="flex flex-col items-center gap-1">
-            <div className="w-7 h-7 rounded-full bg-[#FFFFFF] border border-stone-300 shadow-2xs" />
-            <span className={`text-[9px] font-medium ${mutedTextClass}`}>Trắng</span>
-          </div>
-          <div className="flex flex-col items-center gap-1">
-            <div className="w-7 h-7 rounded-full bg-[#EADBC8] border border-stone-300 shadow-2xs" />
-            <span className={`text-[9px] font-medium ${mutedTextClass}`}>Be / Kem</span>
-          </div>
-          <div className="flex flex-col items-center gap-1">
-            <div className="w-7 h-7 rounded-full bg-[#F3C5C5] border border-stone-300 shadow-2xs" />
-            <span className={`text-[9px] font-medium ${mutedTextClass}`}>Pastel</span>
-          </div>
-          <div className="flex flex-col items-center gap-1">
-            <div className="w-7 h-7 rounded-full bg-[#7A1E28] border border-stone-700 shadow-2xs" />
-            <span className={`text-[9px] font-medium ${mutedTextClass}`}>Đỏ Rượu</span>
-          </div>
+          {paletteList.map((c: any, idx: number) => (
+            <div key={idx} className="flex flex-col items-center gap-1">
+              <div
+                className="w-7 h-7 rounded-full border border-stone-300 shadow-2xs"
+                style={{ backgroundColor: c.hex }}
+              />
+              <span className={`text-[9px] font-medium ${mutedTextClass}`}>{c.label}</span>
+            </div>
+          ))}
         </div>
 
         <span className={`text-[9px] italic ${mutedTextClass}`}>
@@ -2047,9 +3228,13 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     );
   }
 
-  // 14. FAMILY INFO / THÔNG TIN HAI BÊN GIA ĐÌNH (4 Kiểu: 2 Cột song song, Khung vòm hoàng gia, Tối giản hiện đại, Xếp tầng đứng)
+  // 14. FAMILY INFO / THÔNG TIN HAI BÊN GIA ĐÌNH (7 Kiểu: Editorial Vogue, Quiet Luxury, Vòm Hoàng Gia, Dấu Sáp, Tối Giản, Xếp Tầng, 2 Cột)
   if (widgetType === 'family_info') {
-    const style = widgetConfig.style || 'two-column-card';
+    const style = resolveWidgetStyle(
+      widgetConfig,
+      ['two-column-card', 'editorial-vogue', 'quiet-luxury', 'royal-arch', 'crest-classic', 'envelope-seal', 'minimal-divider', 'minimalist-row', 'stacked-flow'],
+      'two-column-card'
+    );
     const headerText = widgetConfig.headerText ?? 'HÔN PHỐI TRÂN TRỌNG KÍNH BÁO';
     const subHeader = widgetConfig.subHeader ?? 'Gia Đình Hai Bên';
     const hasHeaderText = headerText.trim().length > 0;
@@ -2068,10 +3253,105 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
 
     const note = widgetConfig.invitationNote ?? 'Kính mời quý quan viên hai họ và bạn bè thân hữu tới dự';
 
+    // Style NEW 1: TẠP CHÍ EDITORIAL VOGUE (Bất đối xứng + dấu & nghệ thuật cỡ đại)
+    if (style === 'editorial-vogue') {
+      return (
+        <div className="w-full h-full p-4 flex flex-col justify-between text-center select-none relative z-10">
+          {showFamilyHeader && (
+            <div className={`flex items-center justify-between border-b pb-1.5 ${dividerClass}`}>
+              <span className={`text-[8.5px] font-mono uppercase tracking-[0.26em] ${mutedTextClass}`}>{headerText}</span>
+              <span className="text-[9px] font-serif italic" style={{ color: accentColor }}>{subHeader}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-11 gap-1 items-center my-auto py-2">
+            <div className="col-span-5 text-left space-y-0.5">
+              <span className="text-[9px] font-bold uppercase tracking-[0.22em] block" style={{ color: accentColor }}>Nhà Trai</span>
+              <p className={`text-xs font-serif font-semibold ${headingTextClass}`}>{groomFather}</p>
+              <p className={`text-xs font-serif font-semibold ${headingTextClass}`}>{groomMother}</p>
+              <p className={`text-[10px] pt-1 ${mutedTextClass}`}>{groomTitle}: <b className={headingTextClass}>{groomName}</b></p>
+            </div>
+            <div className="col-span-1 flex items-center justify-center">
+              <span className="font-serif italic text-3xl leading-none opacity-45" style={{ color: accentColor }}>&amp;</span>
+            </div>
+            <div className="col-span-5 text-right space-y-0.5">
+              <span className="text-[9px] font-bold uppercase tracking-[0.22em] block" style={{ color: accentColor }}>Nhà Gái</span>
+              <p className={`text-xs font-serif font-semibold ${headingTextClass}`}>{brideFather}</p>
+              <p className={`text-xs font-serif font-semibold ${headingTextClass}`}>{brideMother}</p>
+              <p className={`text-[10px] pt-1 ${mutedTextClass}`}>{brideTitle}: <b className={headingTextClass}>{brideName}</b></p>
+            </div>
+          </div>
+
+          <span className={`text-[9.5px] font-serif italic pt-1 border-t ${dividerClass} ${subHeadingTextClass}`}>{note}</span>
+        </div>
+      );
+    }
+
+    // Style NEW 2: QUIET LUXURY (Gạch chân mảnh + Tag song ngữ tinh tế)
+    if (style === 'quiet-luxury') {
+      return (
+        <div className="w-full h-full p-4 flex flex-col justify-between text-center select-none relative z-10">
+          {showFamilyHeader && (
+            <div className="space-y-0.5">
+              {hasHeaderText && <span className={`text-[8.5px] uppercase font-semibold tracking-[0.3em] block ${mutedTextClass}`}>{headerText}</span>}
+              {hasSubHeader && <h4 className="font-serif text-base font-bold" style={{ color: accentColor }}>{subHeader}</h4>}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 my-auto py-2">
+            {[
+              { tag: 'GROOM’S FAMILY • NHÀ TRAI', father: groomFather, mother: groomMother, role: groomTitle, name: groomName },
+              { tag: 'BRIDE’S FAMILY • NHÀ GÁI', father: brideFather, mother: brideMother, role: brideTitle, name: brideName },
+            ].map((side, i) => (
+              <div key={i} className="p-2.5 rounded-xl border text-center" style={{ borderColor: `${accentColor}2E`, backgroundColor: `${accentColor}08` }}>
+                <span className="text-[8px] font-bold uppercase tracking-[0.18em] block pb-1 mb-1 border-b" style={{ color: accentColor, borderColor: `${accentColor}22` }}>
+                  {side.tag}
+                </span>
+                <p className={`text-xs font-serif font-semibold ${headingTextClass}`}>{side.father}</p>
+                <p className={`text-xs font-serif font-semibold ${headingTextClass}`}>{side.mother}</p>
+                <span className={`text-[10px] mt-1 block ${mutedTextClass}`}>{side.role}: <b className={headingTextClass}>{side.name}</b></span>
+              </div>
+            ))}
+          </div>
+
+          <span className={`text-[9.5px] font-serif italic block ${subHeadingTextClass}`}>{note}</span>
+        </div>
+      );
+    }
+
+    // Style NEW 3: THƯ MỜI DẤU SÁP (Envelope Crest)
+    if (style === 'envelope-seal') {
+      return (
+        <div className="w-full h-full p-4 flex flex-col justify-between text-center select-none relative z-10">
+          <div className="flex flex-col items-center">
+            <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[10px] font-serif font-bold shadow-xs mb-1" style={{ backgroundColor: accentColor }}>
+              囍
+            </div>
+            {hasSubHeader && <h4 className={`font-serif text-sm font-bold ${headingTextClass}`}>{subHeader}</h4>}
+          </div>
+          <div className="grid grid-cols-2 gap-3 my-1.5 py-2 border-y" style={{ borderColor: `${accentColor}30` }}>
+            <div>
+              <span className="text-[9px] font-bold uppercase tracking-widest block mb-0.5" style={{ color: accentColor }}>Nhà Trai</span>
+              <p className={`text-xs font-serif ${headingTextClass}`}>{groomFather}</p>
+              <p className={`text-xs font-serif ${headingTextClass}`}>{groomMother}</p>
+              <span className={`text-[10px] block mt-0.5 ${mutedTextClass}`}>{groomTitle}: <b>{groomName}</b></span>
+            </div>
+            <div>
+              <span className="text-[9px] font-bold uppercase tracking-widest block mb-0.5" style={{ color: accentColor }}>Nhà Gái</span>
+              <p className={`text-xs font-serif ${headingTextClass}`}>{brideFather}</p>
+              <p className={`text-xs font-serif ${headingTextClass}`}>{brideMother}</p>
+              <span className={`text-[10px] block mt-0.5 ${mutedTextClass}`}>{brideTitle}: <b>{brideName}</b></span>
+            </div>
+          </div>
+          <span className={`text-[9px] font-serif italic ${subHeadingTextClass}`}>{note}</span>
+        </div>
+      );
+    }
+
     // Style 2: KHUNG VÒM HOÀNG GIA CHÂU ÂU (Royal Arch Symmetry / Crest Classic)
     if (style === 'royal-arch' || style === 'crest-classic') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-3xl p-4 flex flex-col justify-between text-center select-none relative">
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-3xl p-4 flex flex-col justify-between text-center select-none relative z-10">
           {showFamilyHeader && (
             <div className={`pb-1 border-b ${dividerClass}`}>
               {hasHeaderText && (
@@ -2088,39 +3368,26 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
           )}
 
           <div className="grid grid-cols-2 gap-3 my-2">
-            {/* Vòm Nhà Trai */}
-            <div className={`rounded-t-full rounded-b-2xl p-3 flex flex-col items-center ${subCardClass}`}>
-              <span className="w-6 h-6 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-300 text-[10px] font-bold flex items-center justify-center mb-1">
-                ♂
-              </span>
-              <span className={`text-[10px] font-bold uppercase tracking-widest block mb-1 ${subHeadingTextClass}`}>
-                Nhà Trai
-              </span>
-              <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{groomFather}</p>
-              <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{groomMother}</p>
-              <div className={`mt-1.5 pt-1 border-t ${dividerClass} w-full text-center`}>
-                <span className={`text-[10px] font-medium ${bodyTextClass}`}>
-                  {groomTitle}: <b>{groomName}</b>
+            {[
+              { title: 'Nhà Trai', father: groomFather, mother: groomMother, role: groomTitle, name: groomName },
+              { title: 'Nhà Gái', father: brideFather, mother: brideMother, role: brideTitle, name: brideName },
+            ].map((side, i) => (
+              <div key={i} className="rounded-t-full rounded-b-2xl p-3 flex flex-col items-center border" style={{ backgroundColor: `${accentColor}08`, borderColor: `${accentColor}2A` }}>
+                <span className="w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center mb-1" style={{ backgroundColor: `${accentColor}1C`, color: accentColor }}>
+                  <Heart className="w-3 h-3" />
                 </span>
-              </div>
-            </div>
-
-            {/* Vòm Nhà Gái */}
-            <div className={`rounded-t-full rounded-b-2xl p-3 flex flex-col items-center ${subCardClass}`}>
-              <span className="w-6 h-6 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[10px] font-bold flex items-center justify-center mb-1">
-                ♀
-              </span>
-              <span className="text-[10px] font-bold text-rose-600 dark:text-rose-300 uppercase tracking-widest block mb-1">
-                Nhà Gái
-              </span>
-              <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{brideFather}</p>
-              <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{brideMother}</p>
-              <div className={`mt-1.5 pt-1 border-t ${dividerClass} w-full text-center`}>
-                <span className={`text-[10px] font-medium ${bodyTextClass}`}>
-                  {brideTitle}: <b>{brideName}</b>
+                <span className="text-[10px] font-bold uppercase tracking-widest block mb-1" style={{ color: accentColor }}>
+                  {side.title}
                 </span>
+                <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{side.father}</p>
+                <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{side.mother}</p>
+                <div className={`mt-1.5 pt-1 border-t ${dividerClass} w-full text-center`}>
+                  <span className={`text-[10px] font-medium ${bodyTextClass}`}>
+                    {side.role}: <b>{side.name}</b>
+                  </span>
+                </div>
               </div>
-            </div>
+            ))}
           </div>
 
           <span className={`text-[9px] font-serif italic block ${subHeadingTextClass}`}>
@@ -2133,7 +3400,7 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     // Style 3: TỐI GIẢN HIỆN ĐẠI (Minimal Line Divider / Minimalist Row)
     if (style === 'minimal-divider' || style === 'minimalist-row') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 flex flex-col justify-between text-center select-none">
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 flex flex-col justify-between text-center select-none relative z-10">
           {showFamilyHeader && (
             <div>
               {hasHeaderText && (
@@ -2150,12 +3417,10 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
           )}
 
           <div className="grid grid-cols-2 gap-4 my-2 relative">
-            {/* Center vertical divider */}
             <div className={`absolute top-2 bottom-2 left-1/2 -translate-x-1/2 w-px ${isDarkBg ? 'bg-white/15' : 'bg-stone-900/10 dark:bg-stone-800'}`} />
 
-            {/* Nhà Trai */}
             <div className="text-right pr-2">
-              <span className={`text-[10px] font-bold uppercase tracking-widest block mb-1 ${mutedTextClass}`}>
+              <span className="text-[10px] font-bold uppercase tracking-widest block mb-1" style={{ color: accentColor }}>
                 Nhà Trai
               </span>
               <p className={`text-xs font-serif leading-snug ${headingTextClass}`}>{groomFather}</p>
@@ -2165,9 +3430,8 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
               </p>
             </div>
 
-            {/* Nhà Gái */}
             <div className="text-left pl-2">
-              <span className={`text-[10px] font-bold uppercase tracking-widest block mb-1 ${mutedTextClass}`}>
+              <span className="text-[10px] font-bold uppercase tracking-widest block mb-1" style={{ color: accentColor }}>
                 Nhà Gái
               </span>
               <p className={`text-xs font-serif leading-snug ${headingTextClass}`}>{brideFather}</p>
@@ -2188,7 +3452,7 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     // Style 4: XẾP TẦNG ĐỨNG (Vertical Stacked Flow)
     if (style === 'stacked-flow') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none">
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none relative z-10">
           {showFamilyHeader && (
             <div className={`pb-1 border-b ${dividerClass}`}>
               <span className={`text-[9px] uppercase font-bold tracking-[0.25em] block ${subHeadingTextClass}`}>
@@ -2198,33 +3462,26 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
           )}
 
           <div className="space-y-2 my-1">
-            {/* Nhà Trai */}
-            <div className={`p-2 rounded-xl flex items-center justify-between text-left px-3 ${
-              isDarkBg ? 'bg-blue-500/10 border border-blue-300/20' : 'bg-blue-500/[0.06] border border-blue-500/15'
-            }`}>
+            <div className="p-2 rounded-xl flex items-center justify-between text-left px-3 border" style={{ backgroundColor: `${accentColor}0C`, borderColor: `${accentColor}28` }}>
               <div>
-                <span className="text-[9px] font-bold text-blue-600 dark:text-blue-300 uppercase tracking-wider block">Nhà Trai</span>
-                <span className={`text-xs font-serif font-bold block ${headingTextClass}`}>{groomFather} & {groomMother}</span>
+                <span className="text-[9px] font-bold uppercase tracking-wider block" style={{ color: accentColor }}>Nhà Trai</span>
+                <span className={`text-xs font-serif font-bold block ${headingTextClass}`}>{groomFather} &amp; {groomMother}</span>
               </div>
-              <span className="text-[10px] text-blue-600 dark:text-blue-300 font-semibold">{groomTitle}: {groomName}</span>
+              <span className="text-[10px] font-semibold" style={{ color: accentColor }}>{groomTitle}: {groomName}</span>
             </div>
 
-            {/* Divider icon */}
-            <div className="flex items-center justify-center gap-2 text-rose-400">
-              <div className="h-px w-12 bg-rose-300/60" />
-              <Heart className="w-3 h-3 fill-rose-400" />
-              <div className="h-px w-12 bg-rose-300/60" />
+            <div className="flex items-center justify-center gap-2" style={{ color: accentColor }}>
+              <div className="h-px w-12 opacity-40" style={{ backgroundColor: accentColor }} />
+              <Heart className="w-3 h-3" style={{ fill: accentColor }} />
+              <div className="h-px w-12 opacity-40" style={{ backgroundColor: accentColor }} />
             </div>
 
-            {/* Nhà Gái */}
-            <div className={`p-2 rounded-xl flex items-center justify-between text-left px-3 ${
-              isDarkBg ? 'bg-rose-500/10 border border-rose-300/20' : 'bg-rose-500/[0.06] border border-rose-500/15'
-            }`}>
+            <div className="p-2 rounded-xl flex items-center justify-between text-left px-3 border" style={{ backgroundColor: `${accentColor}0C`, borderColor: `${accentColor}28` }}>
               <div>
-                <span className="text-[9px] font-bold text-rose-600 dark:text-rose-300 uppercase tracking-wider block">Nhà Gái</span>
-                <span className={`text-xs font-serif font-bold block ${headingTextClass}`}>{brideFather} & {brideMother}</span>
+                <span className="text-[9px] font-bold uppercase tracking-wider block" style={{ color: accentColor }}>Nhà Gái</span>
+                <span className={`text-xs font-serif font-bold block ${headingTextClass}`}>{brideFather} &amp; {brideMother}</span>
               </div>
-              <span className="text-[10px] text-rose-600 dark:text-rose-300 font-semibold">{brideTitle}: {brideName}</span>
+              <span className="text-[10px] font-semibold" style={{ color: accentColor }}>{brideTitle}: {brideName}</span>
             </div>
           </div>
 
@@ -2235,9 +3492,9 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
       );
     }
 
-    // Default Style 1: 2 CỘT SONG SONG (Classic Two Column Card - Matches Screenshot)
+    // Default Style 1: 2 CỘT SONG SONG (Tinh chỉnh dùng accentColor sang trọng)
     return (
-      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none">
+      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-3 flex flex-col justify-between text-center select-none relative z-10">
         {showFamilyHeader && (
           <div className={`pb-1.5 border-b ${dividerClass}`}>
             {hasHeaderText && (
@@ -2254,41 +3511,21 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
         )}
 
         <div className="grid grid-cols-2 gap-3 my-1">
-          {/* Nhà Trai */}
-          <div className={`p-2 rounded-xl ${
-            isDarkBg ? 'bg-blue-500/10 border border-blue-300/20' : 'bg-blue-500/[0.06] border border-blue-500/15'
-          }`}>
-            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider block mb-1">
-              Nhà Trai
-            </span>
-            <p className={`text-xs font-serif font-bold ${headingTextClass}`}>
-              {groomFather}
-            </p>
-            <p className={`text-xs font-serif font-bold ${headingTextClass}`}>
-              {groomMother}
-            </p>
-            <span className={`text-[10px] mt-1 block ${mutedTextClass}`}>
-              {groomTitle}: {groomName}
-            </span>
-          </div>
-
-          {/* Nhà Gái */}
-          <div className={`p-2 rounded-xl ${
-            isDarkBg ? 'bg-rose-500/10 border border-rose-300/20' : 'bg-rose-500/[0.06] border border-rose-500/15'
-          }`}>
-            <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block mb-1">
-              Nhà Gái
-            </span>
-            <p className={`text-xs font-serif font-bold ${headingTextClass}`}>
-              {brideFather}
-            </p>
-            <p className={`text-xs font-serif font-bold ${headingTextClass}`}>
-              {brideMother}
-            </p>
-            <span className={`text-[10px] mt-1 block ${mutedTextClass}`}>
-              {brideTitle}: {brideName}
-            </span>
-          </div>
+          {[
+            { title: 'Nhà Trai', father: groomFather, mother: groomMother, role: groomTitle, name: groomName },
+            { title: 'Nhà Gái', father: brideFather, mother: brideMother, role: brideTitle, name: brideName },
+          ].map((side, i) => (
+            <div key={i} className="p-2.5 rounded-xl border" style={{ backgroundColor: `${accentColor}0A`, borderColor: `${accentColor}28` }}>
+              <span className="text-[10px] font-bold uppercase tracking-wider block mb-1" style={{ color: accentColor }}>
+                {side.title}
+              </span>
+              <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{side.father}</p>
+              <p className={`text-xs font-serif font-bold ${headingTextClass}`}>{side.mother}</p>
+              <span className={`text-[10px] mt-1 block ${mutedTextClass}`}>
+                {side.role}: {side.name}
+              </span>
+            </div>
+          ))}
         </div>
 
         <span className={`text-[9px] block ${mutedTextClass}`}>
@@ -2298,44 +3535,16 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
     );
   }
 
-  // 15. VIDEO WIDGET / VIDEO KỶ NIỆM CƯỚI
+  // 15. VIDEO WIDGET / VIDEO KỶ NIỆM CƯỚI (HỖ TRỢ YOUTUBE, VIMEO, TIKTOK, UPLOAD MP4 & 5 KHUNG VIDEO)
   if (widgetType === 'video') {
     return (
-      <div className="w-full h-full bg-stone-900 rounded-2xl overflow-hidden border border-stone-800 shadow-md relative select-none flex flex-col justify-between p-3 text-white">
-        {/* Background poster preview */}
-        <div className="absolute inset-0 z-0 opacity-40">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/assets/wedding/templates/c165/photo_01.webp"
-            alt="Video poster"
-            className="w-full h-full object-cover"
-          />
-        </div>
-
-        {/* Top badge */}
-        <div className="relative z-10 flex items-center justify-between">
-          <span className="px-2 py-0.5 rounded-full bg-rose-600/90 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-            <Film className="w-3 h-3" />
-            <span>Wedding Film</span>
-          </span>
-          <span className="text-[10px] bg-black/60 px-2 py-0.5 rounded-full font-mono">03:45</span>
-        </div>
-
-        {/* Center Play Button */}
-        <div className="relative z-10 flex flex-col items-center justify-center my-auto">
-          <div className="w-12 h-12 rounded-full bg-white/90 text-rose-600 flex items-center justify-center shadow-xl hover:scale-110 transition-transform">
-            <Play className="w-5 h-5 fill-rose-600 ml-0.5" />
-          </div>
-        </div>
-
-        {/* Bottom title */}
-        <div className="relative z-10 text-center">
-          <h4 className="text-xs font-bold truncate">
-            {widgetConfig.videoTitle || 'Hành Trình Tình Yêu • Wedding Trailer (4K)'}
-          </h4>
-          <span className="text-[10px] text-stone-300">Chạm để phát video kỷ niệm</span>
-        </div>
-      </div>
+      <StudioVideoPlayer
+        widgetConfig={widgetConfig}
+        accentColor={accentColor}
+        headingTextClass={headingTextClass}
+        mutedTextClass={mutedTextClass}
+        isInteractive={!isSelected}
+      />
     );
   }
 
@@ -2348,12 +3557,17 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
   };
 
   const wrapperClasses = [
-    'w-full h-full transition-all studio-custom-styled-widget',
+    'w-full h-full transition-all studio-custom-styled-widget relative overflow-hidden',
     isTransparent ? 'is-transparent-bg' : 'has-custom-bg',
     isBorderless ? 'is-borderless' : 'has-custom-border',
     isDarkBg ? 'is-dark-bg' : '',
     hasCustomText ? 'has-custom-text-color' : '',
   ].filter(Boolean).join(' ');
+
+  const showScriptBanner =
+    widgetType !== 'calendar' &&
+    typeof widgetConfig.scriptHeader === 'string' &&
+    widgetConfig.scriptHeader.trim().length > 0;
 
   return (
     <div
@@ -2363,7 +3577,34 @@ export default function StudioWidgetRenderer({ element, canvasBackground }: Prop
         ...(hasCustomText ? ({ '--custom-text-color': widgetConfig.textColor } as React.CSSProperties) : {}),
       }}
     >
-      {renderContent()}
+      <WidgetOrnamentOverlay
+        ornament={widgetConfig.ornament}
+        ornamentSrc={widgetConfig.ornamentSrc}
+        ornamentPosition={widgetConfig.ornamentPosition}
+        ornamentOpacity={widgetConfig.ornamentOpacity}
+        ornamentSize={widgetConfig.ornamentSize}
+        freeOrnaments={widgetConfig.freeOrnaments}
+        accentColor={accentColor}
+      />
+      {showScriptBanner ? (
+        <div className="w-full h-full flex flex-col relative z-10">
+          <div className={`text-center px-3 shrink-0 ${widgetConfig.ornament === 'botanical_branch' ? 'pt-6' : 'pt-2.5'}`}>
+            <span
+              className="text-2xl leading-none block"
+              style={{
+                fontFamily: `'${widgetConfig.typoFont || 'Corinthia'}', 'Great Vibes', cursive`,
+                color: accentColor,
+              }}
+            >
+              {widgetConfig.scriptHeader}
+            </span>
+          </div>
+          <div className="flex-1 min-h-0">{renderContent()}</div>
+        </div>
+      ) : (
+        renderContent()
+      )}
+      <FreeOrnamentsLayer items={widgetConfig.freeOrnaments} targetLayer="front" />
     </div>
   );
 }

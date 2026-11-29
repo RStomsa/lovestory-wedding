@@ -19,6 +19,7 @@ export interface ImageFilterConfig {
   contrast?: number;   // 50 to 150, default 100
   saturate?: number;   // 0 to 200, default 100
   sepia?: number;      // 0 to 100, default 0
+  blur?: number;       // 0 to 20px, default 0
 }
 
 export interface ContinuousAnimation {
@@ -50,7 +51,8 @@ export interface EntranceAnimation {
     | 'rotate-in'
     | 'bounce-in'
     | 'bounce'
-    | 'flip';
+    | 'flip'
+    | 'flip-in';
   duration: number;
   delay: number;
 }
@@ -92,12 +94,21 @@ export interface CanvasElement {
   padding?: number;
   isCurved?: boolean;
   curvature?: number; // -100 to 100, default 40
-  foilEffect?: 'gold' | 'rosegold' | 'silver' | 'none';
+  foilEffect?: 'gold' | 'rosegold' | 'silver' | 'emerald' | 'champagne' | 'pearl' | 'crimson' | 'none';
+  textEffect?: 'none' | 'neon' | 'shadow-3d' | 'outline' | 'gradient-sunset' | 'letterpress' | 'double-shadow';
+  strokeColor?: string;
+  strokeWidth?: number;
+  textGlowColor?: string;
   // Specific for image & graphic
   src?: string;
   alt?: string;
   borderRadius?: number;
-  objectFit?: 'cover' | 'contain';
+  objectFit?: 'cover' | 'contain' | 'fill';
+  imageZoom?: number; // 100 to 250%, default 100
+  imagePosX?: number; // 0 to 100%, default 50
+  imagePosY?: number; // 0 to 100%, default 50
+  overlayColor?: string;
+  overlayOpacity?: number; // 0 to 80%, default 0
   filter?: ImageFilterConfig;
   isCutout?: boolean;
   // Specific for shape
@@ -134,6 +145,7 @@ export interface CanvasElement {
   widgetConfig?: Record<string, any>;
   // Grouping & animations
   groupId?: string;
+  groupName?: string;
   isLocked?: boolean;
   animation?: EntranceAnimation;
   continuousAnimation?: ContinuousAnimation;
@@ -143,9 +155,14 @@ export type FallingEffectType =
   | 'snow'
   | 'hearts'
   | 'petals'
+  | 'rose-petals'
+  | 'eucalyptus'
+  | 'gold-leaf'
+  | 'fireflies'
   | 'stars'
   | 'confetti'
   | 'butterfly'
+  | 'bubbles'
   | 'heart-snow';
 
 export interface FallingEffectConfig {
@@ -201,7 +218,14 @@ export interface CanvasConfig {
   width: number;
   height: number;
   background: string;
+  backgroundImage?: string;
+  backgroundImageMode?: 'cover' | 'repeat' | 'fixed';
+  backgroundImageOpacity?: number; // 0..100, default 100
+  backgroundOverlayOpacity?: number; // 0..85, default 0
+  backgroundOverlayColor?: string;
   title: string;
+  description?: string;
+  coverImage?: string;
   category?: string;
   status?: 'draft' | 'published';
   audioTitle?: string;

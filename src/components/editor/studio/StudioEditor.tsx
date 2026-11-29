@@ -15,6 +15,7 @@ import StudioMobilePhotoModal from './StudioMobilePhotoModal';
 import StudioMobileOnboarding from './StudioMobileOnboarding';
 import WeddingProfileModal from './WeddingProfileModal';
 import { useStudioStore } from './studioStore';
+import { resolveCoupleNames } from '@/lib/weddingProfileHelpers';
 import { CheckCircle2, Loader2, ChevronLeft } from 'lucide-react';
 
 interface StudioEditorProps {
@@ -24,9 +25,11 @@ interface StudioEditorProps {
 function StudioEditorInner({ mode = 'user' }: StudioEditorProps) {
   const searchParams = useSearchParams();
   const templateSlug = searchParams.get('template') || searchParams.get('preset');
+  const isBlankParam = searchParams.get('blank') === '1' || templateSlug === 'blank';
   const widgetParam = searchParams.get('widget');
   const styleParam = searchParams.get('style');
   const loadTemplateData = useStudioStore((state) => state.loadTemplateData);
+  const createBlankCanvas = useStudioStore((state) => state.createBlankCanvas);
   const isInspectorOpen = useStudioStore((state) => state.isInspectorOpen);
   const toggleInspector = useStudioStore((state) => state.toggleInspector);
   const setShowOnboardingGuide = useStudioStore((state) => state.setShowOnboardingGuide);
@@ -36,6 +39,38 @@ function StudioEditorInner({ mode = 'user' }: StudioEditorProps) {
   const lastSyncedFrom = useStudioStore((state) => state.lastSyncedFrom);
   const [loadingTemplate, setLoadingTemplate] = useState(false);
   const [loadedNotification, setLoadedNotification] = useState<string | null>(null);
+
+  // Hydrate saved wedding profile from localStorage on mount if not yet linked
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const state = useStudioStore.getState();
+    if (state.weddingProfile?.isLinked) return;
+    try {
+      const cached = localStorage.getItem('lovestory_active_wedding_profile');
+      if (!cached) return;
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.groom && parsed.bride) {
+        const resolved = resolveCoupleNames(parsed);
+        state.setWeddingProfile({
+          ...parsed,
+          isLinked: true,
+          profileName: resolved.profileTitle,
+          groom: {
+            ...parsed.groom,
+            fullName: resolved.groomFull,
+            shortName: resolved.groomShort,
+          },
+          bride: {
+            ...parsed.bride,
+            fullName: resolved.brideFull,
+            shortName: resolved.brideShort,
+          },
+        });
+      }
+    } catch {
+      // Ignore malformed cached profile
+    }
+  }, []);
 
   // Initialize Realtime Bidirectional Sync Bus (Web <-> Desktop App)
   useEffect(() => {
@@ -75,6 +110,7 @@ function StudioEditorInner({ mode = 'user' }: StudioEditorProps) {
           map: 250,
           family_info: 220,
           music_player: 240,
+          video: 280,
           guest_name: 100,
         };
         const h = defaultHeightMap[widgetParam] || 250;
@@ -123,6 +159,16 @@ function StudioEditorInner({ mode = 'user' }: StudioEditorProps) {
   }, [setShowOnboardingGuide]);
 
   useEffect(() => {
+    if (isBlankParam) {
+      createBlankCanvas({ height: 2550, background: '#FAF7F2', title: 'Mẫu Thiệp Mới LoveStory' });
+      setCurrentTemplateSlug(null);
+      queueMicrotask(() => {
+        setLoadedNotification('✨ Đã mở trang trắng mới để bạn tự thiết kế mẫu từ đầu!');
+      });
+      const timer = setTimeout(() => setLoadedNotification(null), 4000);
+      return () => clearTimeout(timer);
+    }
+
     if (!templateSlug) return;
 
     let isCancelled = false;
@@ -162,7 +208,7 @@ function StudioEditorInner({ mode = 'user' }: StudioEditorProps) {
     return () => {
       isCancelled = true;
     };
-  }, [templateSlug, loadTemplateData]);
+  }, [templateSlug, isBlankParam, loadTemplateData, createBlankCanvas, setCurrentTemplateSlug]);
 
   return (
     <div className="h-full w-full flex flex-col bg-stone-100 dark:bg-stone-950 font-sans overflow-hidden relative">
@@ -197,7 +243,7 @@ function StudioEditorInner({ mode = 'user' }: StudioEditorProps) {
       <StudioTopBar mode={mode} />
 
       {/* 2. Main Studio Work Area */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* Left Toolbox Rail & Drawer (Desktop only) */}
         <div className="hidden md:flex flex-shrink-0 h-full">
           <StudioLeftRail />
@@ -239,7 +285,7 @@ function StudioEditorInner({ mode = 'user' }: StudioEditorProps) {
       {/* 6. Mobile Onboarding Guide */}
       <StudioMobileOnboarding />
 
-      {/* 7. Mobile First Bottom Navigation & Contextual Touch Action Strip (Mobile only) */}
+      {/* 7. Mobile First Bottom Navigation & Contextual Touch Action Strip (Flex footer inside 100dvh, Mobile only) */}
       <StudioMobileBottomBar />
 
       {/* 8. Mobile First Slide-up Bottom Sheet Modal (Mobile only) */}

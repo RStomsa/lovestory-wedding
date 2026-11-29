@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs';
 import { broadcastSyncEvent, SyncPayload } from '@/lib/realtimeSync';
-import { saveCustomStudioPreset } from '@/lib/studioPresetsService';
+import { saveCustomStudioPresetToDb } from '@/lib/studioPresetsService';
+import { moveToTrashAsync } from '@/lib/templatesService';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,10 +21,11 @@ export async function POST(req: NextRequest) {
     const timestamp = payload.timestamp || Date.now();
     payload.timestamp = timestamp;
 
-    // 1. Persist Template Changes to customStudioPresets.json
+    // 1. Persist Template Changes directly to Supabase PostgreSQL + local JSON fallback
     if (payload.entityType === 'template') {
       try {
         if (payload.action === 'delete') {
+          await moveToTrashAsync(payload.id);
           const presetsPath = path.join(process.cwd(), 'src', 'data', 'customStudioPresets.json');
           if (fs.existsSync(presetsPath)) {
             const list = JSON.parse(fs.readFileSync(presetsPath, 'utf-8'));
@@ -33,21 +35,27 @@ export async function POST(req: NextRequest) {
             }
           }
         } else if (payload.data) {
-          saveCustomStudioPreset({
-            id: payload.data.id || `studio-preset-${payload.id}`,
-            slug: payload.data.slug || payload.id,
-            name: payload.data.name || payload.id,
-            category: payload.data.category || 'wedding',
-            tier: payload.data.tier || 'PREMIUM',
-            thumbnail: payload.data.thumbnail || '',
-            imagesCount: payload.data.elements?.filter((e: any) => e.type === 'image').length || 10,
-            description: payload.data.description || 'Mẫu thiết kế LoveStory Studio',
-            config: payload.data.canvasConfig || payload.data.config || {},
-            elements: payload.data.elements || [],
-          });
+          await saveCustomStudioPresetToDb(
+            {
+              id: payload.data.id || `studio-preset-${payload.id}`,
+              slug: payload.data.slug || payload.id,
+              name: payload.data.name || payload.id,
+              category: payload.data.category || 'wedding',
+              tier: payload.data.tier || 'PREMIUM',
+              thumbnail: payload.data.thumbnail || '',
+              imagesCount: payload.data.elements?.filter((e: any) => e.type === 'image').length || 10,
+              description: payload.data.description || 'Mẫu thiết kế LoveStory Studio',
+              config: payload.data.canvasConfig || payload.data.config || {},
+              elements: payload.data.elements || [],
+            },
+            {
+              price: payload.data.price,
+              badge: payload.data.badge,
+            }
+          );
         }
       } catch (err) {
-        console.error('Failed to persist template to customStudioPresets.json:', err);
+        console.warn('Template DB sync note:', err);
       }
     }
 

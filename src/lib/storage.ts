@@ -24,6 +24,10 @@ const MIME_MAP: Record<string, string> = {
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.m4a': 'audio/mp4',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/mp4',
 };
 
 let s3ClientInstance: S3Client | null = null;
@@ -56,7 +60,7 @@ function getS3Client(): S3Client | null {
 export async function uploadAsset(
   buffer: Buffer,
   originalName: string,
-  subfolder: 'fonts' | 'graphics' | 'music' | 'photos' = 'graphics'
+  subfolder: 'fonts' | 'graphics' | 'music' | 'photos' | 'videos' | 'thumbnails' = 'graphics'
 ): Promise<UploadResult> {
   const ext = path.extname(originalName).toLowerCase();
   const cleanBase = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, '_');

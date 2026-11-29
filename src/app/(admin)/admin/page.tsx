@@ -1,6 +1,6 @@
 import React from 'react';
 import prisma from '@/lib/prisma';
-import { getAllCatalogTemplates } from '@/lib/templatesService';
+import { getAllCatalogTemplatesAsync } from '@/lib/templatesService';
 import AdminDashboardClient from './AdminDashboardClient';
 
 export const dynamic = 'force-dynamic';
@@ -96,7 +96,7 @@ export default async function AdminDashboardPage() {
   const totalViews = allSites.reduce((acc, s) => acc + s.viewCount, 0);
 
   // Total templates in market
-  const catalogTemplates = getAllCatalogTemplates();
+  const catalogTemplates = await getAllCatalogTemplatesAsync();
 
   const metrics = {
     totalUsers,

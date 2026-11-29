@@ -16,9 +16,25 @@ import {
   ArrowRight,
   CheckCircle2,
   RefreshCw,
+  Image as ImageIcon,
+  Link2,
+  Upload,
+  ChevronDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
-import { AI_COLOR_PALETTES, AiDesignResult } from '@/lib/ai/aiStudioService';
+import {
+  AI_COLOR_PALETTES,
+  AiDesignResult,
+  AiLayoutVariant,
+  AiMiddleSectionKey,
+  AiSectionOrder,
+  LAYOUT_LABELS,
+  MIDDLE_SECTION_OPTIONS,
+  SECTION_ORDER_LABELS,
+  sanitizeTemplateNameForWarehouse,
+} from '@/lib/ai/aiStudioService';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 
 interface StudioAiDesignerModalProps {
@@ -27,42 +43,194 @@ interface StudioAiDesignerModalProps {
   isAdmin?: boolean;
 }
 
+interface AiModalSelectOption {
+  value: string;
+  label: string;
+}
+
+function AiModalSelect({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  options: AiModalSelectOption[];
+  onChange: (val: string) => void;
+  ariaLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [open]);
+
+  const currentOption = options.find((opt) => opt.value === value) || options[0];
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={() => setOpen((prev) => !prev)}
+        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700/70 border border-stone-200 dark:border-stone-700 text-xs font-medium text-stone-900 dark:text-white outline-none focus:border-rose-600 transition-colors cursor-pointer text-left"
+      >
+        <span className="truncate">{currentOption?.label ?? value}</span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-stone-500 shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute z-[70] left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl py-1"
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-bold'
+                    : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800'
+                }`}
+              >
+                <span className="leading-snug">{opt.label}</span>
+                {isSelected && <Check className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const QUICK_PROMPT_PRESETS = [
   {
     title: 'Hàn Quốc Tinh Khôi',
-    desc: 'Tone be kem pastel, hoa bay lãng mạn, bố cục thanh lịch',
-    prompt: 'Thiệp cưới phong cách Hàn Quốc nhẹ nhàng tone be pastel, hoa rơi tinh tế, font chữ viết tay bay bổng',
+    desc: 'Be kem pastel, vòm ảnh cong & hoa bay nhẹ nhàng',
+    prompt: 'Thiệp cưới phong cách Hàn Quốc nhẹ nhàng tone be pastel, khung vòm cong thanh lịch, hoa rơi tinh tế, font chữ viết tay bay bổng',
     style: 'korean_pastel',
+    layout: 'editorial_arch' as AiLayoutVariant,
+    order: 'calendar_first' as AiSectionOrder,
   },
   {
     title: 'Đỏ Rượu Hoàng Gia',
-    desc: 'Đỏ burgundy & vàng gold sang trọng, dạ tiệc hoàng gia',
-    prompt: 'Thiệp cưới hoàng gia phong cách dạ tiệc hoàng hôn, sắc đỏ rượu vang burgundy quý phái kết hợp ánh kim sang trọng',
+    desc: 'Burgundy & vàng gold sang trọng, dạ tiệc hoàng gia',
+    prompt: 'Thiệp cưới hoàng gia phong cách dạ tiệc hoàng hôn, sắc đỏ rượu vang burgundy quý phái kết hợp ánh kim và huy hiệu sang trọng',
     style: 'royal_burgundy',
+    layout: 'floral_classic' as AiLayoutVariant,
+    order: 'classic_story' as AiSectionOrder,
   },
   {
     title: 'Vintage Botanical',
-    desc: 'Xanh rêu mộc mạc, hoa cỏ thiên nhiên, hơi thở châu Âu',
-    prompt: 'Thiệp cưới phong cách sân vườn rustic botanical, xanh rêu olive mộc mạc tự nhiên, khung ảnh polaroid ấm áp',
+    desc: 'Xanh rêu olive & hoa cỏ thiên nhiên kiểu châu Âu',
+    prompt: 'Thiệp cưới phong cách sân vườn rustic botanical, xanh rêu olive mộc mạc tự nhiên kết hợp cành lá ôm khung ảnh',
     style: 'sage_botanical',
+    layout: 'editorial_arch' as AiLayoutVariant,
+    order: 'gallery_spotlight' as AiSectionOrder,
   },
   {
     title: 'Tạp Chí Parisian',
-    desc: 'Đen trắng tối giản hiện đại, typography đậm chất thời trang',
-    prompt: 'Thiệp cưới tối giản phong cách bìa tạp chí thời trang Paris, tương phản cao, bố cục hiện đại sạch sẽ',
+    desc: 'Đen trắng Vogue bất đối xứng, typography thời trang',
+    prompt: 'Thiệp cưới tối giản phong cách bìa tạp chí thời trang Paris Vogue, tương phản cao, bố cục ảnh nghiêng bất đối xứng hiện đại',
     style: 'minimal_parisian',
+    layout: 'split_magazine' as AiLayoutVariant,
+    order: 'gallery_spotlight' as AiSectionOrder,
+  },
+  {
+    title: 'Báo Cưới Retro Gazette',
+    desc: 'Giấy báo cổ điển, tiêu đề biên niên sử tình yêu (Trend GitHub)',
+    prompt: 'Thiệp cưới phong cách tờ báo cổ điển Wedding Gazette trên giấy vintage ngà vàng, đường kẻ báo chí sắc nét và kỷ niệm tình yêu',
+    style: 'newspaper_gazette',
+    layout: 'newspaper_gazette' as AiLayoutVariant,
+    order: 'classic_story' as AiSectionOrder,
+  },
+  {
+    title: 'Old Money Ngọc Lục Bảo',
+    desc: 'Xanh rừng sâu & vàng champagne kiểu Bliss & Bone',
+    prompt: 'Thiệp cưới phong cách Old Money thượng lưu tone xanh ngọc lục bảo đậm kết hợp ánh vàng champagne tối giản đầy uy quyền',
+    style: 'emerald_old_money',
+    layout: 'full_bleed_cinema' as AiLayoutVariant,
+    order: 'invite_rsvp_fast' as AiSectionOrder,
+  },
+  {
+    title: 'Đôi Chân Dung Song Hỷ',
+    desc: 'Truyền thống Việt Nam đỏ son giấy dó & 2 ảnh song song',
+    prompt: 'Thiệp cưới Việt Nam truyền thống sơn mài đỏ son trên nền giấy dó kem ấm, chữ Song Hỷ và hai khung chân dung cô dâu chú rể song song',
+    style: 'viet_heritage',
+    layout: 'dual_portrait_card' as AiLayoutVariant,
+    order: 'classic_story' as AiSectionOrder,
+  },
+  {
+    title: 'Anh Đào Phấn Hồng',
+    desc: 'Hồng sakura dịu ngọt, thẻ kính mờ & cánh hoa rơi',
+    prompt: 'Thiệp cưới mùa xuân hoa anh đào phấn hồng dịu dàng, hiệu ứng cánh hoa rơi lãng mạn và lời mời ngọt ngào',
+    style: 'blush_sakura',
+    layout: 'editorial_arch' as AiLayoutVariant,
+    order: 'calendar_first' as AiSectionOrder,
   },
   {
     title: 'Cam Đất Hoàng Hôn',
-    desc: 'Terracotta hoàng hôn ấm áp, phong cách Địa Trung Hải',
-    prompt: 'Thiệp cưới phong cách hoàng hôn cam đất terracotta ấm áp, lãng mạn bên bờ biển',
+    desc: 'Terracotta boho ấm áp, tiệc cưới ngoài trời',
+    prompt: 'Thiệp cưới phong cách hoàng hôn cam đất terracotta ấm áp, phong vị Địa Trung Hải phóng khoáng bên bờ biển',
     style: 'terracotta_sunset',
+    layout: 'split_magazine' as AiLayoutVariant,
+    order: 'classic_story' as AiSectionOrder,
   },
   {
     title: 'Dạ Khúc Ngân Hà',
-    desc: 'Xanh navy huyền bí, ánh sao lấp lánh sang trọng',
-    prompt: 'Thiệp cưới tiệc tối ngoài trời lãng mạn dưới bầu trời sao đêm xanh navy lấp lánh',
+    desc: 'Xanh navy đêm tiệc tràn viền & ánh sao lấp lánh',
+    prompt: 'Thiệp cưới tiệc tối ngoài trời lãng mạn dưới bầu trời sao đêm xanh navy tràn viền lấp lánh',
     style: 'midnight_navy',
+    layout: 'full_bleed_cinema' as AiLayoutVariant,
+    order: 'invite_rsvp_fast' as AiSectionOrder,
+  },
+  {
+    title: 'Biển Xanh Amalfi',
+    desc: 'Xanh coban Địa Trung Hải & trắng sứ thanh mát',
+    prompt: 'Thiệp cưới phong cách bờ biển Amalfi nước Ý, tone xanh coban tươi mát trên nền kem trắng tinh khôi',
+    style: 'coastal_amalfi',
+    layout: 'split_magazine' as AiLayoutVariant,
+    order: 'gallery_spotlight' as AiSectionOrder,
+  },
+  {
+    title: 'Quiet Luxury Champagne',
+    desc: 'Nâu taupe & champagne gold tinh tế chuẩn Paperless Post',
+    prompt: 'Thiệp cưới Quiet Luxury tone champagne taupe nhẹ nhàng tinh tế, khoảng trắng thoáng đãng và khung viền cổ điển thanh nhã',
+    style: 'quiet_luxury',
+    layout: 'floral_classic' as AiLayoutVariant,
+    order: 'invite_rsvp_fast' as AiSectionOrder,
   },
 ];
 
@@ -86,12 +254,36 @@ export default function StudioAiDesignerModal({
   const isOpen = propIsOpen !== undefined ? propIsOpen : isAiDesignerModalOpen;
   const handleClose = propOnClose || (() => setAiDesignerModalOpen(false));
 
-  const [activeTab, setActiveTab] = useState<'create' | 'restyle' | 'wording' | 'curated'>('create');
+  const [activeTab, setActiveTab] = useState<'create' | 'clone' | 'restyle' | 'wording' | 'curated'>('create');
+
+  // Tab 1B: Clone from Image or Reference URL
+  const [cloneUrl, setCloneUrl] = useState('');
+  const [cloneImageDataUrl, setCloneImageDataUrl] = useState<string | null>(null);
+  const [cloneImageMime, setCloneImageMime] = useState('image/jpeg');
+  const [cloneFidelity, setCloneFidelity] = useState<'exact' | 'inspired'>('exact');
+  const [cloneNote, setCloneNote] = useState('');
+  const [isCloning, setIsCloning] = useState(false);
+  const [cloneError, setCloneError] = useState<string | null>(null);
+  const cloneFileInputRef = React.useRef<HTMLInputElement>(null);
 
   // Tab 1: AI Generate Form
   const mainCeremony = weddingProfile?.ceremonies?.find((c) => c.isMain) || weddingProfile?.ceremonies?.[0];
   const [prompt, setPrompt] = useState(QUICK_PROMPT_PRESETS[0].prompt);
   const [selectedStyle, setSelectedStyle] = useState(QUICK_PROMPT_PRESETS[0].style);
+  const [selectedLayout, setSelectedLayout] = useState<AiLayoutVariant | 'auto'>('auto');
+  const [selectedOrder, setSelectedOrder] = useState<AiSectionOrder | 'auto' | 'custom'>('auto');
+  const [customSectionSequence, setCustomSectionSequence] = useState<AiMiddleSectionKey[]>([
+    'invite',
+    'schedule',
+    'countdown_calendar',
+    'album',
+    'venue_rsvp',
+  ]);
+  const [variationSeed, setVariationSeed] = useState<number>(() => Math.floor(Math.random() * 12) + 1);
+  const recentLayoutsRef = React.useRef<AiLayoutVariant[]>([]);
+  const recentOrdersRef = React.useRef<AiSectionOrder[]>([]);
+  const [tweakNote, setTweakNote] = useState<string>('');
+  const [showAllPresets, setShowAllPresets] = useState(true);
   const [groomName, setGroomName] = useState(
     weddingProfile?.groom?.fullName || weddingProfile?.groom?.shortName || 'Minh Thành'
   );
@@ -117,17 +309,48 @@ export default function StudioAiDesignerModal({
   const [wordingTone, setWordingTone] = useState<'romantic' | 'formal' | 'modern' | 'minimal'>('romantic');
   const [isGeneratingWording, setIsGeneratingWording] = useState(false);
   const [wordingResult, setWordingResult] = useState<string | null>(null);
+  const [wordingModelUsed, setWordingModelUsed] = useState<string | null>(null);
   const [copiedWording, setCopiedWording] = useState(false);
+  const [aiStatus, setAiStatus] = useState<{
+    hasExternalAi: boolean;
+    provider: string;
+    configuredModel: string;
+  } | null>(null);
 
   // State for saving directly to warehouse
   const [isSavingToWarehouse, setIsSavingToWarehouse] = useState(false);
   const [warehouseSavedMsg, setWarehouseSavedMsg] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  React.useEffect(() => {
+    if (!isOpen || !isAdmin) return;
+    fetch('/api/ai/studio-design')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.configuredModel) {
+          setAiStatus({
+            hasExternalAi: Boolean(data.hasExternalAi),
+            provider: String(data.provider || ''),
+            configuredModel: String(data.configuredModel),
+          });
+        }
+      })
+      .catch(() => {});
+  }, [isOpen, isAdmin]);
+
+  if (!isOpen || !isAdmin) return null;
 
   // Handle Generate Template
-  const handleGenerateTemplate = async (e?: React.FormEvent) => {
+  const handleGenerateTemplate = async (
+    e?: React.FormEvent,
+    overrideSeed?: number,
+    overrideLayout?: AiLayoutVariant | 'auto',
+    overrideOrder?: AiSectionOrder | 'auto' | 'custom'
+  ) => {
     if (e) e.preventDefault();
+    const activeSeed = overrideSeed !== undefined ? overrideSeed : variationSeed;
+    const activeLayout = overrideLayout !== undefined ? overrideLayout : selectedLayout;
+    const activeOrder = overrideOrder !== undefined ? overrideOrder : selectedOrder;
+
     setIsGenerating(true);
     setGenerateError(null);
     setGeneratedResult(null);
@@ -139,7 +362,14 @@ export default function StudioAiDesignerModal({
         body: JSON.stringify({
           mode: 'generate_template',
           prompt,
+          tweakNote: tweakNote.trim() || undefined,
+          variationSeed: activeSeed,
+          avoidLayouts: recentLayoutsRef.current.slice(-4),
+          avoidOrders: recentOrdersRef.current.slice(-4),
           stylePreset: selectedStyle,
+          layoutVariant: activeLayout,
+          sectionOrder: activeOrder,
+          customSectionSequence: activeOrder === 'custom' ? customSectionSequence : undefined,
           groomName,
           brideName,
           weddingDate,
@@ -152,6 +382,12 @@ export default function StudioAiDesignerModal({
         throw new Error(data.message || 'Lỗi khi tạo thiết kế bằng AI');
       }
 
+      if (data.layoutVariant) {
+        recentLayoutsRef.current = [...recentLayoutsRef.current.slice(-5), data.layoutVariant];
+      }
+      if (data.sectionOrder) {
+        recentOrdersRef.current = [...recentOrdersRef.current.slice(-5), data.sectionOrder];
+      }
       setGeneratedResult(data);
     } catch (err: unknown) {
       setGenerateError(err instanceof Error ? err.message : 'Lỗi kết nối AI Studio');
@@ -174,6 +410,79 @@ export default function StudioAiDesignerModal({
     handleClose();
   };
 
+  // Compress & read uploaded/pasted screenshot into compact JPEG data URL
+  const processReferenceImageFile = (file: File) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const off = document.createElement('canvas');
+        off.width = targetW;
+        off.height = targetH;
+        const ctx = off.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          setCloneImageDataUrl(off.toDataURL('image/jpeg', 0.85));
+          setCloneImageMime('image/jpeg');
+        } else {
+          setCloneImageDataUrl(dataUrl);
+          setCloneImageMime(file.type || 'image/jpeg');
+        }
+        setCloneError(null);
+      };
+      img.onerror = () => {
+        setCloneImageDataUrl(dataUrl);
+        setCloneImageMime(file.type || 'image/jpeg');
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCloneFromReference = async () => {
+    if (!cloneUrl.trim() && !cloneImageDataUrl) {
+      setCloneError('Vui lòng tải/dán ảnh mẫu hoặc nhập đường dẫn thiệp muốn sao chép.');
+      return;
+    }
+    setIsCloning(true);
+    setCloneError(null);
+    setGeneratedResult(null);
+
+    try {
+      const res = await fetch('/api/ai/studio-design', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'clone_from_reference',
+          prompt: cloneNote.trim(),
+          referenceUrl: cloneUrl.trim() || undefined,
+          referenceImageBase64: cloneImageDataUrl || undefined,
+          referenceImageMimeType: cloneImageMime,
+          cloneFidelity,
+          groomName,
+          brideName,
+          weddingDate,
+          venue,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Không thể sao chép mẫu thiết kế từ nguồn tham chiếu.');
+      }
+      setGeneratedResult(data);
+    } catch (err: unknown) {
+      setCloneError(err instanceof Error ? err.message : 'Lỗi kết nối khi sao chép mẫu.');
+    } finally {
+      setIsCloning(false);
+    }
+  };
+
   // Admin Save Directly to Warehouse
   const handleSaveToWarehouseDirectly = async () => {
     if (!generatedResult || !generatedResult.elements) return;
@@ -181,25 +490,36 @@ export default function StudioAiDesignerModal({
     setWarehouseSavedMsg(null);
 
     try {
-      const slug = `ai-${(generatedResult.name || 'thiep-cuoi')
+      const { cleanName: safeTemplateName } = sanitizeTemplateNameForWarehouse(generatedResult.name, {
+        groomNames: [groomName],
+        brideNames: [brideName],
+        background: generatedResult.config?.background,
+        fallbackName: 'Mẫu Thiệp Cưới AI Sáng Tạo',
+      });
+      const slug = `ai-${safeTemplateName
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)+/g, '')}-${Date.now().toString(36).slice(-4)}`;
 
+      const coverThumbFallback =
+        generatedResult.elements?.find(
+          (e) => e.type === 'image' && typeof e.src === 'string' && e.src.trim().length > 0
+        )?.src || '/assets/wedding/samples/sample_01.jpg';
+
       const res = await fetch('/api/admin/templates/save-preset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: generatedResult.name || 'Mẫu Thiệp Cưới AI Sáng Tạo',
+          name: safeTemplateName,
           slug,
           category: 'wedding',
           tier: 'PREMIUM',
           price: 30000,
           badge: 'AI Pro',
           description: generatedResult.description || 'Mẫu thiệp scrollytelling điện ảnh do AI Studio sáng tạo.',
-          thumbnail: '/assets/wedding/samples/sample_01.jpg',
+          thumbnail: coverThumbFallback,
           elements: generatedResult.elements,
           config: generatedResult.config,
         }),
@@ -210,7 +530,31 @@ export default function StudioAiDesignerModal({
         throw new Error(data.error || 'Lỗi khi lưu vào kho mẫu');
       }
 
-      setWarehouseSavedMsg(`Đã lưu mẫu "${generatedResult.name}" vào Kho Mẫu thành công!`);
+      if (typeof window !== 'undefined') {
+        const savedSlug = data.preset?.slug || slug;
+        window.dispatchEvent(
+          new CustomEvent('lovestory:templates-updated', {
+            detail: {
+              action: 'create',
+              catalogItem: {
+                id: savedSlug,
+                slug: savedSlug,
+                name: safeTemplateName,
+                category: 'wedding',
+                tier: 'PREMIUM',
+                price: 30000,
+                badge: 'AI Pro',
+                thumbnail: data.preset?.thumbnail || coverThumbFallback,
+                description:
+                  generatedResult.description || 'Mẫu thiệp scrollytelling điện ảnh do AI Studio sáng tạo.',
+                isCustom: true,
+              },
+            },
+          })
+        );
+      }
+
+      setWarehouseSavedMsg(`Đã lưu mẫu "${safeTemplateName}" vào Kho Mẫu thành công!`);
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Lỗi lưu kho');
     } finally {
@@ -240,10 +584,12 @@ export default function StudioAiDesignerModal({
       }
 
       if (data.elements && data.config?.background) {
-        // Update batch elements and background in store
         const updates = data.elements.map((el: any) => ({
           id: el.id,
-          updates: { color: el.color },
+          updates:
+            el.type === 'widget'
+              ? { widgetConfig: el.widgetConfig }
+              : { color: el.color },
         }));
         updateElementsBatch(updates);
         setCanvasBackground(data.config.background);
@@ -280,6 +626,7 @@ export default function StudioAiDesignerModal({
       }
 
       setWordingResult(data.generatedText);
+      setWordingModelUsed(data.modelUsed || (data.aiEngineUsed !== 'algorithmic_studio_engine' ? data.aiEngineUsed : 'Studio Engine Pro'));
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Lỗi khi viết lời mời');
     } finally {
@@ -299,7 +646,7 @@ export default function StudioAiDesignerModal({
       opacity: 1,
       text: wordingResult,
       fontSize: 14,
-      fontFamily: 'Montserrat',
+      fontFamily: 'Be Vietnam Pro',
       color: '#4A3E3D',
       textAlign: 'center',
     });
@@ -310,22 +657,61 @@ export default function StudioAiDesignerModal({
     <div className="fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
       <div className="relative w-full max-w-3xl max-h-[92vh] bg-white dark:bg-stone-900 rounded-3xl shadow-2xl border border-stone-200 dark:border-stone-800 flex flex-col overflow-hidden">
         {/* Modal Top Header */}
-        <div className="p-5 sm:px-6 sm:py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between bg-gradient-to-r from-purple-500/10 via-pink-500/5 to-transparent">
+        <div className="p-5 sm:px-6 sm:py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between bg-rose-50/50 dark:bg-stone-900">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 via-pink-600 to-amber-500 flex items-center justify-center shadow-md shadow-purple-500/25 shrink-0">
-              <Sparkles className="w-5 h-5 text-white animate-pulse" />
+            <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center shadow-md shadow-rose-500/20 shrink-0">
+              <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-base sm:text-lg font-serif font-bold text-stone-900 dark:text-white">
                   LoveStory AI Designer
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-2xs">
-                  Pro Engine
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shadow-2xs inline-flex items-center gap-1.5 ${
+                  isGenerating || isRestyling || isGeneratingWording
+                    ? 'bg-sky-600 text-white'
+                    : aiStatus === null
+                      ? 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+                      : aiStatus.hasExternalAi
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-200'
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    isGenerating || isRestyling || isGeneratingWording
+                      ? 'bg-white animate-ping'
+                      : aiStatus === null
+                        ? 'bg-stone-500 animate-pulse'
+                        : aiStatus.hasExternalAi
+                          ? 'bg-white'
+                          : 'bg-amber-600'
+                  }`} />
+                  {isGenerating || isRestyling || isGeneratingWording
+                    ? `Đang kết nối ${aiStatus?.configuredModel || 'AI'}...`
+                    : aiStatus === null
+                      ? 'Đang kiểm tra kết nối...'
+                      : aiStatus.hasExternalAi
+                        ? `Đã kết nối: ${aiStatus.configuredModel}`
+                        : 'Chưa kết nối Gemini (Nội bộ)'}
                 </span>
               </div>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                Tự động sáng tạo mẫu thiệp cưới scrollytelling 6 màn hình chuẩn tỷ lệ toạ độ
+                {aiStatus && !aiStatus.hasExternalAi ? (
+                  <>
+                    Đang chạy chế độ nội bộ Studio Engine Pro —{' '}
+                    {isAdmin ? (
+                      <a
+                        href="/admin/ai-settings"
+                        className="font-semibold text-rose-700 hover:underline"
+                      >
+                        gắn Gemini API Key trong Quản trị AI
+                      </a>
+                    ) : (
+                      'chưa cấu hình Gemini API Key'
+                    )}
+                  </>
+                ) : (
+                  'Tự động sáng tạo nội dung, bảng màu và bố cục 6 màn hình chuẩn tiếng Việt'
+                )}
               </p>
             </div>
           </div>
@@ -345,12 +731,25 @@ export default function StudioAiDesignerModal({
             onClick={() => setActiveTab('create')}
             className={`pb-2.5 px-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
               activeTab === 'create'
-                ? 'border-purple-600 text-purple-600 dark:text-purple-400'
+                ? 'border-rose-600 text-rose-600 dark:text-rose-400'
                 : 'border-transparent text-stone-500 hover:text-stone-900 dark:hover:text-stone-300'
             }`}
           >
             <Wand2 className="w-4 h-4" />
             <span>AI Tạo Mẫu Mới</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('clone')}
+            className={`pb-2.5 px-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
+              activeTab === 'clone'
+                ? 'border-rose-600 text-rose-600 dark:text-rose-400'
+                : 'border-transparent text-stone-500 hover:text-stone-900 dark:hover:text-stone-300'
+            }`}
+          >
+            <ImageIcon className="w-4 h-4" />
+            <span>Sao Chép Từ Ảnh / Link</span>
           </button>
 
           <button
@@ -400,15 +799,26 @@ export default function StudioAiDesignerModal({
           {/* ======================================================== */}
           {activeTab === 'create' && (
             <div className="space-y-5">
-              {/* Preset Style Chips */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                  <span>Chọn phong cách gợi ý nhanh:</span>
-                </label>
+              {/* Preset Style Chips (12 Curated Themes) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Chọn phong cách gợi ý nhanh ({QUICK_PROMPT_PRESETS.length} chủ đề):</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPresets((prev) => !prev)}
+                    className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                  >
+                    {showAllPresets ? 'Thu gọn bớt' : `Xem tất cả (${QUICK_PROMPT_PRESETS.length})`}
+                  </button>
+                </div>
+
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {QUICK_PROMPT_PRESETS.map((p) => {
+                  {(showAllPresets ? QUICK_PROMPT_PRESETS : QUICK_PROMPT_PRESETS.slice(0, 6)).map((p) => {
                     const isSelected = selectedStyle === p.style;
+                    const pal = AI_COLOR_PALETTES[p.style];
                     return (
                       <button
                         key={p.style}
@@ -417,29 +827,173 @@ export default function StudioAiDesignerModal({
                           setSelectedStyle(p.style);
                           setPrompt(p.prompt);
                         }}
-                        className={`p-3 rounded-2xl border text-left transition-all ${
+                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
                           isSelected
-                            ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 shadow-xs ring-1 ring-purple-600'
+                            ? 'border-rose-600 bg-rose-50/70 dark:bg-rose-950/40 shadow-xs ring-1 ring-rose-600'
                             : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-800/60 hover:border-stone-300 dark:hover:border-stone-700'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <span
-                            className={`text-xs font-bold ${
-                              isSelected ? 'text-purple-700 dark:text-purple-300' : 'text-stone-800 dark:text-stone-200'
-                            }`}
-                          >
-                            {p.title}
-                          </span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-purple-600 shrink-0" />}
+                        <div className="flex items-center justify-between gap-1.5 mb-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {pal && (
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0 flex items-center justify-center"
+                                style={{ backgroundColor: pal.bg }}
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full"
+                                  style={{ backgroundColor: pal.accent }}
+                                />
+                              </span>
+                            )}
+                            <span
+                              className={`text-xs font-bold truncate ${
+                                isSelected ? 'text-rose-700 dark:text-rose-300' : 'text-stone-800 dark:text-stone-200'
+                              }`}
+                            >
+                              {p.title}
+                            </span>
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
                         </div>
-                        <p className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-2">
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-2 leading-snug">
                           {p.desc}
                         </p>
                       </button>
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Layout Architecture & Section Ordering Selectors */}
+              <div className="p-3.5 rounded-2xl bg-stone-50/80 dark:bg-stone-800/40 border border-stone-200/80 dark:border-stone-800 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Kiến trúc bìa & bố cục ảnh</span>
+                    </label>
+                    <AiModalSelect
+                      ariaLabel="Chọn kiến trúc bìa và bố cục ảnh"
+                      value={selectedLayout}
+                      onChange={(val) => setSelectedLayout(val as AiLayoutVariant | 'auto')}
+                      options={[
+                        { value: 'auto', label: 'Tự động (AI đề xuất theo phong cách)' },
+                        ...Object.entries(LAYOUT_LABELS).map(([k, label]) => ({
+                          value: k,
+                          label,
+                        })),
+                      ]}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
+                      <Wand2 className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Thứ tự sắp xếp các màn</span>
+                    </label>
+                    <AiModalSelect
+                      ariaLabel="Chọn thứ tự sắp xếp các màn"
+                      value={selectedOrder}
+                      onChange={(val) => setSelectedOrder(val as AiSectionOrder | 'auto' | 'custom')}
+                      options={[
+                        { value: 'auto', label: 'Tự động (AI tự đổi mới thứ tự)' },
+                        { value: 'custom', label: 'Tự sắp xếp thứ tự từng màn theo ý muốn...' },
+                        ...Object.entries(SECTION_ORDER_LABELS).map(([k, label]) => ({
+                          value: k,
+                          label,
+                        })),
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                {selectedOrder === 'custom' && (
+                  <div className="p-3 rounded-xl bg-white dark:bg-stone-900 border border-rose-200/80 dark:border-rose-900/50 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-stone-800 dark:text-stone-200">
+                        Sắp xếp thứ tự các màn giữa (sau Trang bìa → trước Hộp mừng cưới):
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {customSectionSequence.map((secKey, idx) => {
+                        const secMeta = MIDDLE_SECTION_OPTIONS.find((item) => item.key === secKey);
+                        return (
+                          <div
+                            key={secKey}
+                            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                                {idx + 2}
+                              </span>
+                              <span className="font-medium text-stone-800 dark:text-stone-200 truncate">
+                                {secMeta?.label || secKey}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => {
+                                  if (idx === 0) return;
+                                  const next = [...customSectionSequence];
+                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                  setCustomSectionSequence(next);
+                                }}
+                                className="p-1 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 disabled:opacity-35 cursor-pointer"
+                                title="Đưa lên trên"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === customSectionSequence.length - 1}
+                                onClick={() => {
+                                  if (idx === customSectionSequence.length - 1) return;
+                                  const next = [...customSectionSequence];
+                                  [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                  setCustomSectionSequence(next);
+                                }}
+                                className="p-1 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 disabled:opacity-35 cursor-pointer"
+                                title="Đưa xuống dưới"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={customSectionSequence.length <= 1}
+                                onClick={() =>
+                                  setCustomSectionSequence((prev) => prev.filter((item) => item !== secKey))
+                                }
+                                className="p-1 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-35 cursor-pointer"
+                                title="Bỏ màn này khỏi thiệp"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {MIDDLE_SECTION_OPTIONS.some((opt) => !customSectionSequence.includes(opt.key)) && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span className="text-[10px] text-stone-500">Thêm lại màn:</span>
+                        {MIDDLE_SECTION_OPTIONS.filter((opt) => !customSectionSequence.includes(opt.key)).map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setCustomSectionSequence((prev) => [...prev, opt.key])}
+                            className="px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-rose-50 hover:text-rose-700 text-[10px] font-semibold border border-stone-200 dark:border-stone-700 cursor-pointer"
+                          >
+                            + {opt.shortLabel}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Prompt Input */}
@@ -518,9 +1072,13 @@ export default function StudioAiDesignerModal({
 
                 <button
                   type="button"
-                  onClick={() => handleGenerateTemplate()}
+                  onClick={() => {
+                    const nextSeed = variationSeed + 1;
+                    setVariationSeed(nextSeed);
+                    handleGenerateTemplate(undefined, nextSeed);
+                  }}
                   disabled={isGenerating}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-500 hover:to-rose-500 text-white font-bold text-xs shadow-lg shadow-purple-600/25 flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-50"
+                  className="px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-lg shadow-rose-600/25 flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-50"
                 >
                   {isGenerating ? (
                     <>
@@ -545,12 +1103,12 @@ export default function StudioAiDesignerModal({
 
               {/* Generated Result Preview Box */}
               {generatedResult && (
-                <div className="p-4 rounded-3xl bg-gradient-to-br from-purple-500/10 via-pink-500/5 to-white dark:to-stone-800 border-2 border-purple-500/30 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="p-4 rounded-3xl bg-rose-50/50 dark:bg-stone-800/80 border border-rose-200 dark:border-stone-700 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300">
-                          {generatedResult.aiEngineUsed === 'gemini' ? 'Gemini AI Powered' : 'Studio Engine Pro'}
+                          {generatedResult.modelUsed || (generatedResult.aiEngineUsed === 'gemini' ? 'Gemini Studio' : 'Studio Engine Pro')}
                         </span>
                         <span className="text-xs font-bold text-stone-900 dark:text-white">
                           {generatedResult.name}
@@ -564,29 +1122,64 @@ export default function StudioAiDesignerModal({
 
                   {/* Template Highlights */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
-                    <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-stone-900/80 border border-purple-200 dark:border-stone-700">
+                    <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-stone-900/80 border border-stone-200 dark:border-stone-700">
                       <span className="text-[10px] text-stone-500 block">Số khối phần tử</span>
-                      <span className="text-xs font-bold text-purple-700 dark:text-purple-300">
+                      <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
                         {generatedResult.elements?.length || 25} khối
                       </span>
                     </div>
-                    <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-stone-900/80 border border-purple-200 dark:border-stone-700">
+                    <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-stone-900/80 border border-stone-200 dark:border-stone-700">
                       <span className="text-[10px] text-stone-500 block">Chiều cao Canvas</span>
-                      <span className="text-xs font-bold text-purple-700 dark:text-purple-300">
-                        {generatedResult.config?.height || 5200}px (6 Màn)
+                      <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                        {generatedResult.config?.height || 5200}px
                       </span>
                     </div>
-                    <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-stone-900/80 border border-purple-200 dark:border-stone-700">
-                      <span className="text-[10px] text-stone-500 block">Bảng màu áp dụng</span>
-                      <span className="text-xs font-bold text-purple-700 dark:text-purple-300 truncate block">
-                        {generatedResult.paletteName || 'Pastel'}
+                    <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-stone-900/80 border border-stone-200 dark:border-stone-700">
+                      <span className="text-[10px] text-stone-500 block">Kiến trúc &amp; Thứ tự</span>
+                      <span
+                        className="text-[11px] font-bold text-rose-700 dark:text-rose-300 line-clamp-2 leading-snug block"
+                        title={generatedResult.paletteName || 'Editorial'}
+                      >
+                        {generatedResult.paletteName || 'Editorial'}
                       </span>
                     </div>
-                    <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-stone-900/80 border border-purple-200 dark:border-stone-700">
+                    <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-stone-900/80 border border-stone-200 dark:border-stone-700">
                       <span className="text-[10px] text-stone-500 block">Hiệu ứng rơi</span>
-                      <span className="text-xs font-bold text-purple-700 dark:text-purple-300">
+                      <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
                         {generatedResult.config?.fallingEffect?.type || 'petals'}
                       </span>
+                    </div>
+                  </div>
+
+                  {/* Interactive Redesign / Switch Architecture Box */}
+                  <div className="p-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
+                        <RefreshCw className="w-3.5 h-3.5 text-rose-600" />
+                        <span>Chưa ưng kiểu này? Đổi kiến trúc hoặc yêu cầu AI thiết kế kiểu khác:</span>
+                      </span>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={tweakNote}
+                        onChange={(e) => setTweakNote(e.target.value)}
+                        placeholder="Ghi chú sửa lại (vd: đổi sang ảnh tròn chữ cong, ít chữ hơn, phong cách báo retro...)"
+                        className="flex-1 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-white outline-none focus:border-rose-600"
+                      />
+                      <button
+                        type="button"
+                        disabled={isGenerating}
+                        onClick={() => {
+                          const nextSeed = variationSeed + 1;
+                          setVariationSeed(nextSeed);
+                          handleGenerateTemplate(undefined, nextSeed);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-white dark:text-stone-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Thiết kế lại kiểu khác</span>
+                      </button>
                     </div>
                   </div>
 
@@ -598,13 +1191,13 @@ export default function StudioAiDesignerModal({
                   )}
 
                   {/* Actions to apply or save */}
-                  <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-purple-200/60 dark:border-stone-700">
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-stone-200 dark:border-stone-700">
                     {isAdmin && (
                       <button
                         type="button"
                         onClick={handleSaveToWarehouseDirectly}
                         disabled={isSavingToWarehouse}
-                        className="px-4 py-2.5 rounded-xl border border-purple-600 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 font-semibold text-xs transition-colors disabled:opacity-50"
+                        className="px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-600 text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 font-semibold text-xs transition-colors disabled:opacity-50"
                       >
                         {isSavingToWarehouse ? 'Đang lưu vào kho...' : 'Lưu Vào Kho Mẫu'}
                       </button>
@@ -613,7 +1206,203 @@ export default function StudioAiDesignerModal({
                     <button
                       type="button"
                       onClick={handleApplyToCanvas}
-                      className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-md shadow-purple-600/30 flex items-center gap-2 transition-transform active:scale-95"
+                      className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 flex items-center gap-2 transition-transform active:scale-95"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>Áp Dụng Lên Canvas Ngay</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ======================================================== */}
+          {/* TAB 1B: CLONE DESIGN FROM IMAGE OR URL */}
+          {/* ======================================================== */}
+          {activeTab === 'clone' && (
+            <div
+              className="space-y-4"
+              onPaste={(e) => {
+                const items = Array.from(e.clipboardData?.items || []);
+                const imgItem = items.find((it) => it.type.startsWith('image/'));
+                if (imgItem) {
+                  const file = imgItem.getAsFile();
+                  if (file) processReferenceImageFile(file);
+                }
+              }}
+            >
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2">
+                  <ImageIcon className="w-4 h-4 text-rose-600" />
+                  <span>Sao chép bố cục &amp; màu sắc từ Ảnh hoặc Đường dẫn</span>
+                </h4>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Tải ảnh mẫu / dán ảnh chụp màn hình (<kbd className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-mono text-[10px]">Ctrl+V</kbd>) hoặc dán link mẫu thiệp — AI sẽ tự phân tích kiến trúc, bảng màu, font chữ để dựng lại thành thiệp Studio chỉnh sửa được.
+                </p>
+              </div>
+
+              {/* Reference Image Upload / Paste Zone */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 block">
+                  1. Ảnh mẫu thiết kế (Upload hoặc nhấn Ctrl+V dán ảnh trực tiếp)
+                </label>
+                {cloneImageDataUrl ? (
+                  <div className="relative rounded-2xl border border-rose-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/60 p-3 flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={cloneImageDataUrl}
+                      alt="Ảnh mẫu tham chiếu"
+                      className="w-20 h-28 object-cover rounded-xl border border-stone-200 dark:border-stone-700 shrink-0"
+                    />
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <span className="text-xs font-bold text-stone-900 dark:text-white block">
+                        Đã nạp ảnh mẫu tham chiếu
+                      </span>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                        AI Vision sẽ đọc cấu trúc khung ảnh, tone màu nền, font chữ và hoạ tiết từ bức ảnh này.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCloneImageDataUrl(null)}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                      >
+                        Xoá ảnh này
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => cloneFileInputRef.current?.click()}
+                    className="rounded-2xl border-2 border-dashed border-stone-300 dark:border-stone-700 hover:border-rose-500 bg-stone-50/70 dark:bg-stone-800/40 p-5 text-center cursor-pointer transition-colors space-y-1.5"
+                  >
+                    <Upload className="w-6 h-6 text-rose-600 mx-auto" />
+                    <div className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                      Bấm chọn ảnh mẫu hoặc nhấn Ctrl + V để dán ảnh chụp màn hình
+                    </div>
+                    <div className="text-[11px] text-stone-400">
+                      Hỗ trợ PNG, JPG, WEBP — ảnh thiệp cưới, Pinterest, Canva hoặc ảnh web khác
+                    </div>
+                    <input
+                      ref={cloneFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) processReferenceImageFile(f);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Reference URL Input */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5 text-rose-600" />
+                  <span>2. Hoặc dán đường dẫn thiệp / mẫu thiết kế (URL)</span>
+                </label>
+                <input
+                  type="text"
+                  value={cloneUrl}
+                  onChange={(e) => setCloneUrl(e.target.value)}
+                  placeholder="vd: https://... hoặc /thiep/ten-tai-khoan/le-thanh-hon"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-white font-mono outline-none focus:border-rose-600"
+                />
+                <span className="text-[10.5px] text-stone-400 block">
+                  • Nếu dán link thiệp nội bộ LoveStory (`/thiep/...` hoặc link mẫu): sao chép giữ nguyên 100% các khối. Nếu dán link web ngoài: AI phân tích màu sắc, chữ &amp; bố cục để dựng lại.
+                </span>
+              </div>
+
+              {/* Fidelity & Optional Note */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/40 border border-stone-200/80 dark:border-stone-800">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 block">
+                    Mức độ mô phỏng
+                  </label>
+                  <select
+                    value={cloneFidelity}
+                    onChange={(e) => setCloneFidelity(e.target.value as 'exact' | 'inspired')}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-white outline-none focus:border-rose-600"
+                  >
+                    <option value="exact">Bám sát bố cục &amp; bảng màu gốc</option>
+                    <option value="inspired">Biến tấu sáng tạo dựa trên mẫu</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 block">
+                    Ghi chú chỉnh thêm (tuỳ chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={cloneNote}
+                    onChange={(e) => setCloneNote(e.target.value)}
+                    placeholder="vd: giữ màu nhưng đổi sang khung vòm"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-white outline-none focus:border-rose-600"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleCloneFromReference}
+                  disabled={isCloning || (!cloneUrl.trim() && !cloneImageDataUrl)}
+                  className="px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-lg shadow-rose-600/20 flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-50"
+                >
+                  {isCloning ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      <span>Đang Phân Tích &amp; Sao Chép Mẫu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 text-white" />
+                      <span>Phân Tích &amp; Sao Chép Mẫu Ngay</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {cloneError && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs">
+                  {cloneError}
+                </div>
+              )}
+
+              {generatedResult && (
+                <div className="p-4 rounded-3xl bg-rose-50/50 dark:bg-stone-800/80 border border-rose-200 dark:border-stone-700 space-y-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        {generatedResult.modelUsed || 'Studio Clone'}
+                      </span>
+                      <span className="text-xs font-bold text-stone-900 dark:text-white">
+                        {generatedResult.name}
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-600 dark:text-stone-300">
+                      {generatedResult.description}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-stone-200 dark:border-stone-700">
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleSaveToWarehouseDirectly}
+                        disabled={isSavingToWarehouse}
+                        className="px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-600 text-stone-800 dark:text-stone-200 hover:bg-stone-100 text-xs font-semibold disabled:opacity-50"
+                      >
+                        {isSavingToWarehouse ? 'Đang lưu...' : 'Lưu Vào Kho Mẫu'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleApplyToCanvas}
+                      className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-rose-600/20"
                     >
                       <Check className="w-4 h-4" />
                       <span>Áp Dụng Lên Canvas Ngay</span>
@@ -699,7 +1488,7 @@ export default function StudioAiDesignerModal({
                         type="button"
                         onClick={() => handleRestylePalette(key)}
                         disabled={isRestyling}
-                        className="w-full py-2 px-3 rounded-xl bg-stone-100 hover:bg-purple-600 hover:text-white text-stone-700 dark:bg-stone-700 dark:text-stone-200 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 active:scale-95"
+                        className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-800 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-600 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 active:scale-95"
                       >
                         <Palette className="w-3.5 h-3.5" />
                         <span>Áp dụng tone này</span>
@@ -753,7 +1542,7 @@ export default function StudioAiDesignerModal({
                 type="button"
                 onClick={handleGenerateWording}
                 disabled={isGeneratingWording}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold text-xs shadow-md shadow-purple-600/25 flex items-center justify-center gap-2 transition-transform active:scale-95 disabled:opacity-50"
+                className="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 flex items-center justify-center gap-2 transition-transform active:scale-95 disabled:opacity-50"
               >
                 {isGeneratingWording ? (
                   <>
@@ -770,7 +1559,14 @@ export default function StudioAiDesignerModal({
 
               {/* Wording Result Box */}
               {wordingResult && (
-                <div className="p-4 rounded-2xl bg-purple-50/50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900 space-y-3 animate-in fade-in duration-200">
+                <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 space-y-3 animate-in fade-in duration-200">
+                  {wordingModelUsed && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white dark:bg-stone-900 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                        {wordingModelUsed}
+                      </span>
+                    </div>
+                  )}
                   <div className="text-xs italic text-stone-800 dark:text-stone-200 leading-relaxed font-serif">
                     “{wordingResult}”
                   </div>
@@ -835,7 +1631,7 @@ export default function StudioAiDesignerModal({
                         <span className="text-[10px] font-serif font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-stone-900/90 text-white shadow-xs">
                           Mẫu 0{idx + 1}
                         </span>
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500 text-stone-950 shadow-xs">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500 text-amber-950 shadow-xs">
                           {preset.tier}
                         </span>
                       </div>

@@ -22,31 +22,37 @@ export async function POST(request: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    // Validate size (max 20MB)
-    if (buffer.length > 20 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Dung lượng tệp tối đa là 20MB' }, { status: 400 });
-    }
-
     const originalName = file.name || 'upload.png';
     const ext = path.extname(originalName).toLowerCase();
     const fontExts = ['.ttf', '.otf', '.woff', '.woff2'];
     const imageExts = ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif'];
     const audioExts = ['.mp3', '.wav', '.m4a'];
-    const allowedExts = [...imageExts, ...audioExts, ...fontExts];
+    const videoExts = ['.mp4', '.webm', '.mov', '.m4v'];
+    const allowedExts = [...imageExts, ...audioExts, ...fontExts, ...videoExts];
+
+    const maxBytes = videoExts.includes(ext) ? 60 * 1024 * 1024 : 20 * 1024 * 1024;
+    if (buffer.length > maxBytes) {
+      return NextResponse.json(
+        { error: videoExts.includes(ext) ? 'Dung lượng video tối đa là 60MB' : 'Dung lượng tệp tối đa là 20MB' },
+        { status: 400 }
+      );
+    }
 
     if (!allowedExts.includes(ext)) {
       return NextResponse.json(
-        { error: `Định dạng tệp ${ext} không được hỗ trợ. Vui lòng chọn ảnh (PNG, SVG, JPG, WebP), phông chữ (TTF, OTF, WOFF, WOFF2) hoặc nhạc (MP3).` },
+        { error: `Định dạng tệp ${ext} không được hỗ trợ. Vui lòng chọn ảnh, video (MP4, WebM, MOV), phông chữ hoặc nhạc.` },
         { status: 400 }
       );
     }
 
     // Determine subfolder based on file type
-    let subfolder: 'fonts' | 'graphics' | 'music' = 'graphics';
+    let subfolder: 'fonts' | 'graphics' | 'music' | 'videos' = 'graphics';
     if (fontExts.includes(ext)) {
       subfolder = 'fonts';
     } else if (audioExts.includes(ext)) {
       subfolder = 'music';
+    } else if (videoExts.includes(ext)) {
+      subfolder = 'videos';
     }
 
     const result = await uploadAsset(buffer, originalName, subfolder);
@@ -55,7 +61,13 @@ export async function POST(request: NextRequest) {
       success: true,
       url: result.url,
       filename: result.filename,
-      fileType: fontExts.includes(ext) ? 'font' : imageExts.includes(ext) ? 'image' : 'audio',
+      fileType: fontExts.includes(ext)
+        ? 'font'
+        : imageExts.includes(ext)
+        ? 'image'
+        : videoExts.includes(ext)
+        ? 'video'
+        : 'audio',
       size: result.size,
       storageType: result.storageType,
     });

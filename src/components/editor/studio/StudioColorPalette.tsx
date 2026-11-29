@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Check, Clock, Palette, Sparkles, Pipette } from 'lucide-react';
 import { CanvasElement } from './studioTypes';
+import { computeBackgroundHarmonySuggestions } from '@/lib/studioColorHarmony';
 
 export interface StudioColorPaletteProps {
   currentColor: string;
@@ -114,6 +115,11 @@ export default function StudioColorPalette({
     return Array.from(colorSet);
   }, [elements, canvasBackground]);
 
+  const harmonySuggestions = useMemo(
+    () => computeBackgroundHarmonySuggestions(canvasBackground),
+    [canvasBackground]
+  );
+
   return (
     <div className="space-y-3 p-3 bg-white dark:bg-stone-850 rounded-2xl border border-stone-200 dark:border-stone-700/80 shadow-2xs">
       {/* Header with Custom Hex & Native Color Picker */}
@@ -196,6 +202,48 @@ export default function StudioColorPalette({
         ) : (
           <p className="text-[10px] text-stone-400 italic">Chưa có màu nào trên các phần tử.</p>
         )}
+      </div>
+
+      {/* 1.5. GỢI Ý HỢP VỚI MÀU NỀN THIỆP */}
+      <div className="space-y-1.5 pt-2 border-t border-stone-100 dark:border-stone-800">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-bold text-stone-600 dark:text-stone-300 flex items-center gap-1">
+            <Pipette className="w-3 h-3 text-rose-500" />
+            <span>Hợp với màu nền gợi ý</span>
+          </span>
+          <span
+            className="w-3.5 h-3.5 rounded-full border border-stone-300 dark:border-stone-600 shadow-2xs"
+            style={{ backgroundColor: harmonySuggestions.baseHex }}
+            title={`Nền thiệp hiện tại: ${harmonySuggestions.baseHex}`}
+          />
+        </div>
+        <div className="grid grid-cols-6 gap-1.5">
+          {harmonySuggestions.recommendedPaletteSwatches.map((hex) => {
+            const isSelected = activeNormalized === hex;
+            return (
+              <button
+                key={`harmony-${hex}`}
+                type="button"
+                onClick={() => handleSelectColor(hex)}
+                title={`Phối hợp với nền: ${hex}`}
+                className={`w-full aspect-square rounded-md border transition-all flex items-center justify-center relative hover:scale-110 active:scale-95 ${
+                  isSelected
+                    ? 'ring-2 ring-rose-500 ring-offset-1 border-white z-10 shadow-sm'
+                    : 'border-stone-200 dark:border-stone-700 hover:border-rose-400'
+                }`}
+                style={{ backgroundColor: hex }}
+              >
+                {isSelected && (
+                  <Check
+                    className={`w-3 h-3 drop-shadow-sm ${
+                      hex === '#FFFFFF' || hex === '#FAF7F2' || hex === '#FFF7F5' ? 'text-stone-900' : 'text-white'
+                    }`}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 2. MÀU VỪA DÙNG GẦN ĐÂY (RECENT COLORS) */}

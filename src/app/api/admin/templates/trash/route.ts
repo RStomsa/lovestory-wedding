@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import {
-  getTrashedTemplates,
-  restoreFromTrash,
-  moveToTrash,
-  permanentlyDeleteFromTrash,
-  emptyTrash,
+  getTrashedTemplatesAsync,
+  restoreFromTrashAsync,
+  moveToTrashAsync,
+  permanentlyDeleteFromTrashAsync,
+  emptyTrashAsync,
 } from '@/lib/templatesService';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Không có quyền truy cập' }, { status: 403 });
     }
 
-    const templates = getTrashedTemplates();
+    const templates = await getTrashedTemplatesAsync();
     return NextResponse.json({
       success: true,
       templates,
@@ -44,12 +44,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'restore') {
-      const result = restoreFromTrash(id);
+      const result = await restoreFromTrashAsync(id);
       return NextResponse.json(result, { status: result.success ? 200 : 400 });
     }
 
     if (action === 'trash') {
-      const result = moveToTrash(id);
+      const result = await moveToTrashAsync(id);
       return NextResponse.json(result, { status: result.success ? 200 : 400 });
     }
 
@@ -72,7 +72,7 @@ export async function DELETE(request: NextRequest) {
     const isAll = url.searchParams.get('all') === 'true';
 
     if (isAll) {
-      const emptied = emptyTrash();
+      const emptied = await emptyTrashAsync();
       return NextResponse.json({
         success: emptied,
         message: emptied ? 'Đã dọn sạch toàn bộ mẫu trong thùng rác!' : 'Không thể dọn sạch thùng rác.',
@@ -83,7 +83,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Vui lòng cung cấp ID mẫu cần xóa vĩnh viễn' }, { status: 400 });
     }
 
-    const deleted = permanentlyDeleteFromTrash(id);
+    const deleted = await permanentlyDeleteFromTrashAsync(id);
     return NextResponse.json({
       success: deleted,
       message: deleted

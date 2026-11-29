@@ -1,3 +1,5 @@
+import type React from 'react';
+
 /**
  * LoveStory Studio Utility Helpers
  * Zero-mock asset resolver and sanitizer
@@ -91,4 +93,58 @@ export function resolveStudioAssetUrl(src?: string | null): string {
   }
 
   return trimmed;
+}
+
+/**
+ * Computes CSS filter string for an image element (brightness, contrast, saturate, sepia, blur).
+ */
+export function getImageFilterStyle(filter?: {
+  brightness?: number;
+  contrast?: number;
+  saturate?: number;
+  sepia?: number;
+  blur?: number;
+}): string | undefined {
+  if (!filter) return undefined;
+  const parts = [
+    `brightness(${filter.brightness ?? 100}%)`,
+    `contrast(${filter.contrast ?? 100}%)`,
+    `saturate(${filter.saturate ?? 100}%)`,
+    `sepia(${filter.sepia ?? 0}%)`,
+  ];
+  if (filter.blur && filter.blur > 0) {
+    parts.push(`blur(${filter.blur}px)`);
+  }
+  return parts.join(' ');
+}
+
+/**
+ * Computes consistent inline style for framed images across Canvas, Preview, and Public Viewer.
+ */
+export function getImageFrameImgStyle(el: {
+  type?: string;
+  objectFit?: 'cover' | 'contain' | 'fill';
+  imageZoom?: number;
+  imagePosX?: number;
+  imagePosY?: number;
+  filter?: {
+    brightness?: number;
+    contrast?: number;
+    saturate?: number;
+    sepia?: number;
+    blur?: number;
+  };
+}): React.CSSProperties {
+  const zoomRatio = Math.max(1, (el.imageZoom ?? 100) / 100);
+  const posX = el.imagePosX ?? 50;
+  const posY = el.imagePosY ?? 50;
+  return {
+    width: '100%',
+    height: '100%',
+    objectFit: el.objectFit || (el.type === 'graphic' ? 'contain' : 'cover'),
+    objectPosition: `${posX}% ${posY}%`,
+    transform: zoomRatio !== 1 ? `scale(${zoomRatio})` : undefined,
+    transformOrigin: `${posX}% ${posY}%`,
+    filter: getImageFilterStyle(el.filter),
+  };
 }

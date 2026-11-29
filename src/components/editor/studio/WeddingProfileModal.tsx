@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import { WeddingCeremony, WeddingProfileData } from './studioTypes';
+import { deriveShortName, resolveCoupleNames } from '@/lib/weddingProfileHelpers';
 
 const POPULAR_BANKS = [
   'MBBank (Quân Đội)',
@@ -97,9 +98,10 @@ export default function WeddingProfileModal() {
             : []
         );
         if (weddingProfile.groom) {
+          const resolved = resolveCoupleNames(weddingProfile);
           setGroom({
-            fullName: weddingProfile.groom.fullName || '',
-            shortName: weddingProfile.groom.shortName || '',
+            fullName: resolved.groomFull || '',
+            shortName: resolved.groomShort || '',
             orderInFamily: weddingProfile.groom.orderInFamily || 'Trưởng nam',
             fatherName: weddingProfile.groom.fatherName || '',
             motherName: weddingProfile.groom.motherName || '',
@@ -110,9 +112,10 @@ export default function WeddingProfileModal() {
           });
         }
         if (weddingProfile.bride) {
+          const resolved = resolveCoupleNames(weddingProfile);
           setBride({
-            fullName: weddingProfile.bride.fullName || '',
-            shortName: weddingProfile.bride.shortName || '',
+            fullName: resolved.brideFull || '',
+            shortName: resolved.brideShort || '',
             orderInFamily: weddingProfile.bride.orderInFamily || 'Ái nữ',
             fatherName: weddingProfile.bride.fatherName || '',
             motherName: weddingProfile.bride.motherName || '',
@@ -192,9 +195,9 @@ export default function WeddingProfileModal() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const finalProfile: WeddingProfileData = {
+    const rawProfile: WeddingProfileData = {
       isLinked: true,
-      profileName: profileName.trim() || `${groom.shortName || groom.fullName || 'Bảo'} & ${bride.shortName || bride.fullName || 'Vy'}`,
+      profileName: profileName.trim(),
       ceremonies: ceremonies.length > 0 ? ceremonies : [
         {
           id: 'ceremony-default',
@@ -208,13 +211,29 @@ export default function WeddingProfileModal() {
       ],
       groom: {
         ...groom,
-        fullName: groom.fullName || 'Đặng Quốc Bảo',
-        shortName: groom.shortName || 'Quốc Bảo',
+        fullName: groom.fullName.trim() || groom.shortName.trim() || 'Đặng Quốc Bảo',
+        shortName: groom.shortName.trim() || deriveShortName(groom.fullName),
       },
       bride: {
         ...bride,
-        fullName: bride.fullName || 'Nguyễn Thảo Vy',
-        shortName: bride.shortName || 'Thảo Vy',
+        fullName: bride.fullName.trim() || bride.shortName.trim() || 'Nguyễn Thảo Vy',
+        shortName: bride.shortName.trim() || deriveShortName(bride.fullName),
+      },
+    };
+
+    const resolved = resolveCoupleNames(rawProfile);
+    const finalProfile: WeddingProfileData = {
+      ...rawProfile,
+      profileName: resolved.profileTitle,
+      groom: {
+        ...rawProfile.groom,
+        fullName: resolved.groomFull,
+        shortName: resolved.groomShort,
+      },
+      bride: {
+        ...rawProfile.bride,
+        fullName: resolved.brideFull,
+        shortName: resolved.brideShort,
       },
     };
 
@@ -256,7 +275,7 @@ export default function WeddingProfileModal() {
       },
     ]);
     setGroom({
-      fullName: 'Đặng Quốc Bảo',
+      fullName: 'Quốc Bảo',
       shortName: 'Quốc Bảo',
       orderInFamily: 'Trưởng nam',
       fatherName: 'Đặng Văn Hùng',
@@ -267,7 +286,7 @@ export default function WeddingProfileModal() {
       accountName: 'DANG QUOC BAO',
     });
     setBride({
-      fullName: 'Nguyễn Thảo Vy',
+      fullName: 'Thảo Vy',
       shortName: 'Thảo Vy',
       orderInFamily: 'Ái nữ',
       fatherName: 'Nguyễn Văn Minh',
@@ -429,7 +448,7 @@ export default function WeddingProfileModal() {
                                 <button
                                   type="button"
                                   onClick={() => handleSetMainCeremony(ceremony.id)}
-                                  className="text-[10px] text-stone-400 hover:text-purple-600 font-medium underline"
+                                  className="text-[10px] text-purple-700/80 dark:text-purple-300/80 hover:text-purple-700 font-medium underline"
                                 >
                                   Đặt làm lễ chính
                                 </button>
@@ -439,7 +458,7 @@ export default function WeddingProfileModal() {
                             <button
                               type="button"
                               onClick={() => handleRemoveCeremony(ceremony.id)}
-                              className="p-1 text-stone-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
+                              className="p-1 text-rose-700/70 dark:text-rose-300/70 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
                               title="Xóa lễ này"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -534,32 +553,17 @@ export default function WeddingProfileModal() {
             {/* ---------------------------------------------------- */}
             {activeTab === 'groom' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
-                      Họ và tên chú rể *
-                    </label>
-                    <input
-                      type="text"
-                      value={groom.fullName}
-                      onChange={(e) => setGroom({ ...groom, fullName: e.target.value })}
-                      placeholder="VD: Đặng Quốc Bảo"
-                      className="w-full rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs text-stone-900 dark:text-white outline-none focus:ring-1 focus:ring-purple-500 font-medium"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
-                      Tên thường gọi / Thân mật
-                    </label>
-                    <input
-                      type="text"
-                      value={groom.shortName}
-                      onChange={(e) => setGroom({ ...groom, shortName: e.target.value })}
-                      placeholder="VD: Quốc Bảo"
-                      className="w-full rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs text-stone-900 dark:text-white outline-none focus:ring-1 focus:ring-purple-500 font-medium"
-                    />
-                  </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                    Tên chú rể *
+                  </label>
+                  <input
+                    type="text"
+                    value={groom.shortName || groom.fullName}
+                    onChange={(e) => setGroom({ ...groom, fullName: e.target.value, shortName: e.target.value })}
+                    placeholder="VD: Thành Hiếu hoặc Đặng Quốc Bảo"
+                    className="w-full rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs text-stone-900 dark:text-white outline-none focus:ring-1 focus:ring-rose-500 font-medium"
+                  />
                 </div>
 
                 {/* Thứ bậc trong gia đình */}
@@ -679,32 +683,17 @@ export default function WeddingProfileModal() {
             {/* ---------------------------------------------------- */}
             {activeTab === 'bride' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
-                      Họ và tên cô dâu *
-                    </label>
-                    <input
-                      type="text"
-                      value={bride.fullName}
-                      onChange={(e) => setBride({ ...bride, fullName: e.target.value })}
-                      placeholder="VD: Nguyễn Thảo Vy"
-                      className="w-full rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs text-stone-900 dark:text-white outline-none focus:ring-1 focus:ring-rose-500 font-medium"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
-                      Tên thường gọi / Thân mật
-                    </label>
-                    <input
-                      type="text"
-                      value={bride.shortName}
-                      onChange={(e) => setBride({ ...bride, shortName: e.target.value })}
-                      placeholder="VD: Thảo Vy"
-                      className="w-full rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs text-stone-900 dark:text-white outline-none focus:ring-1 focus:ring-rose-500 font-medium"
-                    />
-                  </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                    Tên cô dâu *
+                  </label>
+                  <input
+                    type="text"
+                    value={bride.shortName || bride.fullName}
+                    onChange={(e) => setBride({ ...bride, fullName: e.target.value, shortName: e.target.value })}
+                    placeholder="VD: Huỳnh Như hoặc Nguyễn Thảo Vy"
+                    className="w-full rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs text-stone-900 dark:text-white outline-none focus:ring-1 focus:ring-rose-500 font-medium"
+                  />
                 </div>
 
                 {/* Thứ bậc trong gia đình */}

@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { CanvasElement, CanvasConfig } from '@/components/editor/studio/studioTypes';
 import { STUDIO_TEMPLATE_PRESETS, StudioTemplatePreset } from '@/data/studioTemplatePresets';
-import { getCustomStudioPreset } from '@/lib/studioPresetsService';
-import { getAllCatalogTemplates } from '@/lib/templatesService';
+import { getCustomStudioPreset, getCustomStudioPresetAsync } from '@/lib/studioPresetsService';
+import { getAllCatalogTemplates, getAllCatalogTemplatesAsync } from '@/lib/templatesService';
 import minviteTemplates from '@/data/minvite_templates.json';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 
@@ -260,6 +260,7 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
       src: coverImg,
       borderRadius: 0,
       objectFit: 'cover',
+      animation: { type: 'zoom-in', duration: 1.0, delay: 0.1 },
     });
 
     elements.push({
@@ -375,6 +376,7 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
       src: coverImg,
       borderRadius: 24,
       objectFit: 'cover',
+      animation: { type: 'zoom-in', duration: 1.0, delay: 0.1 },
     });
     currentY += 560;
   }
@@ -432,6 +434,7 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
       src: groomImg,
       borderRadius: 18,
       objectFit: 'cover',
+      animation: { type: 'slide-right', duration: 0.9, delay: 0.05 },
     });
 
     elements.push({
@@ -447,6 +450,7 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
       src: brideImg,
       borderRadius: 18,
       objectFit: 'cover',
+      animation: { type: 'slide-left', duration: 0.9, delay: 0.15 },
     });
 
     // Center decorative seal
@@ -528,6 +532,7 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
         src: img1,
         borderRadius: 16,
         objectFit: 'cover',
+        animation: { type: i % 4 === 0 ? 'slide-right' : 'slide-up', duration: 0.9, delay: 0.05 },
       });
 
       if (img2) {
@@ -544,6 +549,7 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
           src: img2,
           borderRadius: 16,
           objectFit: 'cover',
+          animation: { type: i % 4 === 0 ? 'slide-left' : 'slide-up', duration: 0.9, delay: 0.15 },
         });
       }
       currentY += 280;
@@ -788,6 +794,7 @@ function convertMinviteDesignToStudioPreset(minviteMatch: any, rawDesign: any): 
         src,
         borderRadius: bRadius,
         objectFit: 'cover',
+        animation: { type: calcY < 850 ? 'zoom-in' : 'fade-in', duration: 0.9, delay: 0.1 },
       });
     } else if (wType === 'svg') {
       let src = props.src || '';
@@ -938,6 +945,65 @@ function convertMinviteDesignToStudioPreset(minviteMatch: any, rawDesign: any): 
     },
     elements,
   };
+}
+
+export async function getStudioTemplateAsync(slugOrId: string): Promise<StudioTemplatePreset | null> {
+  const norm = slugOrId.toLowerCase().trim();
+  const mappedSlug = (HARVESTED_SLUG_MAP[norm] || norm).toLowerCase();
+
+  // 1. Check flagship curated presets (allowing DB custom override)
+  const curatedMatch = STUDIO_TEMPLATE_PRESETS.find(
+    (p) =>
+      p.slug.toLowerCase() === norm ||
+      p.slug.toLowerCase() === mappedSlug ||
+      p.id.toLowerCase() === norm ||
+      p.id.toLowerCase() === mappedSlug
+  );
+  if (curatedMatch && curatedMatch.elements && curatedMatch.elements.length > 0) {
+    const customDb =
+      (await getCustomStudioPresetAsync(curatedMatch.slug)) ||
+      (await getCustomStudioPresetAsync(curatedMatch.id));
+    if (
+      customDb &&
+      customDb.elements &&
+      customDb.elements.length > 0 &&
+      !(curatedMatch.slug !== 'thiep-cuoi-165' && customDb.name?.includes('C165'))
+    ) {
+      return customDb;
+    }
+    return curatedMatch;
+  }
+
+  // 2. Check custom presets in Supabase DB (then local JSON fallback)
+  let custom =
+    (await getCustomStudioPresetAsync(norm)) || (await getCustomStudioPresetAsync(mappedSlug));
+  if (!custom) {
+    for (const [alias, mapped] of Object.entries(HARVESTED_SLUG_MAP)) {
+      if (mapped.toLowerCase() === norm || mapped.toLowerCase() === mappedSlug) {
+        custom = await getCustomStudioPresetAsync(alias);
+        if (custom) break;
+      }
+    }
+  }
+  if (!custom) {
+    try {
+      const catalogList = await getAllCatalogTemplatesAsync();
+      const catItem = catalogList.find(
+        (c) => c.id.toLowerCase() === norm || c.slug.toLowerCase() === norm
+      );
+      if (catItem) {
+        custom =
+          (await getCustomStudioPresetAsync(catItem.slug)) ||
+          (await getCustomStudioPresetAsync(catItem.id));
+      }
+    } catch {}
+  }
+  if (custom && custom.elements && custom.elements.length > 0) {
+    return custom;
+  }
+
+  // 3. Fallback to built-in harvested / minvite converters
+  return getStudioTemplate(slugOrId);
 }
 
 export function getStudioTemplate(slugOrId: string): StudioTemplatePreset | null {

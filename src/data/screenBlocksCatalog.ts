@@ -79,6 +79,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         src: WEDDING_SAMPLE_IMAGES[0] || '/assets/wedding/samples/sample_01.jpg',
         borderRadius: 185, // Arch window pill
         objectFit: 'cover',
+        animation: { type: 'zoom-in', duration: 1.0, delay: 0.1 },
       },
       {
         id: `el-s1-arch-badge-${Date.now()}-4`,
@@ -196,6 +197,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
           src: WEDDING_SAMPLE_IMAGES[1] || '/assets/wedding/samples/sample_02.jpg',
           borderRadius: 24,
           objectFit: 'cover',
+          animation: { type: 'zoom-in', duration: 1.0, delay: 0.1 },
         },
         {
           id: `el-s1-mono-foot-${Date.now()}-5`,
@@ -275,6 +277,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         src: WEDDING_SAMPLE_IMAGES[2] || '/assets/wedding/samples/sample_03.jpg',
         borderRadius: 12,
         objectFit: 'cover',
+        animation: { type: 'fade-in', duration: 1.0, delay: 0.1 },
       },
       {
         id: `el-s1-vogue-couple-${Date.now()}-4`,
@@ -371,6 +374,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
       },
       {
         id: `el-s2-photo-${Date.now()}-4`,
@@ -385,6 +389,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         src: WEDDING_SAMPLE_IMAGES[3] || '/assets/wedding/samples/sample_04.jpg',
         borderRadius: 20,
         objectFit: 'cover',
+        animation: { type: 'slide-up', duration: 0.9, delay: 0.1 },
       },
     ],
   },
@@ -444,6 +449,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         src: WEDDING_SAMPLE_IMAGES[4] || '/assets/wedding/samples/sample_05.jpg',
         borderRadius: 24,
         objectFit: 'cover',
+        animation: { type: 'zoom-in', duration: 0.9, delay: 0.1 },
       },
       {
         id: `el-s2-letter-parents-${Date.now()}-4`,
@@ -456,6 +462,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
       },
     ],
   },
@@ -518,6 +525,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
       },
       {
         id: `el-s3-countdown-${Date.now()}-4`,
@@ -530,6 +538,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.15 },
       },
       {
         id: `el-s3-cal-${Date.now()}-5`,
@@ -542,6 +551,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.2 },
       },
     ],
   },
@@ -604,6 +614,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
         widgetConfig: {
           title: 'Album Ảnh Cưới LoveStory',
           albumLayout: 'grid-2',
@@ -680,6 +691,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
         widgetConfig: {
           venueName: venue || 'Trung Tâm Tiệc Cưới Trống Đồng Palace',
           address: 'Sảnh Hoàng Gia — Tầng 3',
@@ -696,6 +708,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
       },
     ],
   },
@@ -740,6 +753,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
       },
       {
         id: `el-s6-wishes-${Date.now()}-3`,
@@ -752,6 +766,7 @@ export const SCREEN_BLOCKS_CATALOG: ScreenBlockItem[] = [
         rotation: 0,
         zIndex: 5,
         opacity: 1,
+        animation: { type: 'slide-up', duration: 0.85, delay: 0.15 },
       },
       {
         id: `el-s6-thanks-${Date.now()}-4`,

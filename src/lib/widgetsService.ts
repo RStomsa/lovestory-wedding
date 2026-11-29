@@ -32,6 +32,7 @@ export interface SystemWidgetDefinition {
 
 const DATA_DIR = path.join(process.cwd(), 'src', 'data');
 const WIDGET_SETTINGS_FILE = path.join(DATA_DIR, 'widgetSettings.json');
+const WIDGET_SETTINGS_DB_KEY = 'system_widget_settings';
 
 function readJsonFile<T>(filePath: string, fallback: T): T {
   try {
@@ -45,17 +46,30 @@ function readJsonFile<T>(filePath: string, fallback: T): T {
   return fallback;
 }
 
-function writeJsonFile<T>(filePath: string, data: T): boolean {
+async function readCustomWidgetSettings(): Promise<Record<string, Partial<SystemWidgetDefinition>>> {
+  const localFallback = readJsonFile<Record<string, Partial<SystemWidgetDefinition>>>(WIDGET_SETTINGS_FILE, {});
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    const dbRecord = await prisma.systemSetting.findUnique({
+      where: { key: WIDGET_SETTINGS_DB_KEY },
+    });
+    if (dbRecord?.value) {
+      const parsed = JSON.parse(dbRecord.value);
+      if (parsed && typeof parsed === 'object') {
+        return { ...localFallback, ...parsed };
+      }
     }
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
-    return true;
   } catch (err) {
-    console.error(`Error writing ${filePath}:`, err);
-    return false;
+    console.warn('Read widget settings from DB fallback to JSON:', err);
   }
+  return localFallback;
+}
+
+async function writeCustomWidgetSettings(data: Record<string, Partial<SystemWidgetDefinition>>): Promise<void> {
+  await prisma.systemSetting.upsert({
+    where: { key: WIDGET_SETTINGS_DB_KEY },
+    update: { value: JSON.stringify(data) },
+    create: { key: WIDGET_SETTINGS_DB_KEY, value: JSON.stringify(data) },
+  });
 }
 
 // 14 TIỆN ÍCH TIÊU CHUẨN CỦA HỆ THỐNG LOVESTORY STUDIO
@@ -73,10 +87,254 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     status: 'ACTIVE',
     order: 1,
     availableStyles: [
-      { id: 'classic-grid', name: 'Lưới Tháng Cổ Điển', desc: 'Trọn vẹn 31 ngày dạng lưới tháng truyền thống' },
-      { id: 'mini-strip', name: 'Thanh Ngang Tối Giản', desc: 'Tuần lễ đám cưới mini thanh lịch ngang' },
-      { id: 'card-pin', name: 'Bưu Thiếp Vintage', desc: 'Giấy Kraft cổ điển đính ghim và tem thư' },
-      { id: 'frosted-glass', name: 'Pha Lê Kính Mờ', desc: 'Hiệu ứng kính mờ viền ánh kim sang trọng' },
+      {
+        id: 'heart-handdrawn',
+        name: 'Khoanh Trái Tim Viết Tay',
+        desc: 'Hot trend Pinterest/Hàn Quốc: nét trái tim vẽ tay khoanh tròn ngày cưới',
+        defaultConfig: {
+          style: 'heart-handdrawn',
+          backgroundColor: '#FAF7F2',
+          textColor: '#1C1917',
+          accentColor: '#9F1239',
+          markerColor: '#9F1239',
+          markerShape: 'heart-sketch',
+          borderWidth: 0,
+          borderRadius: 20,
+          fontFamily: 'Cormorant Garamond',
+          typoFont: 'Corinthia',
+          scriptHeader: "We're Getting Married",
+          ornament: 'none',
+          backdropBlur: false,
+          shadowStyle: 'none',
+        },
+      },
+      {
+        id: 'swiss-minimal',
+        name: 'Tối Giản Thụy Sĩ (Bliss)',
+        desc: 'Trend 2026: số ngày cỡ đại xếp bất đối xứng cùng lưới lịch hairline',
+        defaultConfig: {
+          style: 'swiss-minimal',
+          backgroundColor: '#FFFFFF',
+          textColor: '#111827',
+          accentColor: '#18181B',
+          markerColor: '#18181B',
+          markerShape: 'badge',
+          headerFormat: 'numeric',
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          borderRadius: 8,
+          fontFamily: 'Montserrat',
+          typoFont: 'Corinthia',
+          scriptHeader: 'Save Our Date',
+          ornament: 'none',
+          backdropBlur: false,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'ticket-pass',
+        name: 'Vé Cưới Boarding Pass',
+        desc: 'Trend thiệp vé VIP xé góc kèm mã số kỷ niệm & dải lịch mini',
+        defaultConfig: {
+          style: 'ticket-pass',
+          backgroundColor: '#FFFBF5',
+          textColor: '#292524',
+          accentColor: '#9E5B42',
+          markerColor: '#9E5B42',
+          markerShape: 'badge',
+          borderWidth: 1,
+          borderColor: '#E7DDD0',
+          borderRadius: 16,
+          fontFamily: 'Playfair Display',
+          typoFont: 'Great Vibes',
+          scriptHeader: 'Admit Two',
+          ornament: 'none',
+          backdropBlur: false,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'polaroid-torn',
+        name: 'Bưu Ảnh Washi Tape',
+        desc: 'Băng dính washi nghệ thuật, khoanh bút mực & chữ thư pháp mềm mại',
+        defaultConfig: {
+          style: 'polaroid-torn',
+          backgroundColor: '#FFFFFF',
+          textColor: '#1C1917',
+          accentColor: '#14532D',
+          markerColor: '#14532D',
+          markerShape: 'circle-ink',
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          borderRadius: 12,
+          fontFamily: 'Cormorant Garamond',
+          typoFont: 'Pinyon Script',
+          scriptHeader: 'Save the Date',
+          ornament: 'none',
+          backdropBlur: false,
+          shadowStyle: 'elevated',
+        },
+      },
+      {
+        id: 'arch-mirror',
+        name: 'Gương Vòm Hoàng Gia',
+        desc: 'Khung vòm gương Old Money bao trọn tiêu đề & ngày trọng đại',
+        defaultConfig: {
+          style: 'arch-mirror',
+          backgroundColor: '#F9F7F3',
+          textColor: '#1F2937',
+          accentColor: '#881337',
+          markerColor: '#881337',
+          markerShape: 'ring',
+          borderWidth: 1,
+          borderColor: '#E7E0D6',
+          borderRadius: 24,
+          fontFamily: 'Playfair Display',
+          typoFont: 'Great Vibes',
+          scriptHeader: 'Our Eternal Day',
+          ornament: 'arch_gold',
+          backdropBlur: false,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'floating-pill',
+        name: 'Kính Lỏng Digital UI',
+        desc: 'Hot trend Dribbble 2026 kèm nút Lưu ngày vào Google/Apple Calendar',
+        defaultConfig: {
+          style: 'floating-pill',
+          backgroundColor: 'rgba(255,255,255,0.72)',
+          textColor: '#111827',
+          accentColor: '#BE185D',
+          markerColor: '#BE185D',
+          markerShape: 'heart-fill',
+          showAddCalendarBtn: true,
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.9)',
+          borderRadius: 24,
+          fontFamily: 'Be Vietnam Pro',
+          typoFont: 'Corinthia',
+          scriptHeader: 'Forever Begins',
+          ornament: 'none',
+          backdropBlur: true,
+          shadowStyle: 'elevated',
+        },
+      },
+      {
+        id: 'editorial-poster',
+        name: 'Tạp Chí Vogue Poster',
+        desc: 'Số ngày khổng lồ bên trái kết hợp thư pháp Save the Date & lịch mini',
+        defaultConfig: {
+          style: 'editorial-poster',
+          backgroundColor: '#FFFFFF',
+          textColor: '#111827',
+          accentColor: '#9F1239',
+          markerColor: '#9F1239',
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          borderRadius: 8,
+          fontFamily: 'Cormorant Garamond',
+          scriptHeader: 'Save the Date',
+          ornament: 'editorial_crest',
+          backdropBlur: false,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'botanical-arch',
+        name: 'Vòm Hoa Lá Botanical',
+        desc: 'Cành hoa góc thiệp tinh tế kết hợp chữ viết tay nghệ thuật & khung vòm',
+        defaultConfig: {
+          style: 'botanical-arch',
+          backgroundColor: '#F9F7F3',
+          textColor: '#1C1917',
+          accentColor: '#14532D',
+          markerColor: '#14532D',
+          borderWidth: 1,
+          borderColor: '#E7E2D8',
+          borderRadius: 24,
+          fontFamily: 'Playfair Display',
+          scriptHeader: 'Ngày Chung Đôi',
+          ornament: 'floral_corners',
+          backdropBlur: false,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'frosted-glass',
+        name: 'Pha Lê Kính Mờ',
+        desc: 'Kính mờ Glassmorphism nổi khối, hiệu ứng ánh sương 2026',
+        defaultConfig: {
+          style: 'frosted-glass',
+          backgroundColor: 'rgba(255,255,255,0.68)',
+          textColor: '#111827',
+          accentColor: '#BE185D',
+          markerColor: '#BE185D',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.85)',
+          borderRadius: 24,
+          fontFamily: 'Be Vietnam Pro',
+          scriptHeader: 'Our Wedding Day',
+          ornament: 'sakura_drift',
+          backdropBlur: true,
+          shadowStyle: 'elevated',
+        },
+      },
+      {
+        id: 'mini-strip',
+        name: 'Thanh Ngang Tuần Lễ',
+        desc: 'Tuần lễ đám cưới mini 7 ngày tối giản kiểu Hàn Quốc',
+        defaultConfig: {
+          style: 'mini-strip',
+          backgroundColor: 'transparent',
+          textColor: '#292524',
+          accentColor: '#9F1239',
+          markerColor: '#9F1239',
+          borderWidth: 0,
+          borderRadius: 16,
+          fontFamily: 'Montserrat',
+          ornament: 'botanical_branch',
+          backdropBlur: false,
+          shadowStyle: 'none',
+        },
+      },
+      {
+        id: 'card-pin',
+        name: 'Bưu Thiếp Đóng Dấu',
+        desc: 'Thiệp bưu thiếp cổ điển với tem Save The Date nghiêng nghệ thuật',
+        defaultConfig: {
+          style: 'card-pin',
+          backgroundColor: '#FAF6EE',
+          textColor: '#3E2F2B',
+          accentColor: '#9E5B42',
+          markerColor: '#9E5B42',
+          borderWidth: 1,
+          borderColor: '#D6C7B2',
+          borderRadius: 12,
+          fontFamily: 'Playfair Display',
+          ornament: 'arch_gold',
+          backdropBlur: false,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'classic-grid',
+        name: 'Lưới Tháng Cổ Điển',
+        desc: 'Lưới 31 ngày truyền thống với vòng tròn đánh dấu ngày cưới thanh lịch',
+        defaultConfig: {
+          style: 'classic-grid',
+          backgroundColor: 'transparent',
+          textColor: '#1C1917',
+          accentColor: '#9F1239',
+          markerColor: '#9F1239',
+          borderWidth: 0,
+          borderRadius: 16,
+          fontFamily: 'Playfair Display',
+          ornament: 'none',
+          backdropBlur: false,
+          shadowStyle: 'none',
+        },
+      },
     ],
     defaultConfig: {
       style: 'classic-grid',
@@ -102,10 +360,11 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     order: 2,
     availableStyles: [
       { id: 'boxes', name: 'Hộp Số Hiện Đại', desc: 'Khối hộp số bo góc nổi bật' },
-      { id: 'minimal', name: 'Tối Giản Tinh Tế', desc: 'Dãy số thanh mảnh không viền hộp' },
+      { id: 'editorial-split', name: 'Tạp Chí Chia Cột Vogue', desc: 'Số lớn sắc nét phân tách đường kẻ mảnh chuẩn 2026' },
+      { id: 'glass', name: 'Pha Lê Kính Mờ', desc: 'Hiệu ứng kính mờ ánh kim hiện đại' },
       { id: 'circles', name: 'Vòng Tròn Đồng Hồ', desc: 'Hình tròn hiển thị thời gian' },
       { id: 'flip-card', name: 'Thẻ Lật Cổ Điển', desc: 'Hiệu ứng đồng hồ lật vintage' },
-      { id: 'glass', name: 'Pha Lê Kính Mờ', desc: 'Hiệu ứng kính mờ ánh kim hiện đại' },
+      { id: 'minimal', name: 'Tối Giản Tinh Tế', desc: 'Dãy số thanh mảnh không viền hộp' },
       { id: 'romantic', name: 'Trái Tim Lãng Mạn', desc: 'Hộp số nhịp đập trái tim tình yêu' },
     ],
     defaultConfig: {
@@ -129,6 +388,9 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     order: 3,
     availableStyles: [
       { id: 'interactive-card', name: 'Thẻ Tương Tác Kèm Nút', desc: 'Hiển thị bản đồ kèm nút chỉ đường Google Maps & Hotline' },
+      { id: 'editorial-concierge', name: 'Thẻ Concierge Tạp Chí', desc: 'Bố cục tối giản sang trọng chuẩn Paperless Post' },
+      { id: 'dark-luxury-map', name: 'Thẻ Sảnh Tiệc Sang Trọng', desc: 'Huy hiệu sảnh tiệc kèm nút chỉ đường GPS nổi bật' },
+      { id: 'split-venue', name: 'Chia Đôi Giờ & Địa Điểm', desc: 'Cột trái giờ đón khách, cột phải địa chỉ & link bản đồ' },
       { id: 'minimal-pin', name: 'Ghim Vị Trí Tối Giản', desc: 'Tên địa điểm và nút mở ứng dụng bản đồ trên điện thoại' },
       { id: 'directions-card', name: 'Chỉ Đường Chi Tiết', desc: 'Thẻ thông tin dẫn đường sang trọng kèm ảnh địa điểm' },
     ],
@@ -152,8 +414,92 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     status: 'ACTIVE',
     order: 4,
     availableStyles: [
-      { id: 'vertical-dots', name: 'Trục Dọc Điểm Chấm', desc: 'Đường line dọc thanh thoát với các điểm mốc tình yêu' },
-      { id: 'milestone-cards', name: 'Thẻ Cột Mốc Xen Kẽ', desc: 'Các thẻ mốc thời gian bố trí ziczac trái phải' },
+      {
+        id: 'vertical-dots',
+        name: 'Trục Dọc Điểm Chấm',
+        desc: 'Đường line dọc thanh thoát với các điểm mốc tình yêu',
+        defaultConfig: {
+          style: 'vertical-dots',
+          accentColor: '#9F1239',
+          ornament: 'none',
+          shadowStyle: 'none',
+        },
+      },
+      {
+        id: 'milestone-cards',
+        name: 'Thẻ Cột Mốc Xen Kẽ',
+        desc: 'Các thẻ mốc thời gian bố trí zigzag trái phải quanh trục tim',
+        defaultConfig: {
+          style: 'milestone-cards',
+          backgroundColor: '#F9F7F3',
+          accentColor: '#14532D',
+          borderRadius: 20,
+          ornament: 'floral_corners',
+          scriptHeader: 'Our Love Story',
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'editorial-chronicle',
+        name: 'Biên Niên Sử Tạp Chí',
+        desc: 'Bố cục tạp chí Vogue năm lớn bên trái kết hợp mô tả thanh lịch',
+        defaultConfig: {
+          style: 'editorial-chronicle',
+          backgroundColor: '#FFFFFF',
+          accentColor: '#18181B',
+          textColor: '#111827',
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          borderRadius: 8,
+          fontFamily: 'Cormorant Garamond',
+          ornament: 'editorial_crest',
+          scriptHeader: 'The Chronicle',
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'floral-ribbon',
+        name: 'Nhánh Hoa Kỷ Niệm',
+        desc: 'Thẻ bo tròn hiện đại kết hợp kính mờ & badge năm nổi bật',
+        defaultConfig: {
+          style: 'floral-ribbon',
+          backgroundColor: 'rgba(255,255,255,0.68)',
+          accentColor: '#BE185D',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.85)',
+          borderRadius: 22,
+          ornament: 'sakura_drift',
+          scriptHeader: 'Our Eternal Love',
+          backdropBlur: true,
+          shadowStyle: 'elevated',
+        },
+      },
+      {
+        id: 'polaroid-story',
+        name: 'Thẻ Cột Mốc 3 Cột',
+        desc: 'Chia 3 thẻ kỷ niệm nằm ngang hiện đại chuẩn tạp chí ảnh',
+        defaultConfig: {
+          style: 'polaroid-story',
+          backgroundColor: '#FFFBF5',
+          accentColor: '#9E5B42',
+          borderRadius: 16,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'minimal-chapters',
+        name: 'Chương Tình Yêu (01.02.03)',
+        desc: 'Đánh số chương 01, 02, 03 tối giản kiểu sách ảnh nghệ thuật',
+        defaultConfig: {
+          style: 'minimal-chapters',
+          backgroundColor: '#FFFFFF',
+          accentColor: '#18181B',
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          borderRadius: 10,
+          shadowStyle: 'soft',
+        },
+      },
     ],
     defaultConfig: {
       title: 'Hành Trình Yêu Thương',
@@ -177,8 +523,68 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     status: 'ACTIVE',
     order: 5,
     availableStyles: [
-      { id: 'color-swatches', name: 'Bảng Mẫu Tròn Màu', desc: 'Các chấm tròn màu sắc kèm tên gọi gợi ý' },
-      { id: 'palette-cards', name: 'Thẻ Bảng Màu Thời Trang', desc: 'Thẻ phối màu thời trang kèm hướng dẫn' },
+      {
+        id: 'color-swatches',
+        name: 'Bảng Mẫu Tròn Màu',
+        desc: 'Các chấm tròn màu sắc kèm tên gọi gợi ý',
+        defaultConfig: { style: 'color-swatches', ornament: 'none' },
+      },
+      {
+        id: 'palette-cards',
+        name: 'Thẻ Pantone Thời Trang',
+        desc: 'Thẻ bảng màu thời trang cao cấp kèm nhãn tên màu',
+        defaultConfig: {
+          style: 'palette-cards',
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          borderRadius: 12,
+          fontFamily: 'Cormorant Garamond',
+          ornament: 'editorial_crest',
+          scriptHeader: 'Attire Guide',
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'editorial-strip',
+        name: 'Dải Màu Tạp Chí',
+        desc: 'Dải thanh màu tối giản kiểu Lookbook 2026',
+        defaultConfig: {
+          style: 'editorial-strip',
+          backgroundColor: '#F9F7F3',
+          borderRadius: 20,
+          ornament: 'botanical_branch',
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'lookbook-arch',
+        name: 'Vòm Lookbook Thời Trang',
+        desc: '4 khung vòm màu sắc tinh tế chuẩn phong cách Hàn Quốc',
+        defaultConfig: {
+          style: 'lookbook-arch',
+          backgroundColor: '#FFFFFF',
+          borderRadius: 20,
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'fabric-tags',
+        name: 'Thẻ Nhãn Vải (Color Tags)',
+        desc: 'Các nhãn màu bo tròn thanh lịch kèm tên chất liệu/tông màu',
+        defaultConfig: {
+          style: 'fabric-tags',
+          backgroundColor: 'rgba(255,255,255,0.7)',
+          backdropBlur: true,
+          borderRadius: 20,
+        },
+      },
+      {
+        id: 'minimal-dots',
+        name: 'Chấm Màu Tối Giản',
+        desc: 'Siêu gọn nhẹ không khung, tập trung các chấm màu trang phục',
+        defaultConfig: { style: 'minimal-dots', backgroundColor: 'transparent' },
+      },
     ],
     defaultConfig: {
       title: 'Gợi Ý Trang Phục (Dress Code)',
@@ -199,9 +605,73 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     status: 'ACTIVE',
     order: 6,
     availableStyles: [
+      {
+        id: 'editorial-vogue',
+        name: 'Tạp Chí Vogue & Dấu Nối',
+        desc: 'Hai họ đối xứng không khung hộp với dấu & thư pháp cỡ đại ở giữa',
+        defaultConfig: {
+          style: 'editorial-vogue',
+          backgroundColor: '#FFFFFF',
+          accentColor: '#18181B',
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          borderRadius: 10,
+          fontFamily: 'Cormorant Garamond',
+          scriptHeader: 'Two Families Become One',
+          ornament: 'none',
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'quiet-luxury',
+        name: 'Quiet Luxury Song Ngữ',
+        desc: 'Hai khung đường viền mảnh thanh lịch cùng nhãn song ngữ Việt - Anh',
+        defaultConfig: {
+          style: 'quiet-luxury',
+          backgroundColor: '#F9F7F3',
+          accentColor: '#14532D',
+          borderWidth: 1,
+          borderColor: '#E5E2DC',
+          borderRadius: 20,
+          fontFamily: 'Playfair Display',
+          scriptHeader: 'Ngày Chung Đôi',
+          ornament: 'floral_corners',
+          shadowStyle: 'soft',
+        },
+      },
+      {
+        id: 'royal-arch',
+        name: 'Khung Vòm Song Hỷ',
+        desc: 'Hai vòm cong mềm mại đồng bộ màu nhấn chủ đạo của thiệp',
+        defaultConfig: {
+          style: 'royal-arch',
+          backgroundColor: 'rgba(255,255,255,0.72)',
+          accentColor: '#9F1239',
+          borderRadius: 24,
+          backdropBlur: true,
+          ornament: 'arch_gold',
+          shadowStyle: 'elevated',
+        },
+      },
+      {
+        id: 'envelope-seal',
+        name: 'Thư Mời Dấu Sáp Hỷ',
+        desc: 'Biểu tượng dấu sáp Song Hỷ ở đỉnh, đường kẻ ngang tinh tế',
+        defaultConfig: {
+          style: 'envelope-seal',
+          backgroundColor: '#FFFBF5',
+          accentColor: '#881337',
+          borderWidth: 1,
+          borderColor: '#EADFD0',
+          borderRadius: 16,
+          fontFamily: 'Cormorant Garamond',
+          ornament: 'editorial_crest',
+          shadowStyle: 'soft',
+        },
+      },
       { id: 'two-column-card', name: 'Hai Cột Trang Trọng', desc: 'Nhà trai bên trái, Nhà gái bên phải cân xứng chuẩn lễ nghi' },
-      { id: 'crest-classic', name: 'Huy Hiệu Hoàng Gia', desc: 'Bố cục phong cách thiệp cưới hoàng gia cổ điển' },
-      { id: 'minimalist-row', name: 'Dòng Tối Giản', desc: 'Thẻ ngang tối giản thanh lịch hiện đại' },
+      { id: 'minimal-divider', name: 'Đường Kẻ Tối Giản', desc: 'Không đóng khung, chỉ đường hairline chia đôi tinh gọn' },
+      { id: 'stacked-flow', name: 'Xếp Tầng Đứng Hiện Đại', desc: 'Nhà Trai phía trên - Nhà Gái phía dưới nối tim' },
     ],
     defaultConfig: {
       style: 'two-column-card',
@@ -233,6 +703,9 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     order: 7,
     availableStyles: [
       { id: 'pill-button', name: 'Nút Bo Tròn Nổi Bật', desc: 'Nút icon chuông kèm chữ Thêm vào lịch' },
+      { id: 'editorial-date-bar', name: 'Thanh Tạp Chí Vogue', desc: 'Thanh đường kẻ mảnh kèm nhãn + LƯU LỊCH' },
+      { id: 'floating-glass', name: 'Nút Nổi Đậm Sắc Màu', desc: 'Nút bo tròn nổi bật đồng bộ màu nhấn chủ đạo' },
+      { id: 'minimal-outline', name: 'Viền Mảnh Tối Giản', desc: 'Nút trong suốt viền mảnh nhẹ nhàng' },
     ],
     defaultConfig: {
       buttonText: 'Thêm Lịch Nhắc Sự Kiện Cưới',
@@ -252,7 +725,10 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     status: 'ACTIVE',
     order: 8,
     availableStyles: [
-      { id: 'hotline-bar', name: 'Thanh Hotline Nhanh', desc: 'Thanh số điện thoại kèm icon gọi thoại' },
+      { id: 'hotline-bar', name: 'Thanh Pill Đôi', desc: 'Hai nút tròn đồng bộ màu nhấn của thiệp' },
+      { id: 'editorial-concierge', name: 'Thẻ Concierge Tạp Chí', desc: 'Thanh nhãn HOTLINE kèm nút Nhà Trai / Nhà Gái' },
+      { id: 'glass-buttons', name: 'Nút Kính Mờ Hiện Đại', desc: 'Hai nút kính mờ bo góc dịu mắt' },
+      { id: 'minimal-line', name: 'Gạch Chân Tối Giản', desc: 'Đường gạch dưới thanh mảnh tinh tế' },
     ],
     defaultConfig: {
       label: 'Liên Hệ Đón Tiếp: 0988 888 888',
@@ -348,6 +824,9 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
       { id: 'gold-badge', name: 'Huy Hiệu Mạ Vàng', desc: 'Khung mạ vàng trang trọng hiển thị Thân gửi: [Tên khách]' },
       { id: 'calligraphy', name: 'Thư Pháp Bay Bổng', desc: 'Chữ viết tay nghệ thuật bay bổng mềm mại' },
       { id: 'ticket-seal', name: 'Vé Mời Vintage Đóng Dấu', desc: 'Vé mời cổ điển có tem niêm phong và mã số khách' },
+      { id: 'editorial-name', name: 'Nhãn Tên Tạp Chí', desc: 'Đường kẻ ngang Vogue trang trọng 2 bên' },
+      { id: 'ribbon-banner', name: 'Dải Ruy Băng Danh Thiếp', desc: 'Nhãn chữ nổi bật phía trên tên khách mời' },
+      { id: 'glass-name', name: 'Thẻ Kính Mờ VIP', desc: 'Khung kính mờ bo góc hiện đại' },
     ],
     defaultConfig: {
       prefix: 'Thân gửi:',
@@ -370,6 +849,8 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
       { id: 'vinyl-retro', name: 'Đĩa Than Retro Xoay 360', desc: 'Đĩa than vinyl có cần gạt và chuyển động xoay sống động' },
       { id: 'cassette', name: 'Băng Cassette Vintage', desc: 'Băng từ cổ điển cuộn băng quay liên tục vintage' },
       { id: 'compact-bar', name: 'Thanh Mini Nổi Tối Giản', desc: 'Thanh sóng âm thanh waveform thanh mảnh' },
+      { id: 'glass-pill-player', name: 'Thanh Kính Mờ Playing', desc: 'Thanh pill kính mờ hiện đại kèm nút nhạc' },
+      { id: 'editorial-track', name: 'Thẻ Tạp Chí Minimalist', desc: 'Thẻ nhạc tối giản phong cách Apple Music Editorial' },
     ],
     defaultConfig: {
       autoPlay: false,
@@ -389,17 +870,25 @@ export const SYSTEM_WIDGETS_CATALOG: Omit<SystemWidgetDefinition, 'usageCount'>[
     status: 'ACTIVE',
     order: 14,
     availableStyles: [
-      { id: 'cinema-frame', name: 'Khung Phim Điện Ảnh', desc: 'Khung video bo góc phong cách phim màn ảnh rộng' },
+      { id: 'cinema-frame', name: 'Rạp Phim Màn Ảnh Rộng', desc: 'Khung tối điện ảnh 16:9 sang trọng' },
+      { id: 'editorial-arch', name: 'Vòm Nghệ Thuật Hàn Quốc', desc: 'Khung vòm bo cong thanh lịch' },
+      { id: 'polaroid-film', name: 'Thước Phim Polaroid', desc: 'Viền giấy kem kèm chú thích phim' },
+      { id: 'glass-player', name: 'Pha Lê Kính Mờ', desc: 'Thẻ kính mờ hiện đại tinh tế' },
+      { id: 'minimal-clean', name: 'Tối Giản Không Viền', desc: 'Video tràn viền gọn đẹp' },
     ],
     defaultConfig: {
-      videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      videoUrl: '',
+      videoTitle: 'Our Wedding Film',
+      videoSubtitle: 'Khoảnh khắc hạnh phúc của chúng mình',
+      style: 'cinema-frame',
       aspectRatio: '16:9',
+      loop: true,
     },
   },
 ];
 
 export async function getAllSystemWidgets(): Promise<SystemWidgetDefinition[]> {
-  const customSettings = readJsonFile<Record<string, Partial<SystemWidgetDefinition>>>(WIDGET_SETTINGS_FILE, {});
+  const customSettings = await readCustomWidgetSettings();
 
   // Thống kê thật từ Database (Zero-mock policy)
   const widgetUsageCounts: Record<string, number> = {};
@@ -483,14 +972,14 @@ export async function updateSystemWidget(
   widgetId: string,
   updates: Partial<SystemWidgetDefinition>
 ): Promise<SystemWidgetDefinition | null> {
-  const customSettings = readJsonFile<Record<string, Partial<SystemWidgetDefinition>>>(WIDGET_SETTINGS_FILE, {});
+  const customSettings = await readCustomWidgetSettings();
   customSettings[widgetId] = {
     ...(customSettings[widgetId] || {}),
     ...updates,
     updatedAt: new Date().toISOString(),
   };
 
-  writeJsonFile(WIDGET_SETTINGS_FILE, customSettings);
+  await writeCustomWidgetSettings(customSettings);
 
   const all = await getAllSystemWidgets();
   return all.find((w) => w.id === widgetId) || null;
@@ -535,7 +1024,7 @@ export async function deleteWidgetStyle(
 export async function createCustomWidget(
   widgetData: Partial<SystemWidgetDefinition>
 ): Promise<SystemWidgetDefinition> {
-  const customSettings = readJsonFile<Record<string, Partial<SystemWidgetDefinition>>>(WIDGET_SETTINGS_FILE, {});
+  const customSettings = await readCustomWidgetSettings();
   const id = widgetData.id || `custom_${Date.now()}`;
 
   const newWidget: SystemWidgetDefinition = {
@@ -559,6 +1048,6 @@ export async function createCustomWidget(
   };
 
   customSettings[id] = newWidget;
-  writeJsonFile(WIDGET_SETTINGS_FILE, customSettings);
+  await writeCustomWidgetSettings(customSettings);
   return newWidget;
 }

@@ -11,11 +11,19 @@ export interface StudioFont {
 
 export const STUDIO_FONTS: StudioFont[] = [
   {
+    id: 'corinthia',
+    name: 'Corinthia',
+    family: "'Corinthia', 'Great Vibes', cursive, serif",
+    googleFont: 'Corinthia:wght@400;700',
+    desc: 'Viết tay quý phái chuẩn tiếng Việt',
+    category: 'script',
+  },
+  {
     id: 'paris-regular',
     name: 'Paris Regular',
-    family: "'Parisienne', 'Paris Regular', cursive, serif",
-    googleFont: 'Parisienne',
-    desc: 'Mềm mại thanh lịch quý phái',
+    family: "'Corinthia', 'Beau Rivage', cursive, serif",
+    googleFont: 'Corinthia:wght@400;700',
+    desc: 'Mềm mại thanh lịch (hỗ trợ đầy đủ tiếng Việt)',
     category: 'script',
   },
   {
@@ -43,17 +51,49 @@ export const STUDIO_FONTS: StudioFont[] = [
     category: 'script',
   },
   {
+    id: 'beau-rivage',
+    name: 'Beau Rivage',
+    family: "'Beau Rivage', cursive, serif",
+    googleFont: 'Beau+Rivage',
+    desc: 'Thư pháp bay bổng chuẩn tiếng Việt',
+    category: 'script',
+  },
+  {
+    id: 'carattere',
+    name: 'Carattere',
+    family: "'Carattere', cursive, serif",
+    googleFont: 'Carattere',
+    desc: 'Chữ ký thanh tao chuẩn tiếng Việt',
+    category: 'script',
+  },
+  {
+    id: 'mea-culpa',
+    name: 'Mea Culpa',
+    family: "'Mea Culpa', cursive, serif",
+    googleFont: 'Mea+Culpa',
+    desc: 'Thư pháp cưới sang trọng tiếng Việt',
+    category: 'script',
+  },
+  {
+    id: 'fleur-de-leah',
+    name: 'Fleur De Leah',
+    family: "'Fleur De Leah', cursive, serif",
+    googleFont: 'Fleur+De+Leah',
+    desc: 'Hoa văn hoàng gia chuẩn tiếng Việt',
+    category: 'script',
+  },
+  {
     id: 'chillatos',
     name: 'Chillatos',
-    family: "'Alex Brush', 'Chillatos', cursive, serif",
+    family: "'Alex Brush', cursive, serif",
     googleFont: 'Alex+Brush',
-    desc: 'Thư pháp nghệ thuật',
+    desc: 'Thư pháp nghệ thuật tiếng Việt',
     category: 'script',
   },
   {
     id: 'edwardian',
     name: 'Edwardian',
-    family: "'Great Vibes', 'EdwardianKT', cursive, serif",
+    family: "'Great Vibes', cursive, serif",
     googleFont: 'Great+Vibes',
     desc: 'Uốn lượn phong cách Châu Âu',
     category: 'script',
@@ -87,7 +127,23 @@ export const STUDIO_FONTS: StudioFont[] = [
     name: 'Playfair Display',
     family: "'Playfair Display', serif",
     googleFont: 'Playfair+Display:ital,wght@0,400;0,600;0,700;1,400',
-    desc: 'Serif hiện đại tinh tế',
+    desc: 'Serif hiện đại tinh tế chuẩn tiếng Việt',
+    category: 'serif',
+  },
+  {
+    id: 'cormorant-sc',
+    name: 'Cormorant SC',
+    family: "'Cormorant SC', 'Playfair Display', serif",
+    googleFont: 'Cormorant+SC:wght@500;600;700',
+    desc: 'Tiêu đề in hoa cổ điển chuẩn tiếng Việt',
+    category: 'serif',
+  },
+  {
+    id: 'playfair-sc',
+    name: 'Playfair Display SC',
+    family: "'Playfair Display SC', 'Playfair Display', serif",
+    googleFont: 'Playfair+Display+SC:wght@400;700',
+    desc: 'Chữ in hoa tạp chí Vogue chuẩn tiếng Việt',
     category: 'serif',
   },
   {
@@ -107,35 +163,19 @@ export const STUDIO_FONTS: StudioFont[] = [
     category: 'script',
   },
   {
-    id: 'marck-script',
-    name: 'Marck Script',
-    family: "'Marck Script', cursive, serif",
-    googleFont: 'Marck+Script',
-    desc: 'Thanh mảnh tự nhiên',
-    category: 'script',
-  },
-  {
     id: 'italianno',
     name: 'Italianno',
     family: "'Italianno', cursive, serif",
     googleFont: 'Italianno',
-    desc: 'Thư pháp Ý cổ điển',
-    category: 'script',
-  },
-  {
-    id: 'rouge-script',
-    name: 'Rouge Script',
-    family: "'Rouge Script', cursive, serif",
-    googleFont: 'Rouge+Script',
-    desc: 'Chữ ký nghệ thuật quý tộc',
+    desc: 'Thư pháp Ý cổ điển chuẩn tiếng Việt',
     category: 'script',
   },
   {
     id: 'sacramento',
     name: 'Sacramento',
-    family: "'Sacramento', cursive, serif",
+    family: "'Sacramento', 'Ephesis', cursive, serif",
     googleFont: 'Sacramento',
-    desc: 'Nét bút mảnh mai tinh tế',
+    desc: 'Thanh lịch lãng mạn bay bổng',
     category: 'script',
   },
   {
@@ -155,27 +195,11 @@ export const STUDIO_FONTS: StudioFont[] = [
     category: 'serif',
   },
   {
-    id: 'bodoni-moda',
-    name: 'Bodoni Moda',
-    family: "'Bodoni Moda', serif",
-    googleFont: 'Bodoni+Moda:ital,wght@0,400;0,600;1,400',
-    desc: 'Serif thời trang cao cấp Vogue',
-    category: 'serif',
-  },
-  {
     id: 'cormorant-garamond',
     name: 'Cormorant Garamond',
     family: "'Cormorant Garamond', serif",
     googleFont: 'Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400',
-    desc: 'Cổ điển thơ mộng',
-    category: 'serif',
-  },
-  {
-    id: 'cinzel-decorative',
-    name: 'Cinzel Decorative',
-    family: "'Cinzel Decorative', serif",
-    googleFont: 'Cinzel+Decorative:wght@400;700',
-    desc: 'Tiêu đề La Mã kiêu sa',
+    desc: 'Cổ điển thơ mộng chuẩn tiếng Việt',
     category: 'serif',
   },
   {
@@ -205,13 +229,15 @@ export const STUDIO_FONTS: StudioFont[] = [
 ];
 
 export const GOOGLE_FONTS_STYLESHEET_URL =
-  'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Bodoni+Moda:ital,wght@0,400;0,600;1,400&family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Dancing+Script:wght@500;700&family=Ephesis&family=Great+Vibes&family=Italianno&family=Lovers+Quarrel&family=Marck+Script&family=MonteCarlo&family=Montserrat:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Parisienne&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Prata&family=Rouge+Script&family=Sacramento&family=WindSong:wght@400;500&display=swap';
+  'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Beau+Rivage&family=Carattere&family=Corinthia:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Cormorant+SC:wght@500;600;700&family=Dancing+Script:wght@500;700&family=Ephesis&family=Fleur+De+Leah&family=Great+Vibes&family=Italianno&family=Lovers+Quarrel&family=Mea+Culpa&family=MonteCarlo&family=Montserrat:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Playfair+Display+SC:wght@400;700&family=Prata&family=Sacramento&family=WindSong:wght@400;500&display=swap';
 
 export function resolveFontFamily(family?: string): string {
   if (!family) {
     return 'var(--font-sans), system-ui, -apple-system, sans-serif';
   }
-  const clean = family.trim().replace(/^['"]+|['"]+$/g, '');
+  // Safely extract primary font family name even if comma-separated or wrapped with quotes
+  const primaryName = family.split(',')[0].trim().replace(/^['"]+|['"]+$/g, '');
+  const clean = primaryName;
   const norm = clean.toLowerCase().replace(/^font-/, '').replace(/[-_]/g, ' ').trim();
 
   if (norm === 'sans serif' || norm === 'sans') {
@@ -220,14 +246,41 @@ export function resolveFontFamily(family?: string): string {
   if (norm === 'serif') {
     return 'var(--font-playfair), Georgia, serif';
   }
+  if (norm === 'sacramento') {
+    return "'Sacramento', 'Ephesis', cursive, serif";
+  }
+
+  // Look up in configured studio fonts catalog
+  const matchedFont = STUDIO_FONTS.find(
+    (f) => f.name.toLowerCase() === norm || f.id.toLowerCase() === norm
+  );
+  if (matchedFont) {
+    return matchedFont.family;
+  }
+
+  if (norm === 'corinthia') {
+    return "'Corinthia', 'Great Vibes', cursive, serif";
+  }
   if (norm === 'paris regular' || norm === 'parisienne') {
-    return "'Parisienne', 'Paris Regular', cursive, serif";
+    return "'Corinthia', 'Beau Rivage', 'Great Vibes', cursive, serif";
+  }
+  if (norm === 'beau rivage') {
+    return "'Beau Rivage', 'Corinthia', cursive, serif";
+  }
+  if (norm === 'carattere') {
+    return "'Carattere', 'Corinthia', cursive, serif";
+  }
+  if (norm === 'mea culpa') {
+    return "'Mea Culpa', 'Pinyon Script', cursive, serif";
+  }
+  if (norm === 'fleur de leah') {
+    return "'Fleur De Leah', 'Great Vibes', cursive, serif";
   }
   if (norm === 'chillatos') {
-    return "'Alex Brush', 'Chillatos', cursive, serif";
+    return "'Alex Brush', cursive, serif";
   }
   if (norm === 'edwardiankt' || norm === 'edwardian') {
-    return "'Great Vibes', 'EdwardianKT', cursive, serif";
+    return "'Great Vibes', cursive, serif";
   }
   if (norm === 'pinyon script' || norm === 'pinyon') {
     return "'Pinyon Script', cursive, serif";
@@ -235,17 +288,23 @@ export function resolveFontFamily(family?: string): string {
   if (norm === 'playfair display' || norm === 'playfair') {
     return "'Playfair Display', serif";
   }
+  if (norm === 'playfair display sc' || norm === 'playfair sc') {
+    return "'Playfair Display SC', 'Playfair Display', serif";
+  }
   if (norm === 'great vibes') {
     return "'Great Vibes', cursive, serif";
   }
   if (norm === 'cormorant garamond' || norm === 'cormorant') {
     return "'Cormorant Garamond', serif";
   }
+  if (norm === 'cormorant sc') {
+    return "'Cormorant SC', 'Playfair Display', serif";
+  }
   if (norm === 'alex brush') {
     return "'Alex Brush', cursive, serif";
   }
   if (norm === 'cinzel decorative' || norm === 'cinzel') {
-    return "'Cinzel Decorative', 'Cinzel', serif";
+    return "'Cormorant SC', 'Playfair Display SC', serif";
   }
   if (norm === 'dancing script') {
     return "'Dancing Script', cursive, serif";
@@ -269,16 +328,13 @@ export function resolveFontFamily(family?: string): string {
     return "'Lovers Quarrel', cursive, serif";
   }
   if (norm === 'marck script') {
-    return "'Marck Script', cursive, serif";
+    return "'Dancing Script', cursive, serif";
   }
   if (norm === 'italianno') {
     return "'Italianno', cursive, serif";
   }
   if (norm === 'rouge script') {
-    return "'Rouge Script', cursive, serif";
-  }
-  if (norm === 'sacramento') {
-    return "'Sacramento', cursive, serif";
+    return "'Great Vibes', cursive, serif";
   }
   if (norm === 'windsong') {
     return "'WindSong', cursive, serif";
@@ -287,11 +343,11 @@ export function resolveFontFamily(family?: string): string {
     return "'Prata', serif";
   }
   if (norm === 'bodoni moda' || norm === 'bodoni') {
-    return "'Bodoni Moda', serif";
+    return "'Playfair Display', serif";
   }
 
   // Fallback
-  return `'${clean}', cursive, serif`;
+  return `'${clean}', 'Be Vietnam Pro', serif`;
 }
 
 /**

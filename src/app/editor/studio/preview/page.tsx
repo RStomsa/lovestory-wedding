@@ -3,16 +3,30 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Volume2, VolumeX, ArrowLeft, Heart, Share2, Sparkles } from 'lucide-react';
-import { CanvasConfig, CanvasElement } from '@/components/editor/studio/studioTypes';
+import { CanvasConfig, CanvasElement, WeddingProfileData } from '@/components/editor/studio/studioTypes';
 import StudioFallingOverlay from '@/components/editor/studio/StudioFallingOverlay';
 import StudioWidgetRenderer from '@/components/editor/studio/StudioWidgetRenderer';
+import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
 import { resolveFontFamily } from '@/lib/studioFonts';
+import { getImageFrameImgStyle } from '@/lib/studioUtils';
+import {
+  resolveTextEffectStyling,
+  renderStudioShapeElement,
+  renderCurvedTextSvg,
+  getTextFlexAlignClass,
+  resolveContinuousAnimClass,
+  resolveContinuousAnimStyle,
+  ScrollEntranceBox,
+  CanvasBackgroundLayer,
+} from '@/lib/studioElementRenderHelpers';
 
 export default function StudioLivePreviewPage() {
   const [canvasData, setCanvasData] = useState<{
     canvas: CanvasConfig;
     elements: CanvasElement[];
+    weddingProfile?: WeddingProfileData;
   } | null>(null);
+  const [envelopeDismissed, setEnvelopeDismissed] = useState(false);
 
   const [isPlayingMusic, setIsPlayingMusic] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -87,27 +101,13 @@ export default function StudioLivePreviewPage() {
     );
   }
 
-  const { canvas, elements } = canvasData;
+  const { canvas, elements, weddingProfile } = canvasData;
+  const activeProfile = weddingProfile || canvas.weddingProfile;
+  const showEnvelope = canvas.envelopeCover?.enabled !== false && !envelopeDismissed;
 
   const renderElement = (el: CanvasElement) => {
-    let entranceClass = '';
-    const entranceType = el.animation?.type;
-    if (entranceType && entranceType !== 'none') {
-      if (entranceType === 'slide-up') entranceClass = 'anim-slide-up';
-      else if (entranceType === 'slide-down') entranceClass = 'anim-slide-down';
-      else if (entranceType === 'slide-left') entranceClass = 'anim-slide-left';
-      else if (entranceType === 'slide-right') entranceClass = 'anim-slide-right';
-      else if (entranceType === 'zoom-in') entranceClass = 'anim-zoom-in';
-      else if (entranceType === 'zoom-out') entranceClass = 'anim-zoom-out';
-      else if (entranceType === 'fade-in') entranceClass = 'animate-fade-in';
-      else if (entranceType === 'rotate-in') entranceClass = 'anim-rotate-in';
-      else if (entranceType === 'bounce-in') entranceClass = 'anim-bounce-in';
-    }
-
-    let animClass = '';
-    if (el.continuousAnimation?.type === 'floating') animClass = 'animate-float';
-    else if (el.continuousAnimation?.type === 'heartbeat') animClass = 'animate-heartbeat';
-    else if (el.continuousAnimation?.type === 'wobble') animClass = 'animate-wobble';
+    const animClass = resolveContinuousAnimClass(el.continuousAnimation?.type);
+    const continuousStyle = resolveContinuousAnimStyle(el);
 
     const flipStyle = `${el.flipX ? 'scaleX(-1)' : ''} ${el.flipY ? 'scaleY(-1)' : ''}`.trim();
     const boxShadow = el.shadow?.enabled
@@ -121,157 +121,85 @@ export default function StudioLivePreviewPage() {
       ? `brightness(${el.filter.brightness ?? 100}%) contrast(${el.filter.contrast ?? 100}%) saturate(${el.filter.saturate ?? 100}%) sepia(${el.filter.sepia ?? 0}%)`
       : undefined;
 
-    const entranceStyle: React.CSSProperties = entranceClass
-      ? {
-          animationDuration: `${el.animation?.duration ?? 1.0}s`,
-          animationDelay: `${el.animation?.delay ?? 0}s`,
-          animationFillMode: 'both',
-        }
-      : {};
-
     const renderInner = () => {
       switch (el.type) {
-        case 'text':
+        case 'text': {
           if (el.isCurved) {
-            const w = el.width;
-            const h = el.height;
-            const curv = el.curvature ?? 40;
-            const pathD = `M 10 ${h / 2 + curv} Q ${w / 2} ${h / 2 - curv} ${w - 10} ${h / 2 + curv}`;
-            return (
-              <div
-                className={`w-full h-full flex items-center justify-center ${animClass}`}
-                style={{
-                  transform: flipStyle || undefined,
-                  boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                }}
-              >
-                <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible w-full h-full">
-                  <defs>
-                    <path id={`live-curve-${el.id}`} d={pathD} fill="none" />
-                  </defs>
-                  <text
-                    fill={el.color || '#000'}
-                    fontFamily={resolveFontFamily(el.fontFamily)}
-                    fontSize={el.fontSize || 16}
-                    fontWeight={el.fontWeight || 'normal'}
-                    fontStyle={el.fontStyle || 'normal'}
-                    letterSpacing={el.letterSpacing ? `${el.letterSpacing}px` : undefined}
-                  >
-                    <textPath href={`#live-curve-${el.id}`} startOffset="50%" textAnchor="middle">
-                      {el.text}
-                    </textPath>
-                  </text>
-                </svg>
-              </div>
-            );
+            return renderCurvedTextSvg(el, 'live', animClass, boxShadow, flipStyle);
           }
 
+          const { spanClass: foilClass, outerStyle: textFxStyle } = resolveTextEffectStyling(el, textShadow);
           return (
             <div
-              className={`w-full h-full flex flex-col justify-center select-none ${animClass}`}
+              className={`w-full h-full flex flex-col justify-center ${getTextFlexAlignClass(el.textAlign)} overflow-visible select-none ${animClass}`}
               style={{
                 fontFamily: resolveFontFamily(el.fontFamily),
                 fontSize: `${el.fontSize || 16}px`,
                 fontWeight: el.fontWeight || 'normal',
                 fontStyle: el.fontStyle || 'normal',
-                color: el.color || '#000',
                 textAlign: el.textAlign || 'center',
                 letterSpacing: el.letterSpacing ? `${el.letterSpacing}px` : 'normal',
-                lineHeight: el.lineHeight || 1.2,
-                padding: el.padding ? `${el.padding}px` : undefined,
+                lineHeight: el.lineHeight || 1.35,
+                padding: el.padding !== undefined ? `${el.padding}px` : '4px 6px',
                 boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                textShadow: textShadow !== 'none' ? textShadow : undefined,
                 transform: flipStyle || undefined,
+                ...textFxStyle,
+                ...continuousStyle,
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
               }}
             >
-              {el.text}
+              {foilClass ? <span className={foilClass}>{el.text}</span> : el.text}
             </div>
           );
+        }
 
         case 'image':
         case 'graphic':
           return (
             <div
-              className={`w-full h-full ${animClass}`}
+              className={`relative w-full h-full ${animClass}`}
               style={{
                 transform: flipStyle || undefined,
                 boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
                 borderRadius: el.borderRadius ? `${el.borderRadius}px` : '0px',
                 overflow: 'hidden',
+                ...continuousStyle,
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={el.src}
                 alt={el.alt || 'Wedding asset'}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: el.objectFit || 'cover',
-                  filter: filterStyle,
-                }}
+                style={getImageFrameImgStyle(el)}
                 draggable={false}
               />
+              {el.overlayOpacity && el.overlayOpacity > 0 ? (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    backgroundColor: el.overlayColor || '#000000',
+                    opacity: Math.min(0.85, el.overlayOpacity / 100),
+                  }}
+                />
+              ) : null}
             </div>
           );
 
         case 'shape':
-          if (el.shapeType === 'circle') {
-            return (
-              <div
-                className={`w-full h-full rounded-full ${animClass}`}
-                style={{
-                  backgroundColor: el.fillColor || '#e8d29b',
-                  border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                  boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                  transform: flipStyle || undefined,
-                }}
-              />
-            );
-          }
-          if (el.shapeType === 'triangle') {
-            return (
-              <div
-                className={`w-full h-full ${animClass}`}
-                style={{
-                  backgroundColor: el.fillColor || '#e8d29b',
-                  clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
-                  border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                  boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                  transform: flipStyle || undefined,
-                }}
-              />
-            );
-          }
-          if (el.shapeType === 'line') {
-            return (
-              <div
-                className={`w-full ${animClass}`}
-                style={{
-                  height: `${el.borderWidth || 2}px`,
-                  backgroundColor: el.fillColor || '#9c5a1a',
-                  transform: flipStyle || undefined,
-                }}
-              />
-            );
-          }
-          return (
-            <div
-              className={`w-full h-full ${animClass}`}
-              style={{
-                backgroundColor: el.fillColor || '#FAF7F2',
-                borderRadius: el.borderRadius ? `${el.borderRadius}px` : el.shapeType === 'square' ? '8px' : '0px',
-                border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                transform: flipStyle || undefined,
-              }}
-            />
-          );
+          return renderStudioShapeElement(el, animClass, boxShadow, flipStyle, 'prev');
 
         case 'widget':
-          return <StudioWidgetRenderer element={el} isSelected={false} canvasBackground={canvas.background} />;
+          return (
+            <div className={`w-full h-full ${animClass}`} style={continuousStyle}>
+              <StudioWidgetRenderer
+                element={el}
+                isSelected={false}
+                canvasBackground={canvas.background}
+                weddingProfile={canvas.weddingProfile}
+              />
+            </div>
+          );
 
         default:
           return null;
@@ -292,15 +220,25 @@ export default function StudioLivePreviewPage() {
           opacity: el.opacity,
         }}
       >
-        <div className={`w-full h-full ${entranceClass}`} style={entranceStyle}>
+        <ScrollEntranceBox element={el} filterStyle={filterStyle}>
           {renderInner()}
-        </div>
+        </ScrollEntranceBox>
       </div>
     );
   };
 
   return (
     <div className="min-h-screen bg-stone-900 flex flex-col items-center justify-start relative">
+      {showEnvelope && (
+        <EnvelopeOpeningEffect
+          coverId={canvas.envelopeCover?.coverId || 'default'}
+          autoOpen={canvas.envelopeCover?.autoOpen ?? false}
+          groomName={activeProfile?.groom?.shortName || activeProfile?.groom?.fullName || 'Chú Rể'}
+          brideName={activeProfile?.bride?.shortName || activeProfile?.bride?.fullName || 'Cô Dâu'}
+          weddingDate={activeProfile?.ceremonies?.find((c) => c.isMain)?.date || '2026-11-28'}
+          onOpen={() => setEnvelopeDismissed(true)}
+        />
+      )}
       {/* Top Floating Control Pill */}
       <div className="fixed top-4 z-50 flex items-center gap-2 bg-stone-900/80 backdrop-blur-md px-3.5 py-2 rounded-full border border-stone-800 shadow-2xl text-white">
         <Link
@@ -327,10 +265,11 @@ export default function StudioLivePreviewPage() {
       <div
         className="relative w-full max-w-[500px] shadow-2xl my-0 sm:my-8 min-h-screen"
         style={{
-          backgroundColor: canvas.background,
+          background: canvas.background,
           minHeight: `${canvas.height}px`,
         }}
       >
+        <CanvasBackgroundLayer canvas={canvas} />
         {/* Falling Effect Layer */}
         {canvas.fallingEffect?.enabled && (
           <StudioFallingOverlay

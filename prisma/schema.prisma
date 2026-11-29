@@ -40,21 +40,30 @@ model Session {
 }
 
 model Template {
-  id           String                  @id // 'burgundy' | 'pastel' | 'floral' | 'retro'
-  name         String
-  slug         String                  @unique
-  description  String
-  tier         String                  @default("BASIC") // BASIC | VIP
-  price        Int                     @default(0) // Giá bán lẻ (30.000 VNĐ cho mẫu VIP)
-  badge        String?
-  thumbnail    String
-  isActive     Boolean                 @default(true)
-  displayOrder Int                     @default(0)
-  createdAt    DateTime                @default(now())
-  updatedAt    DateTime                @updatedAt
+  id            String                  @id // 'burgundy' | 'pastel' | 'floral' | 'retro' | custom slug
+  name          String
+  slug          String                  @unique
+  description   String
+  category      String                  @default("wedding")
+  code          String?
+  subtitle      String?
+  tier          String                  @default("BASIC") // FREE | BASIC | VIP
+  price         Int                     @default(0) // Giá bán lẻ (30.000 VNĐ cho mẫu VIP)
+  badge         String?
+  thumbnail     String
+  presetData    String?                 // JSON StudioTemplatePreset ({ config, elements, imagesCount })
+  isCustom      Boolean                 @default(false)
+  isPublished   Boolean                 @default(true)
+  isTrashed     Boolean                 @default(false)
+  trashedAt     DateTime?
+  trashedReason String?
+  isActive      Boolean                 @default(true)
+  displayOrder  Int                     @default(0)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
 
-  sites        Site[]
-  purchases    UserPurchasedTemplate[]
+  sites         Site[]
+  purchases     UserPurchasedTemplate[]
 }
 
 model UserPurchasedTemplate {
@@ -170,4 +179,10 @@ model CustomGraphic {
   userId        String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

@@ -67,20 +67,35 @@ function LoginFormContent() {
   const isAccessingAdmin = redirectParam === '/admin' || redirectParam?.startsWith('/admin');
   const isForbiddenUser = isAuthenticated && user && user.role !== 'ADMIN' && (isAccessingAdmin || errorParam === 'forbidden');
 
-  // Handle auto-redirection when already authenticated
+  // Handle auto-redirection when already authenticated (with anti-bounce guard)
   useEffect(() => {
     if (!isAuthenticated || !user) return;
 
-    if (user.role === 'ADMIN') {
-      window.location.href = redirectParam || '/admin';
-      return;
+    const destination =
+      user.role === 'ADMIN'
+        ? redirectParam || '/admin'
+        : redirectParam && !redirectParam.startsWith('/admin')
+        ? redirectParam
+        : '/dashboard';
+
+    try {
+      const rawGuard = sessionStorage.getItem('lovestory_redirect_guard');
+      const now = Date.now();
+      if (rawGuard) {
+        const parsed = JSON.parse(rawGuard) as { url?: string; ts?: number; count?: number };
+        if (parsed.url === destination && parsed.ts && now - parsed.ts < 4000 && (parsed.count || 0) >= 2) {
+          return;
+        }
+        const nextCount = parsed.url === destination && parsed.ts && now - parsed.ts < 4000 ? (parsed.count || 0) + 1 : 1;
+        sessionStorage.setItem('lovestory_redirect_guard', JSON.stringify({ url: destination, ts: now, count: nextCount }));
+      } else {
+        sessionStorage.setItem('lovestory_redirect_guard', JSON.stringify({ url: destination, ts: now, count: 1 }));
+      }
+    } catch {
+      // Ignore storage errors
     }
 
-    if (redirectParam && !redirectParam.startsWith('/admin')) {
-      window.location.href = redirectParam;
-    } else {
-      window.location.href = '/dashboard';
-    }
+    window.location.href = destination;
   }, [isAuthenticated, user, redirectParam]);
 
   const handleQuickFill = (presetEmail: string, presetPass: string) => {

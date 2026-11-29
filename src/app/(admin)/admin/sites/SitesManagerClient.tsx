@@ -14,7 +14,18 @@ import {
   X,
   Pencil,
   Save,
+  Copy,
+  Check,
+  Users,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
+import {
+  buildScopedDbSlug,
+  getAccountHandle,
+  getPublicSitePath,
+  parseScopedDbSlug,
+} from '@/lib/siteUrl';
 
 interface SiteData {
   id: string;
@@ -46,6 +57,11 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [planFilter, setPlanFilter] = useState('all');
+  const [ownerFilter, setOwnerFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'views_desc' | 'title_asc'>('newest');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [isSweeping, setIsSweeping] = useState(false);
 
@@ -58,10 +74,30 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
   const [editViewCount, setEditViewCount] = useState(0);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
+  const uniqueOwners = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; email: string; handle: string; count: number }>();
+    sites.forEach((s) => {
+      const existing = map.get(s.owner.id);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(s.owner.id, {
+          id: s.owner.id,
+          name: s.owner.name,
+          email: s.owner.email,
+          handle: getAccountHandle(s.owner),
+          count: 1,
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }, [sites]);
+
   const handleStartEdit = (site: SiteData) => {
+    const parsed = parseScopedDbSlug(site.slug, site.owner);
     setEditingSite(site);
     setEditTitle(site.title);
-    setEditSlug(site.slug);
+    setEditSlug(parsed.shortSlug);
     setEditStatus(site.status);
     setEditMaxViews(site.maxViews);
     setEditViewCount(site.viewCount);
@@ -73,12 +109,17 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
     setIsSavingEdit(true);
 
     try {
+      const parsedCur = parseScopedDbSlug(editingSite.slug, editingSite.owner);
+      const nextDbSlug = parsedCur.isScoped
+        ? buildScopedDbSlug(parsedCur.accountHandle, editSlug.trim())
+        : editSlug.trim();
+
       const res = await fetch(`/api/admin/sites/${editingSite.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: editTitle.trim(),
-          slug: editSlug.trim(),
+          slug: nextDbSlug,
           status: editStatus,
           maxViews: Number(editMaxViews),
           viewCount: Number(editViewCount),
@@ -91,7 +132,10 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
       setSites((prev) =>
         prev.map((s) => (s.id === editingSite.id ? { ...s, ...data.site } : s))
       );
-      setToast({ text: `Đã cập nhật thành công thiệp "/${data.site.slug}"!`, type: 'success' });
+      setToast({
+        text: `Đã cập nhật thành công thiệp "${getPublicSitePath(data.site.slug, data.site.owner)}"!`,
+        type: 'success',
+      });
       setEditingSite(null);
       setTimeout(() => setToast(null), 3500);
     } catch (err: unknown) {
@@ -102,21 +146,49 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
     }
   };
 
-  // Filtered Sites
+  // Filtered & Sorted Sites
   const filteredSites = useMemo(() => {
-    return sites.filter((s) => {
+    const list = sites.filter((s) => {
       const matchStatus = statusFilter === 'all' || s.status === statusFilter;
       const matchPlan = planFilter === 'all' || s.owner.plan === planFilter;
+      const matchOwner = ownerFilter === 'all' || s.owner.id === ownerFilter;
       const q = search.trim().toLowerCase();
+      const handle = getAccountHandle(s.owner).toLowerCase();
+      const publicPath = getPublicSitePath(s.slug, s.owner).toLowerCase();
       const matchQ =
         !q ||
         s.title.toLowerCase().includes(q) ||
         s.slug.toLowerCase().includes(q) ||
+        publicPath.includes(q) ||
+        handle.includes(q) ||
         s.owner.name.toLowerCase().includes(q) ||
         s.owner.email.toLowerCase().includes(q);
-      return matchStatus && matchPlan && matchQ;
+      return matchStatus && matchPlan && matchOwner && matchQ;
     });
-  }, [sites, statusFilter, planFilter, search]);
+
+    if (sortBy === 'views_desc') {
+      return [...list].sort((a, b) => b.viewCount - a.viewCount);
+    }
+    if (sortBy === 'title_asc') {
+      return [...list].sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+    }
+    return [...list].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }, [sites, statusFilter, planFilter, ownerFilter, search, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSites.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedSites = useMemo(
+    () => filteredSites.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredSites, safePage]
+  );
+
+  const handleCopyPublicPath = (site: SiteData) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const p = getPublicSitePath(site.slug, site.owner);
+    navigator.clipboard.writeText(`${origin}${p}`);
+    setCopiedId(site.id);
+    setTimeout(() => setCopiedId(null), 2500);
+  };
 
   // Update Status
   const handleUpdateStatus = async (siteId: string, status: string) => {
@@ -271,40 +343,106 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
         </button>
       </div>
 
+      {/* Scale KPI Overview for 1,000+ Accounts */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="p-4 rounded-2xl bg-white border border-stone-200/90 shadow-2xs">
+          <span className="text-[11px] font-medium text-stone-500 block">Tổng số thiệp</span>
+          <span className="text-2xl font-serif font-bold text-stone-900 mt-0.5 block">
+            {sites.length.toLocaleString('vi-VN')}
+          </span>
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-stone-200/90 shadow-2xs">
+          <span className="text-[11px] font-medium text-stone-500 flex items-center gap-1">
+            <Users className="w-3.5 h-3.5 text-stone-400" /> Tài khoản sở hữu
+          </span>
+          <span className="text-2xl font-serif font-bold text-stone-900 mt-0.5 block">
+            {uniqueOwners.length.toLocaleString('vi-VN')}
+          </span>
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-stone-200/90 shadow-2xs">
+          <span className="text-[11px] font-medium text-stone-500 block">Đang công khai (Active)</span>
+          <span className="text-2xl font-serif font-bold text-emerald-700 mt-0.5 block">
+            {sites.filter((s) => s.status === 'ACTIVE').length.toLocaleString('vi-VN')}
+          </span>
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-stone-200/90 shadow-2xs">
+          <span className="text-[11px] font-medium text-stone-500 block">Tổng lượt xem tích luỹ</span>
+          <span className="text-2xl font-serif font-bold text-stone-900 mt-0.5 block">
+            {sites.reduce((sum, s) => sum + s.viewCount, 0).toLocaleString('vi-VN')}
+          </span>
+        </div>
+      </div>
+
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-white border border-stone-200/90 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="relative w-full md:w-80">
+      <div className="p-4 rounded-2xl bg-white border border-stone-200/90 shadow-xs flex flex-col lg:flex-row items-center justify-between gap-3">
+        <div className="relative w-full lg:w-80">
           <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Tìm theo tên thiệp, slug, chủ sở hữu..."
+            placeholder="Tìm theo tên thiệp, đường dẫn /thiep/..., tài khoản..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200 text-xs text-stone-900 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <select
+            value={ownerFilter}
+            onChange={(e) => {
+              setOwnerFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200 text-xs text-stone-700 focus:bg-white focus:outline-none focus:border-stone-900 max-w-[200px]"
+          >
+            <option value="all">Tất cả tài khoản ({uniqueOwners.length})</option>
+            {uniqueOwners.map((o) => (
+              <option key={o.id} value={o.id}>
+                @{o.handle} — {o.name} ({o.count})
+              </option>
+            ))}
+          </select>
+
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200 text-xs text-stone-700 focus:bg-white focus:outline-none focus:border-stone-900"
           >
             <option value="all">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang hoạt động (Active)</option>
+            <option value="DRAFT">Bản nháp (Draft)</option>
             <option value="EXPIRED_BACKUP">Đang Backup DB (30 ngày)</option>
             <option value="ARCHIVED">Đã lưu kho (Archived)</option>
           </select>
 
           <select
             value={planFilter}
-            onChange={(e) => setPlanFilter(e.target.value)}
+            onChange={(e) => {
+              setPlanFilter(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200 text-xs text-stone-700 focus:bg-white focus:outline-none focus:border-stone-900"
           >
             <option value="all">Tất cả gói tài khoản</option>
             <option value="FREE">Gói Free (300 views)</option>
             <option value="ANNUAL_50K">Gói 1 Năm (50k)</option>
             <option value="LIFETIME_VIP_200K">Gói VIP Trọn Đời (200k)</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            className="px-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200 text-xs text-stone-700 focus:bg-white focus:outline-none focus:border-stone-900"
+          >
+            <option value="newest">Mới cập nhật</option>
+            <option value="views_desc">Nhiều lượt xem nhất</option>
+            <option value="title_asc">Tên thiệp A → Z</option>
           </select>
         </div>
       </div>
@@ -316,12 +454,13 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
             Không tìm thấy thiệp cưới nào phù hợp với bộ lọc.
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-stone-200/90 bg-stone-50/70 text-stone-600 font-medium text-[11px]">
-                  <th className="py-3 px-4">Thiệp cưới</th>
-                  <th className="py-3 px-4">Chủ sở hữu</th>
+                  <th className="py-3 px-4">Thiệp cưới &amp; Đường dẫn</th>
+                  <th className="py-3 px-4">Tài khoản chủ</th>
                   <th className="py-3 px-4">Template &amp; Tương tác</th>
                   <th className="py-3 px-4">Lượt xem</th>
                   <th className="py-3 px-4">Vòng đời</th>
@@ -329,25 +468,42 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {filteredSites.map((site) => {
+                {pagedSites.map((site) => {
                   const isFree = site.owner.plan === 'FREE';
                   const isReachedLimit = isFree && site.viewCount >= 300;
+                  const publicPath = getPublicSitePath(site.slug, site.owner);
+                  const accountHandle = getAccountHandle(site.owner);
 
                   return (
                     <tr key={site.id} className="hover:bg-stone-50/60 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium text-stone-900">{site.title}</div>
-                        <div className="text-[11px] text-stone-500 font-mono mt-0.5">
-                          /{site.slug}
+                      <td className="py-3.5 px-4 max-w-[270px]">
+                        <div className="font-medium text-stone-900 truncate">{site.title}</div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="text-[11px] text-rose-700 font-mono truncate">
+                            {publicPath}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPublicPath(site)}
+                            className="p-1 rounded hover:bg-stone-200/70 text-stone-500 shrink-0"
+                            title="Sao chép đường dẫn thiệp"
+                          >
+                            {copiedId === site.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                          </button>
                         </div>
                       </td>
 
                       <td className="py-3.5 px-4">
                         <div className="font-medium text-stone-900">{site.owner.name}</div>
                         <div className="text-[11px] text-stone-500 font-mono">{site.owner.email}</div>
-                        <span className="inline-block mt-0.5 text-[10px] font-medium px-1.5 py-0.2 rounded-md bg-stone-100 text-stone-600 border border-stone-200/60">
-                          {site.owner.plan}
-                        </span>
+                        <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-rose-50 text-rose-700 border border-rose-200/70">
+                            @{accountHandle}
+                          </span>
+                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-md bg-stone-100 text-stone-600 border border-stone-200/60">
+                            {site.owner.plan}
+                          </span>
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -442,7 +598,7 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
                           </button>
 
                           <Link
-                            href={`/${site.slug}`}
+                            href={publicPath}
                             target="_blank"
                             className="p-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 text-stone-600 transition-colors"
                             title="Xem trang web thiệp cưới"
@@ -466,6 +622,32 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="px-4 py-3 border-t border-stone-200/80 bg-stone-50/60 flex items-center justify-between text-xs text-stone-600">
+              <span>
+                Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredSites.length)} / {filteredSites.length} thiệp (Trang {safePage}/{totalPages})
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 disabled:opacity-40 flex items-center gap-1"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Trước
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 disabled:opacity-40 flex items-center gap-1"
+                >
+                  Sau <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+          </>
         )}
       </div>
 
@@ -505,10 +687,12 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-medium text-stone-700 block">Đường dẫn công khai (Slug)</label>
+                <label className="font-medium text-stone-700 block">Đường dẫn công khai (theo tài khoản)</label>
                 <div className="flex items-center rounded-xl bg-stone-50/60 border border-stone-200 overflow-hidden focus-within:border-stone-900 focus-within:bg-white">
                   <span className="px-3 py-2 bg-stone-100 text-stone-500 font-mono text-xs border-r border-stone-200 shrink-0">
-                    /
+                    {parseScopedDbSlug(editingSite.slug, editingSite.owner).isScoped
+                      ? `/thiep/${parseScopedDbSlug(editingSite.slug, editingSite.owner).accountHandle}/`
+                      : '/'}
                   </span>
                   <input
                     type="text"
@@ -521,7 +705,9 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
                   />
                 </div>
                 <span className="text-[11px] text-stone-500">
-                  Liên kết: /{editSlug} (Chỉ gồm chữ cái thường, số và dấu gạch nối)
+                  Liên kết: {parseScopedDbSlug(editingSite.slug, editingSite.owner).isScoped
+                    ? `/thiep/${parseScopedDbSlug(editingSite.slug, editingSite.owner).accountHandle}/${editSlug}`
+                    : `/${editSlug}`} (Chỉ gồm chữ cái thường, số và dấu gạch nối)
                 </span>
               </div>
 

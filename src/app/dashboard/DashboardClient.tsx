@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getAccountHandle, getPublicSitePath } from '@/lib/siteUrl';
 
 interface SiteItem {
   id: string;
@@ -87,9 +88,18 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
   const [activeTab, setActiveTab] = useState<TabType>('sites');
   const [sites, setSites] = useState<SiteItem[]>(initialSites);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
-  const [qrModalSlug, setQrModalSlug] = useState<{ slug: string; title: string } | null>(null);
+  const [siteSearch, setSiteSearch] = useState('');
+  const [qrModalSlug, setQrModalSlug] = useState<{ slug: string; path: string; title: string } | null>(null);
   const [deletingSite, setDeletingSite] = useState<SiteItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const accountHandle = getAccountHandle(initialUser);
+  const filteredSites = sites.filter((s) => {
+    const q = siteSearch.trim().toLowerCase();
+    if (!q) return true;
+    const p = getPublicSitePath(s.slug, initialUser).toLowerCase();
+    return s.title.toLowerCase().includes(q) || s.slug.toLowerCase().includes(q) || p.includes(q);
+  });
 
   // Computed Metrics
   const totalSites = sites.length;
@@ -102,9 +112,10 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
   const totalWishes = sites.reduce((sum, s) => sum + s.wishes.length, 0);
 
   // Copy link helper
-  const handleCopyLink = (slug: string) => {
+  const handleCopyLink = (slug: string, customPath?: string) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    const fullUrl = `${origin}/${slug}`;
+    const path = customPath || getPublicSitePath(slug, initialUser);
+    const fullUrl = `${origin}${path}`;
     navigator.clipboard.writeText(fullUrl);
     setCopiedSlug(slug);
     setTimeout(() => setCopiedSlug(null), 3000);
@@ -201,6 +212,11 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white">
               Chào mừng, {initialUser?.name || 'Cặp đôi LoveStory'}!
             </h1>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-300">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 font-mono text-rose-200">
+                Mã kênh thiệp riêng: /thiep/{accountHandle}/...
+              </span>
+            </div>
             <p className="text-xs sm:text-sm text-stone-300 max-w-2xl leading-relaxed">
               Theo dõi lượt xem thiệp cưới thực tế, quản lý khách mời xác nhận dự tiệc (RSVP) và lưu giữ những lời chúc ngọt ngào nhất.
             </p>
@@ -342,20 +358,31 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
       {/* 4. Tab 1: My Sites */}
       {activeTab === 'sites' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-lg font-serif font-bold text-stone-900 dark:text-white">
-              Danh Sách Thiệp Cưới Của Bạn
+              Danh Sách Thiệp Cưới Của Bạn ({filteredSites.length})
             </h2>
-            <Link
-              href="/templates"
-              className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1"
-            >
-              <span>+ Tạo thêm thiệp khác</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex items-center gap-3">
+              {sites.length > 0 && (
+                <input
+                  type="text"
+                  value={siteSearch}
+                  onChange={(e) => setSiteSearch(e.target.value)}
+                  placeholder="Tìm theo tên hoặc đường dẫn..."
+                  className="px-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-white outline-none focus:border-rose-500 w-56"
+                />
+              )}
+              <Link
+                href="/templates"
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 shrink-0"
+              >
+                <span>+ Tạo thêm thiệp khác</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
 
-          {sites.length === 0 ? (
+          {filteredSites.length === 0 ? (
             /* Honest Empty State */
             <div className="bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 rounded-3xl p-12 text-center max-w-lg mx-auto space-y-4">
               <div className="w-16 h-16 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-500 flex items-center justify-center mx-auto">
@@ -380,8 +407,9 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
           ) : (
             /* Grid of Wedding Cards */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {sites.map((site) => {
+              {filteredSites.map((site) => {
                 const isCopied = copiedSlug === site.slug;
+                const publicPath = getPublicSitePath(site.slug, initialUser);
                 const statusBadge =
                   site.status === 'ACTIVE' ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
@@ -421,7 +449,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                         <div className="absolute top-3 right-3">
                           <button
                             type="button"
-                            onClick={() => setQrModalSlug({ slug: site.slug, title: site.title })}
+                            onClick={() => setQrModalSlug({ slug: site.slug, path: publicPath, title: site.title })}
                             className="p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-md transition-colors"
                             title="Mở mã QR quét điện thoại"
                           >
@@ -433,7 +461,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                             {site.title}
                           </h3>
                           <p className="text-[11px] text-stone-300 font-mono truncate mt-0.5">
-                            /{site.slug}
+                            {publicPath}
                           </p>
                         </div>
                       </div>
@@ -491,7 +519,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                       </Link>
 
                       <a
-                        href={`/${site.slug}`}
+                        href={publicPath}
                         target="_blank"
                         rel="noreferrer"
                         className="py-2 px-3 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-medium flex items-center justify-center gap-1 transition-colors"
@@ -503,7 +531,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
 
                       <button
                         type="button"
-                        onClick={() => handleCopyLink(site.slug)}
+                        onClick={() => handleCopyLink(site.slug, publicPath)}
                         className={`p-2 rounded-xl border text-xs transition-colors ${
                           isCopied
                             ? 'bg-emerald-500 text-white border-emerald-500'
@@ -861,7 +889,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-                  `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/${qrModalSlug.slug}`
+                  `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}${qrModalSlug.path}`
                 )}`}
                 alt="QR Code Thiệp Cưới"
                 className="w-48 h-48 bg-white p-2 rounded-xl"
@@ -869,11 +897,11 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
             </div>
 
             <div className="p-2.5 rounded-xl bg-stone-50 font-mono text-xs text-stone-700 break-all border border-stone-200">
-              {typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/{qrModalSlug.slug}
+              {typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}{qrModalSlug.path}
             </div>
 
             <button
-              onClick={() => handleCopyLink(qrModalSlug.slug)}
+              onClick={() => handleCopyLink(qrModalSlug.slug, qrModalSlug.path)}
               className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-md shadow-rose-600/20"
             >
               <Copy className="w-4 h-4" />

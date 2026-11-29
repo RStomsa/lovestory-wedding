@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
-import { getAllCatalogTemplates, addCustomTemplate } from '@/lib/templatesService';
-import prisma from '@/lib/prisma';
+import { getAllCatalogTemplatesAsync, addCustomTemplateAsync } from '@/lib/templatesService';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +11,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Không có quyền truy cập' }, { status: 403 });
     }
 
-    const templates = getAllCatalogTemplates();
+    const templates = await getAllCatalogTemplatesAsync();
     return NextResponse.json({ success: true, templates });
   } catch (error) {
     console.error('Fetch templates error:', error);
@@ -62,8 +61,8 @@ export async function POST(request: NextRequest) {
 
     const id = `tpl-${category || 'wedding'}-${Date.now().toString(36)}`;
 
-    // Add to custom templates catalog
-    const newTemplate = addCustomTemplate({
+    // Add to Supabase PostgreSQL + local JSON fallback
+    const newTemplate = await addCustomTemplateAsync({
       id,
       code: code?.trim() || undefined,
       name: name.trim(),
@@ -80,25 +79,6 @@ export async function POST(request: NextRequest) {
       isPublished: isPublished !== undefined ? Boolean(isPublished) : true,
       isCustom: true,
     });
-
-    // Also register in SQLite Template table if not exists so foreign key constraints on Site table remain valid
-    try {
-      await prisma.template.upsert({
-        where: { id: newTemplate.baseTemplateId },
-        update: {},
-        create: {
-          id: newTemplate.baseTemplateId,
-          name: newTemplate.name,
-          slug: newTemplate.baseTemplateId,
-          description: newTemplate.description,
-          tier: newTemplate.tier === 'PREMIUM' ? 'VIP' : 'BASIC',
-          price: newTemplate.price,
-          thumbnail: newTemplate.longThumbnail,
-        },
-      });
-    } catch (err) {
-      console.warn('Template foreign key note:', err);
-    }
 
     return NextResponse.json({
       success: true,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
+import { buildScopedDbSlug, getAccountHandle, getPublicSitePath } from '@/lib/siteUrl';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,10 +15,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Thiếu đường dẫn thiệp cưới' }, { status: 400 });
     }
 
-    const site = await prisma.site.findUnique({
+    const accountHandle = getAccountHandle(user);
+    let site = await prisma.site.findUnique({
       where: { slug },
-      include: { template: true },
+      include: { template: true, owner: { select: { id: true, name: true, email: true } } },
     });
+
+    if (!site && !slug.includes('--')) {
+      site = await prisma.site.findUnique({
+        where: { slug: buildScopedDbSlug(accountHandle, slug) },
+        include: { template: true, owner: { select: { id: true, name: true, email: true } } },
+      });
+    }
 
     if (!site) {
       return NextResponse.json({ error: 'Không tìm thấy thiệp cưới' }, { status: 404 });
@@ -69,7 +78,7 @@ export async function POST(request: NextRequest) {
         id: updated.id,
         slug: updated.slug,
         status: updated.status,
-        url: `/${updated.slug}`,
+        url: getPublicSitePath(updated.slug, site.owner),
       },
     });
   } catch (error) {

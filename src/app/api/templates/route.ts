@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getAllCatalogTemplates } from '@/lib/templatesService';
+import { getAllCatalogTemplatesAsync } from '@/lib/templatesService';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const templates = getAllCatalogTemplates();
+    const templates = await getAllCatalogTemplatesAsync();
     return NextResponse.json({ success: true, templates });
   } catch (error) {
     console.error('Fetch public templates error:', error);

@@ -18,6 +18,7 @@ import {
   Heart,
   Cpu,
   AppWindow,
+  Wand2,
 } from 'lucide-react';
 
 export const metadata = {
@@ -40,6 +41,7 @@ export default async function AdminLayout({
     { label: 'Quản Lý Tiện Ích', href: '/admin/widgets', icon: AppWindow },
     { label: 'Công Cụ Rust (Hiệu Năng)', href: '/admin/tools', icon: Cpu },
     { label: 'Admin Studio (Soạn Mẫu)', href: '/admin/studio', icon: LayoutTemplate },
+    { label: 'Cấu Hình AI (Gemini)', href: '/admin/ai-settings', icon: Wand2 },
     { label: 'Quản Lý Thiệp Cưới', href: '/admin/sites', icon: HeartHandshake },
     { label: 'Đơn Hàng & VietQR', href: '/admin/orders', icon: CreditCard },
     { label: 'Người Dùng', href: '/admin/users', icon: Users },

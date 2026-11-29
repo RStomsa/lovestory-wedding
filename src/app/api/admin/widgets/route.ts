@@ -33,7 +33,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, status, defaultConfig, name, description, availableStyles } = body;
+    const { id, status, defaultConfig, name, description, availableStyles, defaultWidth, defaultHeight } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Thiếu ID tiện ích cần cập nhật' }, { status: 400 });
@@ -45,6 +45,8 @@ export async function PUT(request: NextRequest) {
       ...(name ? { name } : {}),
       ...(description ? { description } : {}),
       ...(availableStyles ? { availableStyles } : {}),
+      ...(typeof defaultWidth === 'number' ? { defaultWidth } : {}),
+      ...(typeof defaultHeight === 'number' ? { defaultHeight } : {}),
     });
 
     if (!updated) {

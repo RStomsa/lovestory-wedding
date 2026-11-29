@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
-import prisma from '@/lib/prisma';
-import { moveToTrash, updateCatalogTemplate } from '@/lib/templatesService';
+import { moveToTrashAsync, updateCatalogTemplateAsync } from '@/lib/templatesService';
 
 export async function PATCH(
   request: NextRequest,
@@ -17,12 +16,13 @@ export async function PATCH(
     const body = await request.json();
     const { name, tier, price, badge, category, longThumbnail, description, isActive, displayOrder, isPublished, code, subtitle } = body;
 
-    // 1. Update in Catalog templates (customTemplates.json / CATALOG_TEMPLATES overrides)
-    const updatedCatalog = updateCatalogTemplate(id, {
+    const updatedTemplate = await updateCatalogTemplateAsync(id, {
       ...(name ? { name: String(name).trim() } : {}),
-      ...(code ? { code: String(code).trim() } : {}),
-      ...(subtitle ? { subtitle: String(subtitle).trim() } : {}),
+      ...(code !== undefined ? { code: String(code).trim() } : {}),
+      ...(subtitle !== undefined ? { subtitle: String(subtitle).trim() } : {}),
       ...(isPublished !== undefined ? { isPublished: Boolean(isPublished) } : {}),
+      ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
+      ...(displayOrder !== undefined ? { displayOrder: Number(displayOrder) } : {}),
       ...(tier ? { tier } : {}),
       ...(price !== undefined ? { price: Number(price) } : {}),
       ...(badge !== undefined ? { badge: String(badge).trim() as 'Miễn phí' | 'Basic' | 'Premium' } : {}),
@@ -31,25 +31,9 @@ export async function PATCH(
       ...(description !== undefined ? { description: String(description).trim() } : {}),
     });
 
-    // 2. Also try updating Prisma SQLite DB Template table if matching record exists
-    let updatedDbTemplate = null;
-    try {
-      updatedDbTemplate = await prisma.template.update({
-        where: { id },
-        data: {
-          ...(name ? { name: String(name).trim() } : {}),
-          ...(tier !== undefined ? { tier } : {}),
-          ...(price !== undefined ? { price: Number(price) } : {}),
-          ...(badge !== undefined ? { badge: String(badge).trim() } : {}),
-          ...(isActive !== undefined ? { isActive: Boolean(isActive) } : (isPublished !== undefined ? { isActive: Boolean(isPublished) } : {})),
-          ...(displayOrder !== undefined ? { displayOrder: Number(displayOrder) } : {}),
-        },
-      });
-    } catch {}
-
     return NextResponse.json({
       success: true,
-      template: updatedCatalog || updatedDbTemplate,
+      template: updatedTemplate,
       message: 'Đã cập nhật mẫu thiệp thành công',
     });
   } catch (error) {
@@ -69,7 +53,7 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    const result = moveToTrash(id);
+    const result = await moveToTrashAsync(id);
 
     return NextResponse.json({
       success: result.success,

@@ -29,8 +29,14 @@ import {
   Crown,
   Menu,
   Home,
+  MoreHorizontal,
+  FilePlus2,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
+import { captureStudioCanvasImage } from '@/lib/studioCapture';
+import { sanitizeTemplateNameForWarehouse } from '@/lib/ai/aiStudioService';
+import { resolveCoupleNames } from '@/lib/weddingProfileHelpers';
+import { getAccountHandle, getPublicSitePath, slugifySegment } from '@/lib/siteUrl';
 import StudioPreviewModal from './StudioPreviewModal';
 import StudioAiDesignerModal from './StudioAiDesignerModal';
 import { useAuth } from '@/context/AuthContext';
@@ -52,7 +58,9 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
     elements,
     canvas,
     selectedId,
+    selectedIds,
     selectElement,
+    selectMultipleElements,
     isInspectorOpen,
     toggleInspector,
     weddingProfile,
@@ -65,6 +73,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
     currentTemplateSlug,
     setCurrentTemplateSlug,
     setCanvasTitle,
+    createBlankCanvas,
     isAiDesignerModalOpen,
     setAiDesignerModalOpen,
   } = useStudioStore();
@@ -72,12 +81,28 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
   const searchParams = useSearchParams();
   const [isExporting, setIsExporting] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [showBlankMenu, setShowBlankMenu] = useState(false);
+  const [blankBg, setBlankBg] = useState('#FAF7F2');
+
+  const handleStartBlankTemplate = (height: number, background: string = blankBg) => {
+    createBlankCanvas({
+      height,
+      background,
+      title: 'Mẫu Thiệp Mới LoveStory',
+    });
+    setShowBlankMenu(false);
+    setShowMoreMenu(false);
+    if (typeof window !== 'undefined') {
+      const nextUrl = `${window.location.pathname}?blank=1`;
+      window.history.replaceState({ ...window.history.state, as: nextUrl, url: nextUrl }, '', nextUrl);
+    }
+  };
 
   useEffect(() => {
-    if (searchParams && searchParams.get('ai') === '1') {
+    if (isAdmin && searchParams && searchParams.get('ai') === '1') {
       setAiDesignerModalOpen(true);
     }
-  }, [searchParams, setAiDesignerModalOpen]);
+  }, [isAdmin, searchParams, setAiDesignerModalOpen]);
 
   // Helper function to turn a human title into a clean SEO-friendly slug
   const slugify = (text: string) => {
@@ -107,6 +132,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
   );
   const [isCapturingThumb, setIsCapturingThumb] = useState(false);
   const [isSavingPreset, setIsSavingPreset] = useState(false);
+  const [nameWasSanitizedFromCouple, setNameWasSanitizedFromCouple] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string; savedSlug?: string } | null>(null);
 
   const SAMPLE_THUMBS = [
@@ -116,20 +142,38 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
     { label: 'Hoa Hồng & Rượu Vang', url: '/assets/wedding/samples/sample_04.jpg' },
   ];
 
-  // Open Save Modal with strictly synchronized Name and Slug
+  // Open Save Modal with strictly synchronized Name and Slug (never inherit customer couple names)
   const handleOpenSavePresetModal = () => {
     setSaveStatus(null);
-    const activeName = canvas?.title || 'Mẫu Thiệp Cưới LoveStory';
-    setTplName(activeName);
+    const weddingProfile = useStudioStore.getState().weddingProfile;
+    const { cleanName, strippedCoupleNames } = sanitizeTemplateNameForWarehouse(canvas?.title, {
+      groomNames: [weddingProfile?.groom?.fullName, weddingProfile?.groom?.shortName],
+      brideNames: [weddingProfile?.bride?.fullName, weddingProfile?.bride?.shortName],
+      background: canvas?.background,
+      fallbackName: 'Thiệp Cưới Nghệ Thuật LoveStory',
+    });
+    setNameWasSanitizedFromCouple(strippedCoupleNames);
+    setTplName(cleanName);
 
     if (currentTemplateSlug) {
       setSaveMode('overwrite');
       setTplSlug(currentTemplateSlug);
     } else {
       setSaveMode('new');
-      setTplSlug(slugify(activeName) || `mau-thiep-${Date.now().toString(36)}`);
+      setTplSlug(slugify(cleanName) || `mau-thiep-${Date.now().toString(36)}`);
     }
     setShowSavePresetModal(true);
+
+    // Auto-capture fresh Screen 1 thumbnail when saving a template without a custom captured thumb
+    const isGenericThumb =
+      !tplThumbnail ||
+      tplThumbnail.includes('images.unsplash.com') ||
+      tplThumbnail.startsWith('/assets/wedding/samples/');
+    if (isGenericThumb || !currentTemplateSlug) {
+      window.setTimeout(() => {
+        void handleCaptureThumbnail();
+      }, 120);
+    }
   };
 
   const handleNameChange = (val: string) => {
@@ -145,71 +189,33 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
     if (!node) return;
     setIsCapturingThumb(true);
 
-    // Save previous selection and deselect so handles & toolbars are completely hidden from the thumbnail
+    const prevSelectedIds = [...selectedIds];
     const prevSelectedId = selectedId;
-    if (prevSelectedId) {
+    if (prevSelectedIds.length > 0 || prevSelectedId) {
       selectElement(null);
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 180));
     }
 
     try {
-      const { domToPng } = await import('modern-screenshot');
-      const dataUrl = await domToPng(node, {
-        scale: 1.5,
-        filter: (el) => {
-          if (el instanceof HTMLElement) {
-            if (
-              el.getAttribute('data-export-ignore') === 'true' ||
-              el.classList?.contains('moveable-control-box') ||
-              el.classList?.contains('moveable-line') ||
-              el.classList?.contains('moveable-control') ||
-              el.classList?.contains('moveable-guideline') ||
-              el.getAttribute('data-moveable') ||
-              el.classList?.contains('selection-toolbar')
-            ) {
-              return false;
-            }
-          }
-          return true;
-        },
+      const capturedUrl = await captureStudioCanvasImage({
+        node,
+        canvasWidth: canvas.width || 500,
+        canvasHeight: canvas.height || 5200,
+        backgroundColor: canvas.background || '#ffffff',
+        screen1Only: false,
+        scale: 1,
+        outputFormat: 'jpeg',
+        quality: 0.86,
       });
 
-      // Crop exclusively to Screen 1 (0 to 850px) so thumbnail shows only the gorgeous cover (Trang bìa & Save The Date)
-      const croppedScreen1Url = await new Promise<string>((resolve) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          try {
-            const offscreen = document.createElement('canvas');
-            const baseW = canvas.width || 500;
-            const scaleRatio = img.width / baseW;
-            const SCREEN_1_HEIGHT = 850;
-            const cropH = Math.min(img.height, Math.round(SCREEN_1_HEIGHT * scaleRatio));
-
-            offscreen.width = img.width;
-            offscreen.height = cropH;
-            const ctx = offscreen.getContext('2d');
-            if (!ctx) {
-              resolve(dataUrl);
-              return;
-            }
-            ctx.drawImage(img, 0, 0, img.width, cropH, 0, 0, img.width, cropH);
-            resolve(offscreen.toDataURL('image/png', 0.95));
-          } catch (e) {
-            console.warn('Crop screen 1 error:', e);
-            resolve(dataUrl);
-          }
-        };
-        img.onerror = () => resolve(dataUrl);
-        img.src = dataUrl;
-      });
-
-      setTplThumbnail(croppedScreen1Url);
+      setTplThumbnail(capturedUrl);
     } catch (err) {
       console.error('Thumbnail capture error:', err);
-      alert('Không thể chụp tự động, vui lòng dùng link ảnh mẫu bên dưới.');
+      alert('Không thể chụp tự động, vui lòng dùng link ảnh mẫu hoặc tải ảnh lên.');
     } finally {
-      if (prevSelectedId) {
+      if (prevSelectedIds.length > 1) {
+        selectMultipleElements(prevSelectedIds);
+      } else if (prevSelectedId) {
         selectElement(prevSelectedId);
       }
       setIsCapturingThumb(false);
@@ -244,6 +250,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
             width: canvas.width,
             height: canvas.height,
             background: canvas.background,
+            title: tplName.trim(),
             audioTitle: canvas.audioTitle,
             audioUrl: canvas.audioUrl,
             fallingEffect: canvas.fallingEffect,
@@ -258,6 +265,8 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
       }
 
       const savedSlug = data.preset?.slug || tplSlug.trim();
+      const savedThumb = data.preset?.thumbnail || tplThumbnail.trim();
+      const safePrice = tplTier === 'FREE' ? 0 : Number(tplPrice) || 30000;
       markSaved();
       setCurrentTemplateSlug(savedSlug);
       setCanvasTitle(tplName.trim());
@@ -266,6 +275,25 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
       if (typeof window !== 'undefined') {
         const newUrl = `${window.location.pathname}?template=${encodeURIComponent(savedSlug)}`;
         window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+        window.dispatchEvent(
+          new CustomEvent('lovestory:templates-updated', {
+            detail: {
+              action: saveMode,
+              catalogItem: {
+                id: savedSlug,
+                slug: savedSlug,
+                name: tplName.trim(),
+                category: tplCategory,
+                tier: tplTier,
+                price: safePrice,
+                badge: tplBadge.trim() || undefined,
+                thumbnail: savedThumb,
+                description: tplDescription.trim(),
+                isCustom: true,
+              },
+            },
+          })
+        );
       }
 
       if (data.preset?.thumbnail) {
@@ -278,10 +306,10 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
         slug: savedSlug,
         category: tplCategory,
         tier: tplTier,
-        price: tplTier === 'FREE' ? 0 : Number(tplPrice) || 30000,
+        price: safePrice,
         badge: tplBadge.trim() || undefined,
         description: tplDescription.trim(),
-        thumbnail: data.preset?.thumbnail || tplThumbnail.trim(),
+        thumbnail: savedThumb,
       }).catch((e) => console.warn('Realtime update broadcast error:', e));
 
       setSaveStatus({
@@ -305,34 +333,21 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
     if (!node) return;
     setIsExporting(true);
 
-    // Save previous selection and deselect so handles & toolbars are completely hidden from the exported image
+    const prevSelectedIds = [...selectedIds];
     const prevSelectedId = selectedId;
-    if (prevSelectedId) {
+    if (prevSelectedIds.length > 0 || prevSelectedId) {
       selectElement(null);
-      // Wait for React to flush DOM state
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 180));
     }
 
     try {
-      const { domToPng } = await import('modern-screenshot');
-      const dataUrl = await domToPng(node, {
+      const dataUrl = await captureStudioCanvasImage({
+        node,
+        canvasWidth: canvas.width || 500,
+        canvasHeight: canvas.height || 850,
+        backgroundColor: canvas.background || '#ffffff',
+        screen1Only: false,
         scale: 2,
-        filter: (el) => {
-          if (el instanceof HTMLElement) {
-            if (
-              el.getAttribute('data-export-ignore') === 'true' ||
-              el.classList?.contains('moveable-control-box') ||
-              el.classList?.contains('moveable-line') ||
-              el.classList?.contains('moveable-control') ||
-              el.classList?.contains('moveable-guideline') ||
-              el.getAttribute('data-moveable') ||
-              el.classList?.contains('selection-toolbar')
-            ) {
-              return false;
-            }
-          }
-          return true;
-        },
       });
       const link = document.createElement('a');
       link.download = `${(canvas.title || 'thiep-cuoi-lovestory')
@@ -347,7 +362,9 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
       console.error('Export error:', err);
       alert('Có lỗi khi xuất ảnh thiệp cưới.');
     } finally {
-      if (prevSelectedId) {
+      if (prevSelectedIds.length > 1) {
+        selectMultipleElements(prevSelectedIds);
+      } else if (prevSelectedId) {
         selectElement(prevSelectedId);
       }
       setIsExporting(false);
@@ -365,19 +382,16 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishRequiresUpgrade, setPublishRequiresUpgrade] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   const handleOpenUserPublish = () => {
+    const resolved = resolveCoupleNames(weddingProfile);
     const defaultTitle = weddingProfile.isLinked
-      ? `Lễ Thành Hôn ${weddingProfile.groom.shortName || 'Chú Rể'} & ${weddingProfile.bride.shortName || 'Cô Dâu'}`
+      ? `Lễ Thành Hôn ${resolved.coupleNames}`
       : canvas.title || 'Thiệp Cưới LoveStory';
     setUserSiteTitle(defaultTitle);
 
-    const generatedSlug = defaultTitle
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)+/g, '');
+    const generatedSlug = slugifySegment(defaultTitle);
     setUserSiteSlug(generatedSlug || `thiep-cuoi-${Date.now().toString().slice(-6)}`);
     setPublishSuccessData(null);
     setPublishError(null);
@@ -396,11 +410,13 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
     setPublishRequiresUpgrade(false);
 
     try {
-      // 1. Save Site to Database
+      const accountHandle = getAccountHandle(user);
+      // 1. Save Site to Database (account-scoped slug prevents collisions across 1,000+ users)
       const saveRes = await fetch('/api/sites/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          shortSlug: userSiteSlug.trim(),
           slug: userSiteSlug.trim(),
           title: userSiteTitle.trim() || 'Thiệp Cưới LoveStory',
           templateId: currentTemplateSlug || 'thiep-cuoi-165',
@@ -417,12 +433,14 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
         throw new Error(saveData.error || 'Lỗi khi lưu thiệp cưới');
       }
 
+      const dbSlug = saveData.site?.slug || userSiteSlug.trim();
+
       // 2. Publish Site
       const pubRes = await fetch('/api/sites/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          slug: userSiteSlug.trim(),
+          slug: dbSlug,
         }),
       });
 
@@ -435,10 +453,16 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
         throw new Error(pubData.error || 'Lỗi khi xuất bản thiệp cưới');
       }
 
+      const finalUrl =
+        pubData.site?.url ||
+        saveData.site?.publicPath ||
+        getPublicSitePath(dbSlug, { id: user?.id, name: user?.name, email: user?.email }) ||
+        `/thiep/${accountHandle}/${userSiteSlug.trim()}`;
+
       markSaved();
       setPublishSuccessData({
-        slug: userSiteSlug.trim(),
-        url: pubData.site?.url || `/${userSiteSlug.trim()}`,
+        slug: dbSlug,
+        url: finalUrl,
         title: userSiteTitle.trim(),
       });
     } catch (err: unknown) {
@@ -451,257 +475,336 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
   const handleCopyPublishedLink = () => {
     if (!publishSuccessData) return;
     const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    navigator.clipboard.writeText(`${origin}/${publishSuccessData.slug}`);
+    navigator.clipboard.writeText(`${origin}${publishSuccessData.url}`);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 3000);
   };
 
   return (
     <>
-      <header className="h-14 px-3 sm:px-4 bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between z-30 select-none shadow-xs shrink-0">
-        {/* Left: Home & Brand & Undo/Redo */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
-          {/* Nút Về Trang Chủ - luôn hiển thị trên cả mobile và desktop */}
-          <Link
-            href="/"
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-stone-700 dark:text-stone-200 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors text-xs font-semibold border border-stone-200 dark:border-stone-700 active:scale-95 shrink-0"
-            title="Quay về trang chủ LoveStory"
-          >
-            <Home className="w-4 h-4 text-rose-500 shrink-0" />
-            <span className="hidden xs:inline">Trang chủ</span>
-          </Link>
-
-          {/* Mobile Hamburger Menu Button (Mở bảng công cụ) */}
+      <header className="h-12 w-full max-w-full overflow-hidden px-2 sm:px-3.5 bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-1 z-30 select-none shadow-2xs shrink-0 relative">
+        {/* Left: Mobile Menu, Brand Logo & Stacked Title/Slug + Quick Profile */}
+        <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
+          {/* Mobile Hamburger Menu Button */}
           <button
             onClick={() => setMobileDrawerOpen(true)}
-            className="md:hidden p-2 rounded-xl text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors border border-stone-200 dark:border-stone-700 active:scale-95 shrink-0"
-            title="Mở bảng công cụ chỉnh sửa"
+            className="md:hidden p-1.5 rounded-lg text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors active:scale-95 shrink-0"
+            title="Mở menu & kho mẫu"
           >
             <Menu className="w-4 h-4" />
           </button>
 
-          {mode === 'admin' ? (
-            <Link
-              href="/admin"
-              className="hidden sm:flex px-2.5 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-400 hover:text-purple-300 transition-colors items-center gap-1.5 text-xs font-semibold shrink-0"
-              title="Quay lại Bảng Điều Khiển Admin"
-            >
-              <ArrowLeft className="w-4 h-4 shrink-0" />
-              <span>Về Quản Trị</span>
-            </Link>
-          ) : (
-            <Link
-              href="/templates"
-              className="hidden sm:flex p-2 rounded-xl text-stone-500 hover:text-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0"
-              title="Quay lại danh mục mẫu thiệp"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-          )}
-
-          {/* Brand Logo - click để về trang chủ */}
+          {/* Back button (Desktop) */}
           <Link
-            href="/"
-            className="flex items-center gap-1.5 hover:opacity-85 transition-opacity"
-            title="LoveStory - Về trang chủ"
+            href={mode === 'admin' ? '/admin' : '/templates'}
+            className="hidden sm:flex p-1.5 rounded-lg text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0"
+            title={mode === 'admin' ? 'Quay lại Quản Trị' : 'Quay lại kho mẫu'}
           >
-            <span className="font-serif font-bold text-base text-rose-600 tracking-tight">💍 LoveStory</span>
-            {mode === 'admin' ? (
-              <span className="text-[10px] font-sans px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/30 font-bold uppercase tracking-wider">
-                Admin
-              </span>
-            ) : (
-              <span className="hidden sm:inline-block text-[10px] font-sans px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold uppercase tracking-wider">
-                Studio
-              </span>
-            )}
+            <ArrowLeft className="w-4 h-4" />
           </Link>
 
+          {/* Brand + Stacked Active Title / Slug (Matches compact reference style) */}
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              href="/"
+              className="w-7 h-7 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white flex items-center justify-center text-xs font-bold shadow-2xs shrink-0 hover:opacity-90"
+              title="LoveStory — Về trang chủ"
+            >
+              💍
+            </Link>
+            <div className="hidden sm:flex flex-col leading-tight min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-xs text-stone-900 dark:text-white truncate max-w-[160px] lg:max-w-[220px]">
+                  {canvas.title || 'LoveStory Studio'}
+                </span>
+                {mode === 'admin' && (
+                  <span className="text-[9px] px-1.5 py-0.2 rounded bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 font-bold uppercase">
+                    Admin
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] text-stone-400 font-mono truncate max-w-[180px]">
+                {currentTemplateSlug || 'chua-luu-mau'}
+              </span>
+            </div>
+          </div>
+
+          {/* Wedding Profile Quick Pill (Always visible on Mobile & Desktop) */}
+          <button
+            onClick={() => setProfileModalOpen(true)}
+            className={`flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold transition-colors min-w-0 shrink active:scale-95 ${
+              weddingProfile.isLinked
+                ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 border border-stone-200 dark:border-stone-700'
+            }`}
+            title="Hồ sơ cưới cô dâu chú rể"
+          >
+            <UserCheck className="w-3 h-3 text-rose-500 shrink-0" />
+            <span className="max-w-[68px] sm:max-w-[130px] truncate">
+              {weddingProfile.isLinked
+                ? resolveCoupleNames(weddingProfile).coupleNames
+                : 'Hồ sơ'}
+            </span>
+          </button>
+        </div>
+
+        {/* Right: Undo/Redo, AI, Xem, •••, Lưu/Xuất bản */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Undo / Redo */}
-          <div className="hidden sm:flex items-center gap-0.5 pl-3 border-l border-stone-200 dark:border-stone-800">
+          <div className="flex items-center gap-0.5">
             <button
               onClick={undo}
               disabled={past.length === 0}
-              className={`p-1.5 rounded-lg transition-colors ${
+              className={`p-1 sm:p-1.5 rounded-lg transition-colors ${
                 past.length > 0
                   ? 'text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
                   : 'text-stone-300 dark:text-stone-700 cursor-not-allowed'
               }`}
               title="Hoàn tác (Undo)"
             >
-              <Undo className="w-4 h-4" />
+              <Undo className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
               onClick={redo}
               disabled={future.length === 0}
-              className={`p-1.5 rounded-lg transition-colors ${
+              className={`p-1 sm:p-1.5 rounded-lg transition-colors ${
                 future.length > 0
                   ? 'text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
                   : 'text-stone-300 dark:text-stone-700 cursor-not-allowed'
               }`}
               title="Làm lại (Redo)"
             >
-              <Redo className="w-4 h-4" />
+              <Redo className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
-        </div>
 
-        {/* Center: Contextual Status Indicator */}
-        <div className="hidden lg:flex items-center gap-2.5 text-xs">
-          {/* Active Loaded Template Badge */}
-          {currentTemplateSlug ? (
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700 shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <span className="font-medium truncate max-w-[200px]" title={canvas.title || currentTemplateSlug}>
-                {canvas.title || currentTemplateSlug}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs text-stone-400 border border-dashed border-stone-200 dark:border-stone-800">
-              <span>Chưa nạp mẫu từ kho</span>
+          {/* Blank New Template Button (Admin-only) */}
+          {(mode === 'admin' || isAdmin) && (
+            <div className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => setShowBlankMenu((v) => !v)}
+                className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                title="Tạo trang trống hoàn toàn để thiết kế thiệp mẫu mới"
+              >
+                <FilePlus2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Trang trống</span>
+              </button>
+
+              {showBlankMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowBlankMenu(false)}
+                  />
+                  <div className="absolute right-0 top-10 w-64 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl shadow-2xl p-3 z-50 text-xs space-y-2.5 animate-in fade-in duration-150">
+                    <div>
+                      <p className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
+                        <FilePlus2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Tạo trang trống mẫu mới</span>
+                      </p>
+                      <p className="text-[10.5px] text-stone-500 mt-0.5">
+                        Xoá toàn bộ bố cục mẫu sẵn (bấm Hoàn tác Undo nếu cần khôi phục).
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-semibold text-stone-500 uppercase">Màu nền khởi tạo:</span>
+                      <div className="flex items-center gap-1.5">
+                        {[
+                          { hex: '#FAF7F2', label: 'Kem giấy' },
+                          { hex: '#FFFFFF', label: 'Trắng' },
+                          { hex: '#FFF1F2', label: 'Hồng phấn' },
+                          { hex: '#7B1113', label: 'Đỏ rượu' },
+                        ].map((bg) => (
+                          <button
+                            key={bg.hex}
+                            type="button"
+                            onClick={() => setBlankBg(bg.hex)}
+                            title={bg.label}
+                            className={`w-6 h-6 rounded-full border cursor-pointer transition-transform ${
+                              blankBg === bg.hex
+                                ? 'ring-2 ring-rose-500 ring-offset-1 scale-110 border-white'
+                                : 'border-stone-300'
+                            }`}
+                            style={{ backgroundColor: bg.hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-stone-100 dark:border-stone-800">
+                      {[
+                        { label: '1 Màn (850px)', h: 850 },
+                        { label: '3 Màn (2550px)', h: 2550 },
+                        { label: '5 Màn (4250px)', h: 4250 },
+                        { label: '6 Màn (5100px)', h: 5100 },
+                      ].map((opt) => (
+                        <button
+                          key={opt.h}
+                          type="button"
+                          onClick={() => handleStartBlankTemplate(opt.h)}
+                          className="py-1.5 px-2 rounded-xl bg-stone-50 hover:bg-emerald-50 dark:bg-stone-800 dark:hover:bg-emerald-950/40 border border-stone-200 dark:border-stone-700 hover:border-emerald-400 text-[11px] font-semibold text-stone-800 dark:text-stone-200 cursor-pointer transition-colors"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
-          {/* Wedding Profile Link Button */}
-          <button
-            onClick={() => setProfileModalOpen(true)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors shrink-0 ${
-              weddingProfile.isLinked
-                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700'
-            }`}
-            title="Gắn thông tin cô dâu chú rể để tự động điền nhanh"
-          >
-            <UserCheck className="w-3.5 h-3.5 text-rose-500" />
-            <span className="max-w-[130px] truncate">
-              {weddingProfile.isLinked
-                ? `${weddingProfile.groom.shortName || 'Bảo'} & ${weddingProfile.bride.shortName || 'Vy'}`
-                : 'Hồ sơ cưới'}
-            </span>
-          </button>
-        </div>
-
-        {/* Right: Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Realtime Sync Status: compact dot with tooltip & instant sync */}
-          <button
-            onClick={() => dispatchRealtimeUpdate('update')}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium transition-colors ${
-              realtimeStatus === 'connected'
-                ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30'
-                : realtimeStatus === 'syncing'
-                ? 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30'
-                : 'text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
-            }`}
-            title={
-              realtimeStatus === 'connected'
-                ? lastSyncedFrom === 'desktop'
-                  ? 'Realtime: Đồng bộ Web ↔ Desktop (Bấm để đồng bộ ngay)'
-                  : 'Realtime: Đã kết nối (Bấm để đồng bộ ngay)'
-                : realtimeStatus === 'syncing'
-                ? 'Đang đồng bộ...'
-                : 'Offline (Bấm để kết nối lại)'
-            }
-          >
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                realtimeStatus === 'connected'
-                  ? 'bg-emerald-500 animate-pulse'
-                  : realtimeStatus === 'syncing'
-                  ? 'bg-amber-500 animate-ping'
-                  : 'bg-stone-400'
-              }`}
-            />
-            <span className="hidden 2xl:inline text-[11px]">
-              {realtimeStatus === 'connected' ? 'Đã kết nối' : 'Đang kết nối'}
-            </span>
-          </button>
-
-          {/* Toggle Inspector Button */}
-          <button
-            onClick={toggleInspector}
-            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border text-xs font-medium items-center gap-1.5 transition-colors hidden md:flex ${
-              isInspectorOpen
-                ? 'border-purple-300 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300'
-                : 'border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300'
-            }`}
-            title={isInspectorOpen ? 'Thu gọn bảng thuộc tính' : 'Mở bảng thuộc tính'}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">{isInspectorOpen ? 'Ẩn thuộc tính' : 'Hiện thuộc tính'}</span>
-          </button>
-
-          {/* Export PNG */}
-          <button
-            onClick={handleExportPNG}
-            disabled={isExporting}
-            className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 text-xs font-medium items-center gap-1.5 transition-colors hidden sm:flex"
-            title="Xuất thiệp thành ảnh PNG sắc nét"
-          >
-            {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" /> : <Download className="w-3.5 h-3.5" />}
-            <span className="hidden xl:inline">Xuất ảnh</span>
-          </button>
-
-          {/* ✨ AI Studio Designer Button */}
-          <button
-            onClick={() => setAiDesignerModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 hover:opacity-90 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-transform active:scale-95 shrink-0"
-            title="Trợ lý AI thiết kế mẫu thiệp & phối bảng màu thông minh"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-white animate-pulse shrink-0" />
-            <span>AI Thiết Kế</span>
-          </button>
+          {/* AI Studio Designer Button (Desktop / Tablet; on Mobile it lives in Bottom Bar & Drawer) */}
+          {isAdmin && (
+            <button
+              onClick={() => setAiDesignerModalOpen(true)}
+              className="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 hover:opacity-90 text-white text-[11px] font-semibold items-center gap-1 shadow-2xs transition-transform active:scale-95 shrink-0"
+              title="AI Thiết Kế mẫu & phối màu (Admin)"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-white shrink-0" />
+              <span>AI Thiết Kế</span>
+            </button>
+          )}
 
           {/* Preview Button */}
           <button
             onClick={() => setShowPreviewModal(true)}
-            className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
-            title="Xem trước trực tiếp thiệp cưới trên điện thoại"
+            className="px-2 sm:px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0"
+            title="Xem trước trên điện thoại"
           >
             <Eye className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-            <span className="hidden sm:inline">Xem trước</span>
+            <span className="hidden sm:inline">Xem</span>
           </button>
 
+          {/* Overflow ••• Menu (Sync, Export PNG, Toggle Inspector, Home, Admin) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowMoreMenu(!showMoreMenu)}
+              className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 transition-colors"
+              title="Tùy chọn khác"
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+
+            {showMoreMenu && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowMoreMenu(false)}
+                />
+                <div className="absolute right-0 top-10 w-56 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl shadow-2xl p-1.5 z-50 text-xs space-y-0.5 animate-in fade-in duration-150">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatchRealtimeUpdate('update');
+                      setShowMoreMenu(false);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-between text-stone-700 dark:text-stone-200"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          realtimeStatus === 'connected'
+                            ? 'bg-emerald-500'
+                            : realtimeStatus === 'syncing'
+                            ? 'bg-amber-500 animate-ping'
+                            : 'bg-stone-400'
+                        }`}
+                      />
+                      <span>Đồng bộ Realtime</span>
+                    </span>
+                    <span className="text-[10px] text-stone-400">
+                      {realtimeStatus === 'connected' ? 'Đã bật' : 'Thử lại'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleInspector();
+                      setShowMoreMenu(false);
+                    }}
+                    className="hidden md:flex w-full px-3 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 items-center gap-2 text-stone-700 dark:text-stone-200"
+                  >
+                    <Sliders className="w-3.5 h-3.5 text-purple-500" />
+                    <span>{isInspectorOpen ? 'Ẩn thanh thuộc tính phải' : 'Hiện thanh thuộc tính phải'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      handleExportPNG();
+                    }}
+                    disabled={isExporting}
+                    className="w-full px-3 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center gap-2 text-stone-700 dark:text-stone-200"
+                  >
+                    {isExporting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5 text-blue-500" />
+                    )}
+                    <span>Xuất thiệp ra ảnh PNG</span>
+                  </button>
+
+                  {(mode === 'admin' || isAdmin) && (
+                    <button
+                      type="button"
+                      onClick={() => handleStartBlankTemplate(2550, '#FAF7F2')}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold"
+                    >
+                      <FilePlus2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Tạo trang trống (Mẫu mới)</span>
+                    </button>
+                  )}
+
+                  <div className="border-t border-stone-100 dark:border-stone-800 my-1" />
+
+                  <Link
+                    href="/"
+                    className="w-full px-3 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center gap-2 text-stone-700 dark:text-stone-200"
+                  >
+                    <Home className="w-3.5 h-3.5 text-rose-500" />
+                    <span>Về trang chủ LoveStory</span>
+                  </Link>
+
+                  {(isAdmin || mode === 'admin') && (
+                    <Link
+                      href="/admin"
+                      className="w-full px-3 py-2 rounded-xl hover:bg-purple-50 dark:hover:bg-purple-950/40 flex items-center gap-2 text-purple-700 dark:text-purple-300 font-medium"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-purple-500" />
+                      <span>Bảng Điều Khiển Admin</span>
+                    </Link>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
           {mode === 'admin' ? (
-            /* ADMIN: Save To Master Template Warehouse Button */
             <button
               onClick={handleOpenSavePresetModal}
-              className="px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-white dark:hover:bg-stone-100 text-white dark:text-stone-900 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-transform active:scale-95 whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-transform active:scale-95 whitespace-nowrap shrink-0"
               title="Lưu mẫu vào kho thiệp LoveStory"
             >
-              <FolderPlus className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Lưu Vào Kho Mẫu</span>
-              <span className="sm:hidden">Lưu Mẫu</span>
+              <Save className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Lưu Kho Mẫu</span>
+              <span className="sm:hidden">Lưu</span>
             </button>
           ) : (
-            /* USER: Publish personal wedding card */
             <button
               onClick={handleOpenUserPublish}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-transform active:scale-95 shrink-0"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-transform active:scale-95 shrink-0"
               title="Xuất bản thiệp cưới để chia sẻ cho khách mời"
             >
               <Rocket className="w-3.5 h-3.5 text-white shrink-0" />
-              <span className="hidden sm:inline">Xuất Bản Thiệp</span>
-              <span className="sm:hidden">Xuất bản</span>
+              <span>Xuất bản</span>
             </button>
           )}
-
-          {/* Link to Admin if logged in as Admin and in User mode */}
-          {isAdmin && mode !== 'admin' && (
-            <Link
-              href="/admin"
-              className="px-2.5 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
-              title="Mở Bảng Điều Khiển Quản Trị Admin"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-purple-500" />
-              <span className="hidden xl:inline">Quản Trị</span>
-            </Link>
-          )}
-
-          {/* Profile badge */}
-          <div className="w-8 h-8 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/40 overflow-hidden flex items-center justify-center text-rose-600 dark:text-rose-400 font-bold text-xs ml-0.5 cursor-pointer shadow-2xs">
-            <span>{mode === 'admin' ? 'AD' : 'LS'}</span>
-          </div>
         </div>
       </header>
 
@@ -842,12 +945,17 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                     type="text"
                     required
                     value={tplName}
-                    onChange={(e) => handleNameChange(e.target.value)}
+                    onChange={(e) => {
+                      setNameWasSanitizedFromCouple(false);
+                      handleNameChange(e.target.value);
+                    }}
                     className="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-xs text-stone-900 outline-none focus:bg-white focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 font-medium transition-colors"
                     placeholder="VD: Thiệp Cưới Burgundy Cinema"
                   />
                   <span className="text-[10px] text-stone-400 block">
-                    Tên hiển thị công khai trên danh mục cho khách hàng.
+                    {nameWasSanitizedFromCouple
+                      ? 'Đã tự động đặt tên theo phong cách (tách tên cô dâu chú rể khỏi tên mẫu).'
+                      : 'Tên hiển thị công khai trên danh mục theo phong cách (không đặt theo tên cô dâu chú rể).'}
                   </span>
                 </div>
 
@@ -958,7 +1066,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
 
                 <div className="sm:col-span-2 space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="font-semibold text-stone-700">Ảnh Thumbnail Xem Trước</label>
+                    <label className="font-semibold text-stone-700">Ảnh Thumbnail Xem Trước (Toàn Thiệp)</label>
                     <button
                       type="button"
                       onClick={handleCaptureThumbnail}
@@ -966,14 +1074,14 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                       className="text-[11px] text-purple-600 hover:text-purple-800 flex items-center gap-1 font-semibold"
                     >
                       <Camera className="w-3.5 h-3.5" />
-                      <span>{isCapturingThumb ? 'Đang chụp Màn 1...' : '📸 Chụp Màn 1 (Trang bìa) làm Thumbnail'}</span>
+                      <span>{isCapturingThumb ? 'Đang chụp toàn thiệp...' : '📸 Chụp Toàn Thiệp làm Thumbnail'}</span>
                     </button>
                   </div>
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
                       required
-                      value={tplThumbnail.startsWith('data:image/') ? '[Ảnh chụp Màn 1 từ Canvas - Sẽ lưu vào public/assets/uploads/thumbnails/]' : tplThumbnail}
+                      value={tplThumbnail.startsWith('data:image/') ? '[Ảnh chụp Toàn Thiệp từ Canvas - Lưu vào public/assets/uploads/thumbnails/]' : tplThumbnail}
                       onChange={(e) => {
                         const val = e.target.value;
                         if (!val.startsWith('[')) {
@@ -981,21 +1089,21 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                         }
                       }}
                       className="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-xs text-stone-900 outline-none focus:bg-white focus:border-stone-900 font-mono truncate transition-colors"
-                      placeholder="https://... hoặc bấm nút chụp Màn 1"
+                      placeholder="https://... hoặc bấm nút chụp toàn thiệp"
                     />
                     {tplThumbnail && (
-                      <div className="w-12 h-18 rounded-xl border-2 border-purple-200 overflow-hidden shrink-0 bg-stone-50 flex flex-col items-center justify-center shadow-xs relative group">
+                      <div className="w-12 h-20 rounded-xl border-2 border-purple-200 overflow-hidden shrink-0 bg-stone-50 flex flex-col items-center justify-center shadow-xs relative group">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={tplThumbnail}
                           alt="Thumbnail preview"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover object-top"
                           onError={(e) => {
                             e.currentTarget.src = '/assets/wedding/samples/sample_01.jpg';
                           }}
                         />
                         <span className="absolute bottom-0 inset-x-0 bg-stone-900/80 text-[8px] text-white font-medium text-center py-0.5 leading-none">
-                          Màn 1
+                          Bìa
                         </span>
                       </div>
                     )}
@@ -1110,7 +1218,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                      `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/${publishSuccessData.slug}`
+                      `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}${publishSuccessData.url}`
                     )}`}
                     alt="QR Code Thiệp Cưới"
                     className="w-36 h-36 mx-auto"
@@ -1123,7 +1231,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                 {/* URL display */}
                 <div className="p-3 rounded-2xl bg-stone-50 font-mono text-xs text-rose-700 border border-stone-200 flex items-center justify-between gap-2">
                   <span className="truncate font-semibold">
-                    {typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/{publishSuccessData.slug}
+                    {typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}{publishSuccessData.url}
                   </span>
                   <button
                     type="button"
@@ -1138,10 +1246,10 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                 {/* Action buttons */}
                 <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
                   <a
-                    href={`/${publishSuccessData.slug}`}
+                    href={publishSuccessData.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/20 transition-transform active:scale-95"
+                    className="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/20 transition-transform active:scale-95"
                   >
                     <ExternalLink className="w-4 h-4" />
                     <span>Xem Thiệp Trực Tiếp</span>
@@ -1217,20 +1325,20 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                     />
                   </div>
 
-                  {/* Slug đường dẫn */}
+                  {/* Slug đường dẫn theo tài khoản */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <label className="font-semibold text-stone-700 block">
-                        Đường Dẫn Công Khai (Slug)
+                        Đường Dẫn Riêng Theo Tài Khoản
                       </label>
-                      <span className="text-[10px] text-stone-400 font-mono">
-                        {typeof window !== 'undefined' ? window.location.host : 'lovestory.vn'}/{userSiteSlug || '...'}
+                      <span className="text-[10px] text-rose-600 font-mono truncate">
+                        /thiep/{getAccountHandle(user)}/{userSiteSlug || '...'}
                       </span>
                     </div>
 
                     <div className="flex items-center rounded-xl bg-stone-50 border border-stone-200 overflow-hidden focus-within:bg-white focus-within:border-rose-500 focus-within:ring-1 focus-within:ring-rose-500/20 transition-all">
-                      <span className="px-3 py-2.5 bg-stone-100 text-stone-600 font-mono text-xs border-r border-stone-200 shrink-0 font-medium">
-                        {typeof window !== 'undefined' ? `${window.location.host}/` : 'lovestory.vn/'}
+                      <span className="px-2.5 py-2.5 bg-stone-100 text-stone-600 font-mono text-[11px] border-r border-stone-200 shrink-0 font-medium max-w-[190px] truncate">
+                        /thiep/{getAccountHandle(user)}/
                       </span>
                       <input
                         type="text"
@@ -1250,8 +1358,9 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                     <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                       <span className="text-[10px] text-stone-500 font-medium">Gợi ý nhanh:</span>
                       {(() => {
-                        const groomRaw = weddingProfile?.groom?.shortName || weddingProfile?.groom?.fullName || 'bao';
-                        const brideRaw = weddingProfile?.bride?.shortName || weddingProfile?.bride?.fullName || 'vy';
+                        const resolved = resolveCoupleNames(weddingProfile);
+                        const groomRaw = resolved.groomShort || 'bao';
+                        const brideRaw = resolved.brideShort || 'vy';
                         const groomS = groomRaw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
                         const brideS = brideRaw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
                         const chips = [
@@ -1334,10 +1443,8 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
         onClose={() => setShowPreviewModal(false)}
       />
 
-      {/* AI Studio Designer Modal */}
-      <StudioAiDesignerModal
-        isAdmin={isAdmin || mode === 'admin'}
-      />
+      {/* AI Studio Designer Modal (Admin-only) */}
+      {isAdmin && <StudioAiDesignerModal isAdmin={true} />}
     </>
   );
 }

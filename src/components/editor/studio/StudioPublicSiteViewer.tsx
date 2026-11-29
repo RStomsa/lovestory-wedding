@@ -8,7 +8,17 @@ import StudioFallingOverlay from './StudioFallingOverlay';
 import StudioWidgetRenderer from './StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
 import { resolveFontFamily } from '@/lib/studioFonts';
-import { resolveStudioAssetUrl } from '@/lib/studioUtils';
+import { resolveStudioAssetUrl, getImageFrameImgStyle } from '@/lib/studioUtils';
+import {
+  resolveTextEffectStyling,
+  renderStudioShapeElement,
+  renderCurvedTextSvg,
+  getTextFlexAlignClass,
+  resolveContinuousAnimClass,
+  resolveContinuousAnimStyle,
+  ScrollEntranceBox,
+  CanvasBackgroundLayer,
+} from '@/lib/studioElementRenderHelpers';
 
 interface Props {
   canvas: CanvasConfig;
@@ -120,24 +130,8 @@ export default function StudioPublicSiteViewer({
   };
 
   const renderElement = (el: CanvasElement) => {
-    let entranceClass = '';
-    const entranceType = el.animation?.type;
-    if (entranceType && entranceType !== 'none') {
-      if (entranceType === 'slide-up') entranceClass = 'anim-slide-up';
-      else if (entranceType === 'slide-down') entranceClass = 'anim-slide-down';
-      else if (entranceType === 'slide-left') entranceClass = 'anim-slide-left';
-      else if (entranceType === 'slide-right') entranceClass = 'anim-slide-right';
-      else if (entranceType === 'zoom-in') entranceClass = 'anim-zoom-in';
-      else if (entranceType === 'zoom-out') entranceClass = 'anim-zoom-out';
-      else if (entranceType === 'fade-in') entranceClass = 'animate-fade-in';
-      else if (entranceType === 'rotate-in') entranceClass = 'anim-rotate-in';
-      else if (entranceType === 'bounce-in') entranceClass = 'anim-bounce-in';
-    }
-
-    let animClass = '';
-    if (el.continuousAnimation?.type === 'floating') animClass = 'animate-float';
-    else if (el.continuousAnimation?.type === 'heartbeat') animClass = 'animate-heartbeat';
-    else if (el.continuousAnimation?.type === 'wobble') animClass = 'animate-wobble';
+    const animClass = resolveContinuousAnimClass(el.continuousAnimation?.type);
+    const continuousStyle = resolveContinuousAnimStyle(el);
 
     const flipStyle = `${el.flipX ? 'scaleX(-1)' : ''} ${el.flipY ? 'scaleY(-1)' : ''}`.trim();
     const boxShadow = el.shadow?.enabled
@@ -151,61 +145,17 @@ export default function StudioPublicSiteViewer({
       ? `brightness(${el.filter.brightness ?? 100}%) contrast(${el.filter.contrast ?? 100}%) saturate(${el.filter.saturate ?? 100}%) sepia(${el.filter.sepia ?? 0}%)`
       : undefined;
 
-    const entranceStyle: React.CSSProperties = entranceClass
-      ? {
-          animationDuration: `${el.animation?.duration ?? 1.0}s`,
-          animationDelay: `${el.animation?.delay ?? 0}s`,
-          animationFillMode: 'both',
-        }
-      : {};
-
     const renderInner = () => {
       switch (el.type) {
         case 'text':
           if (el.isCurved) {
-            const w = el.width;
-            const h = el.height;
-            const curv = el.curvature ?? 40;
-            const pathD = `M 10 ${h / 2 + curv} Q ${w / 2} ${h / 2 - curv} ${w - 10} ${h / 2 + curv}`;
-            return (
-              <div
-                className={`w-full h-full flex items-center justify-center ${animClass}`}
-                style={{
-                  transform: flipStyle || undefined,
-                  boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                }}
-              >
-                <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible w-full h-full">
-                  <defs>
-                    <path id={`pub-curve-${el.id}`} d={pathD} fill="none" />
-                  </defs>
-                  <text
-                    fill={el.color || '#000'}
-                    fontFamily={resolveFontFamily(el.fontFamily)}
-                    fontSize={el.fontSize || 16}
-                    fontWeight={el.fontWeight || 'normal'}
-                    fontStyle={el.fontStyle || 'normal'}
-                    letterSpacing={el.letterSpacing ? `${el.letterSpacing}px` : undefined}
-                  >
-                    <textPath href={`#pub-curve-${el.id}`} startOffset="50%" textAnchor="middle">
-                      {el.text}
-                    </textPath>
-                  </text>
-                </svg>
-              </div>
-            );
+            const cText = guestName
+              ? (el.text || '').replace(/\{\{?\s*(guestName|guest|tenKhach|khach)\s*\}?\}/gi, guestName)
+              : el.text;
+            return renderCurvedTextSvg(el, 'pub', animClass, boxShadow, flipStyle, cText);
           }
 
-          const isFoilGold = el.foilEffect === 'gold';
-          const isFoilRoseGold = el.foilEffect === 'rosegold';
-          const isFoilSilver = el.foilEffect === 'silver';
-          const foilClass = isFoilGold
-            ? 'foil-text-gold'
-            : isFoilRoseGold
-            ? 'foil-text-rosegold'
-            : isFoilSilver
-            ? 'foil-text-silver'
-            : '';
+          const { spanClass: foilClass, outerStyle: textFxStyle } = resolveTextEffectStyling(el, textShadow);
 
           let renderedText = el.text || '';
           if (guestName) {
@@ -214,20 +164,20 @@ export default function StudioPublicSiteViewer({
 
           return (
             <div
-              className={`w-full h-full flex flex-col justify-center items-center select-none ${animClass}`}
+              className={`w-full h-full flex flex-col justify-center ${getTextFlexAlignClass(el.textAlign)} overflow-visible select-none ${animClass}`}
               style={{
                 fontFamily: resolveFontFamily(el.fontFamily),
                 fontSize: `${el.fontSize || 16}px`,
                 fontWeight: el.fontWeight || 'normal',
                 fontStyle: el.fontStyle || 'normal',
-                color: foilClass ? undefined : el.color || '#000',
                 textAlign: el.textAlign || 'center',
                 letterSpacing: el.letterSpacing ? `${el.letterSpacing}px` : 'normal',
                 lineHeight: el.lineHeight || 1.35,
                 padding: el.padding !== undefined ? `${el.padding}px` : '4px 6px',
                 boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                textShadow: textShadow !== 'none' ? textShadow : undefined,
                 transform: flipStyle || undefined,
+                ...textFxStyle,
+                ...continuousStyle,
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
               }}
@@ -247,12 +197,13 @@ export default function StudioPublicSiteViewer({
           const resolvedSrc = resolveStudioAssetUrl(el.src);
           return (
             <div
-              className={`w-full h-full ${animClass}`}
+              className={`relative w-full h-full ${animClass}`}
               style={{
                 transform: flipStyle || undefined,
                 boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
                 borderRadius: el.borderRadius ? `${el.borderRadius}px` : '0px',
                 overflow: 'hidden',
+                ...continuousStyle,
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -272,73 +223,36 @@ export default function StudioPublicSiteViewer({
                   }
                   target.style.display = 'none';
                 }}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: el.objectFit || (el.type === 'graphic' ? 'contain' : 'cover'),
-                  filter: filterStyle,
-                }}
+                style={getImageFrameImgStyle(el)}
                 draggable={false}
               />
+              {el.overlayOpacity && el.overlayOpacity > 0 ? (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    backgroundColor: el.overlayColor || '#000000',
+                    opacity: Math.min(0.85, el.overlayOpacity / 100),
+                  }}
+                />
+              ) : null}
             </div>
           );
         }
 
         case 'shape':
-          if (el.shapeType === 'circle') {
-            return (
-              <div
-                className={`w-full h-full rounded-full ${animClass}`}
-                style={{
-                  backgroundColor: el.fillColor || '#e8d29b',
-                  border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                  boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                  transform: flipStyle || undefined,
-                }}
-              />
-            );
-          }
-          if (el.shapeType === 'triangle') {
-            return (
-              <div
-                className={`w-full h-full ${animClass}`}
-                style={{
-                  backgroundColor: el.fillColor || '#e8d29b',
-                  clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
-                  border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                  boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                  transform: flipStyle || undefined,
-                }}
-              />
-            );
-          }
-          if (el.shapeType === 'line') {
-            return (
-              <div
-                className={`w-full ${animClass}`}
-                style={{
-                  height: `${el.borderWidth || 2}px`,
-                  backgroundColor: el.fillColor || el.color || '#9c5a1a',
-                  transform: flipStyle || undefined,
-                }}
-              />
-            );
-          }
-          return (
-            <div
-              className={`w-full h-full ${animClass}`}
-              style={{
-                backgroundColor: el.fillColor || '#FAF7F2',
-                borderRadius: el.borderRadius ? `${el.borderRadius}px` : el.shapeType === 'square' ? '8px' : '0px',
-                border: `${el.borderWidth || 0}px solid ${el.borderColor || 'transparent'}`,
-                boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-                transform: flipStyle || undefined,
-              }}
-            />
-          );
+          return renderStudioShapeElement(el, animClass, boxShadow, flipStyle, 'pub');
 
         case 'widget':
-          return <StudioWidgetRenderer element={el} isSelected={false} canvasBackground={canvas.background} />;
+          return (
+            <div className={`w-full h-full ${animClass}`} style={continuousStyle}>
+              <StudioWidgetRenderer
+                element={el}
+                isSelected={false}
+                canvasBackground={canvas.background}
+                weddingProfile={weddingProfile || canvas.weddingProfile}
+              />
+            </div>
+          );
 
         default:
           return null;
@@ -359,9 +273,9 @@ export default function StudioPublicSiteViewer({
           opacity: el.opacity,
         }}
       >
-        <div className={`w-full h-full ${entranceClass}`} style={entranceStyle}>
+        <ScrollEntranceBox element={el} filterStyle={filterStyle}>
           {renderInner()}
-        </div>
+        </ScrollEntranceBox>
       </div>
     );
   };
@@ -426,11 +340,12 @@ export default function StudioPublicSiteViewer({
         style={{
           width: '500px',
           minHeight: `${totalHeight}px`,
-          backgroundColor: canvasBg,
+          background: canvasBg,
           transform: scaleFactor < 1 ? `scale(${scaleFactor})` : undefined,
           marginBottom: scaleFactor < 1 ? `-${Math.round((1 - scaleFactor) * totalHeight)}px` : undefined,
         }}
       >
+        <CanvasBackgroundLayer canvas={canvas} />
         {/* Falling Effect Layer (Petals / Snow / Hearts / Leaves) */}
         {canvas.fallingEffect?.enabled && (
           <StudioFallingOverlay

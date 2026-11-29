@@ -2,10 +2,12 @@ import { create } from 'zustand';
 import {
   CanvasElement,
   CanvasConfig,
+  FallingEffectConfig,
   SidebarTab,
   WeddingProfileData,
 } from './studioTypes';
 import { mergeTemplateElements } from '@/lib/realtimeSync';
+import { resolveCoupleNames, formatCeremonyDateParts } from '@/lib/weddingProfileHelpers';
 
 interface StudioState {
   canvas: CanvasConfig;
@@ -27,8 +29,24 @@ interface StudioState {
   setZoom: (zoom: number) => void;
   setCanvasHeight: (height: number) => void;
   setCanvasBackground: (bg: string) => void;
+  setCanvasBackgroundImage: (
+    updates: {
+      backgroundImage?: string;
+      backgroundImageMode?: 'cover' | 'repeat' | 'fixed';
+      backgroundImageOpacity?: number;
+      backgroundOverlayOpacity?: number;
+      backgroundOverlayColor?: string;
+    } | null
+  ) => void;
+  promoteImageToCardBackground: (
+    elementId: string,
+    options?: { removeOriginal?: boolean; mode?: 'cover' | 'repeat' | 'fixed' }
+  ) => void;
   setCanvasTitle: (title: string) => void;
-  setFallingEffect: (effect: { enabled: boolean; type: 'snow' | 'hearts' | 'petals' | 'stars' | 'confetti' | 'butterfly' | 'heart-snow' }) => void;
+  setCanvasDescription: (description: string) => void;
+  setCanvasCoverImage: (coverImage: string) => void;
+  templateBaselineTexts: Record<string, string>;
+  setFallingEffect: (effect: FallingEffectConfig) => void;
   setEnvelopeCover: (cover: { enabled: boolean; coverId: string; rememberOpened?: boolean; autoOpen?: boolean }) => void;
   
   // Push-Down & Spacing Engine
@@ -37,9 +55,12 @@ interface StudioState {
   pushElementsBelow: (referenceY: number, amount: number, recordHistory?: boolean) => void;
   addElementWithPush: (el: Omit<CanvasElement, 'id' | 'zIndex'>, options?: { push?: boolean; gap?: number }) => void;
 
-  selectElement: (id: string | null) => void;
+  selectElement: (id: string | null, isolateSingle?: boolean) => void;
   toggleSelectElement: (id: string) => void;
   selectMultipleElements: (ids: string[]) => void;
+  groupSelectedElements: (groupName?: string) => void;
+  ungroupSelectedElements: () => void;
+  setElementsLocked: (ids: string[], locked: boolean) => void;
   removeSelectedElements: () => void;
   duplicateSelectedElements: () => void;
   updateElementsBatch: (updates: { id: string; updates: Partial<CanvasElement> }[], recordHistory?: boolean) => void;
@@ -61,6 +82,11 @@ interface StudioState {
     templateName?: string,
     templateSlug?: string
   ) => void;
+  createBlankCanvas: (options?: {
+    height?: number;
+    background?: string;
+    title?: string;
+  }) => void;
 
   // Mobile Bottom Sheet Action & Drawer
   activeMobileSheet: string | null;
@@ -90,6 +116,10 @@ interface StudioState {
   // Animation Replay Trigger
   previewAnimKey: number;
   triggerPreviewAnim: () => void;
+
+  // In-frame Image Cropping / Panning Mode
+  croppingElementId: string | null;
+  setCroppingElementId: (id: string | null) => void;
 
   // Mobile Touch Mode
   isMobileView: boolean;
@@ -173,6 +203,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_01.webp',
     borderRadius: 24,
     objectFit: 'cover',
+    animation: { type: 'zoom-in', duration: 1.0, delay: 0.1 },
   },
   {
     id: 'text-save',
@@ -236,6 +267,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     rotation: 0,
     zIndex: 5,
     opacity: 1,
+    animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
   },
   // Couple photo 2 & 3
   {
@@ -251,6 +283,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_02.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'slide-right', duration: 0.9, delay: 0.05 },
   },
   {
     id: 'photo-03-bride',
@@ -265,6 +298,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_03.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'slide-left', duration: 0.9, delay: 0.15 },
   },
   // Contact buttons & portrait (Screenshot 4)
   {
@@ -280,6 +314,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_04.png',
     borderRadius: 20,
     objectFit: 'cover',
+    animation: { type: 'zoom-in', duration: 0.95, delay: 0.1 },
   },
   {
     id: 'photo-05-gallery',
@@ -294,6 +329,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_05.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'slide-up', duration: 0.9, delay: 0.05 },
   },
   {
     id: 'photo-06-gallery',
@@ -308,6 +344,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_06.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'slide-right', duration: 0.9, delay: 0.05 },
   },
   {
     id: 'photo-07-gallery',
@@ -322,6 +359,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_07.png',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'slide-left', duration: 0.9, delay: 0.15 },
   },
   {
     id: 'photo-08-gallery',
@@ -336,6 +374,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_08.jpg',
     borderRadius: 12,
     objectFit: 'cover',
+    animation: { type: 'slide-up', duration: 0.8, delay: 0 },
   },
   {
     id: 'photo-09-gallery',
@@ -350,6 +389,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_09.jpg',
     borderRadius: 12,
     objectFit: 'cover',
+    animation: { type: 'slide-up', duration: 0.8, delay: 0.1 },
   },
   {
     id: 'photo-10-gallery',
@@ -364,6 +404,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_10.jpg',
     borderRadius: 12,
     objectFit: 'cover',
+    animation: { type: 'slide-up', duration: 0.8, delay: 0.2 },
   },
   {
     id: 'photo-11-gallery',
@@ -378,6 +419,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_02.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'fade-in', duration: 0.9, delay: 0.05 },
   },
   {
     id: 'photo-12-gallery',
@@ -392,6 +434,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_03.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'fade-in', duration: 0.9, delay: 0.15 },
   },
   {
     id: 'photo-13-gallery',
@@ -406,6 +449,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_05.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'zoom-in', duration: 0.9, delay: 0.05 },
   },
   {
     id: 'photo-14-gallery',
@@ -420,6 +464,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     src: '/assets/wedding/templates/c165/photo_06.jpg',
     borderRadius: 16,
     objectFit: 'cover',
+    animation: { type: 'zoom-in', duration: 0.9, delay: 0.15 },
   },
   // Dedicated RSVP block below photo gallery (clean spacing, no overlap)
   {
@@ -433,6 +478,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     rotation: 0,
     zIndex: 10,
     opacity: 1,
+    animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
   },
   // Gift box VietQR
   {
@@ -446,6 +492,7 @@ const DEFAULT_ELEMENTS: CanvasElement[] = [
     rotation: 0,
     zIndex: 10,
     opacity: 1,
+    animation: { type: 'slide-up', duration: 0.85, delay: 0.1 },
   },
   // Wax seal graphic sticker
   {
@@ -508,38 +555,144 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       weddingProfile: { ...state.weddingProfile, ...profile },
     })),
   applyWeddingProfileToCanvas: (profile) => {
-    const { elements, canvas, past } = get();
-    const mainCeremony =
-      profile.ceremonies.find((c) => c.isMain) || profile.ceremonies[0] || {
-        id: 'c-main',
-        name: 'Lễ thành hôn',
-        isMain: true,
-        date: '2026-11-28',
-        time: '11:00',
-        venue: 'Trung tâm tiệc cưới Trống Đồng Palace',
-        address: '489 Hoàng Quốc Việt, Cầu Giấy, Hà Nội',
-      };
+    const { elements, canvas, past, weddingProfile: prevProfile } = get();
+    const {
+      groomShort,
+      brideShort,
+      groomFull,
+      brideFull,
+      coupleNames,
+      profileTitle,
+      mainCeremony,
+    } = resolveCoupleNames(profile);
 
-    const groomShort = profile.groom.shortName || profile.groom.fullName || 'Quốc Bảo';
-    const brideShort = profile.bride.shortName || profile.bride.fullName || 'Thảo Vy';
-    const groomFull = profile.groom.fullName || groomShort;
-    const brideFull = profile.bride.fullName || brideShort;
-    const coupleNames = `${groomShort} & ${brideShort}`;
-    const weddingTitle = profile.profileName || `Đám cưới ${coupleNames}`;
+    // Collect any previous couple/individual names (from prior profile state or known template placeholders)
+    // so repeated clicks on "Điền Vào Thiệp Ngay" always replace the old names accurately.
+    const prevResolved = prevProfile ? resolveCoupleNames(prevProfile) : null;
+    const knownGroomNames = Array.from(
+      new Set(
+        [
+          'Đặng Quốc Bảo',
+          'Quốc Bảo',
+          'Hoàng Long',
+          'Vĩnh Tài',
+          'Phạm Công Vinh',
+          'Văn Minh',
+          'Minh Thành',
+          'Minh Quân',
+          'Minh',
+          'Bảo',
+          prevResolved?.groomFull,
+          prevResolved?.groomShort,
+        ].filter((v): v is string => !!v && v.trim().length > 1)
+      )
+    );
+    const knownBrideNames = Array.from(
+      new Set(
+        [
+          'Nguyễn Thảo Vy',
+          'Thảo Vy',
+          'Mai Chi',
+          'Hiếu Ngân',
+          'Nguyễn Hải Yến',
+          'Minh An',
+          'Bảo Ngọc',
+          'Thùy Dung',
+          'Ngọc',
+          'Vy',
+          prevResolved?.brideFull,
+          prevResolved?.brideShort,
+        ].filter((v): v is string => !!v && v.trim().length > 1)
+      )
+    );
 
-    // Parse wedding date parts: YYYY-MM-DD
-    let d = '28', m = '11', y = '2026';
-    if (mainCeremony.date) {
-      const parts = mainCeremony.date.split('-');
-      if (parts.length === 3) {
-        y = parts[0];
-        m = parts[1];
-        d = parts[2];
+    const normalizedProfile: WeddingProfileData = {
+      ...profile,
+      isLinked: true,
+      profileName: profileTitle,
+      groom: {
+        ...profile.groom,
+        fullName: groomFull,
+        shortName: groomShort,
+      },
+      bride: {
+        ...profile.bride,
+        fullName: brideFull,
+        shortName: brideShort,
+      },
+    };
+
+    const {
+      d,
+      m,
+      y,
+      dayNum,
+      monthNum,
+      yearNum,
+      isoDate,
+      slashDate,
+      dotDate,
+      spacedDotDate,
+      dashDate,
+      formalViDate,
+    } = formatCeremonyDateParts(mainCeremony.date);
+
+    const gInitial = groomShort.charAt(0).toUpperCase() || 'B';
+    const bInitial = brideShort.charAt(0).toUpperCase() || 'V';
+    const ceremonyTime = mainCeremony.time || '11:00';
+    const ceremonyVenue = mainCeremony.venue || 'Trung tâm tiệc cưới Trống Đồng Palace';
+    const ceremonyAddress = mainCeremony.address || '489 Hoàng Quốc Việt, Cầu Giấy, Hà Nội';
+
+    const isNonCoupleText = (t: string): boolean => {
+      if (!t || t.length >= 65) return true;
+      if (/\d/.test(t)) return true; // Dates, times, editions/volumes are never couple names
+      return (
+        t.includes('Ông') ||
+        t.includes('Bà') ||
+        t.includes('Lễ') ||
+        t.includes('lễ') ||
+        t.includes('Kính') ||
+        t.includes('Designed') ||
+        t.includes('Quý Khách') ||
+        t.includes('Người Thương') ||
+        /save\s+(?:the|our)\s+date/i.test(t) ||
+        /thank\s+you/i.test(t) ||
+        /invitation/i.test(t) ||
+        /vào\s+lúc/i.test(t)
+      );
+    };
+
+    const replaceLineCouple = (line: string): string => {
+      const t = line.trim();
+      if (isNonCoupleText(t)) return line;
+
+      // Single-letter initials: "B & V"
+      if (/^[A-ZÀ-Ỹ]\s*[&♥❤♡•]\s*[A-ZÀ-Ỹ]$/.test(t)) {
+        const sep = t.match(/[&♥❤♡•]/)?.[0] || '&';
+        return line.replace(t, `${gInitial} ${sep} ${bInitial}`);
       }
-    }
-    const slashDate = `${d}/${m}/${y}`;
-    const dotDate = `${d}.${m}.${y}`;
-    const spacedDotDate = `${d} . ${m} . ${y}`;
+
+      // Wide spaced couple names: "M I N H  ♥  N G Ọ C"
+      if (/^(?:[A-ZÀ-Ỹ]\s+){1,12}[A-ZÀ-Ỹ]\s*[♥❤♡&•]\s*(?:[A-ZÀ-Ỹ]\s+){1,12}[A-ZÀ-Ỹ]$/.test(t)) {
+        const sep = t.match(/[♥❤♡&•]/)?.[0] || '♥';
+        const gSpaced = groomShort.toUpperCase().split('').join(' ');
+        const bSpaced = brideShort.toUpperCase().split('').join(' ');
+        return line.replace(t, `${gSpaced}  ${sep}  ${bSpaced}`);
+      }
+
+      // Standard or uppercase couple names (must have non-empty text on BOTH sides of separator): "Quốc Bảo & Thảo Vy", "MINH THÀNH  •  BẢO NGỌC"
+      const sepMatch = t.match(/\S\s*([&♥❤♡•])\s*\S/);
+      if (sepMatch) {
+        const sep = sepMatch[1] || '&';
+        const replacement =
+          t === t.toUpperCase()
+            ? `${groomShort.toUpperCase()} ${sep} ${brideShort.toUpperCase()}`
+            : `${groomShort} ${sep} ${brideShort}`;
+        return line.replace(t, replacement);
+      }
+
+      return line;
+    };
 
     const nextElements = elements.map((el) => {
       // 1. Text elements
@@ -548,42 +701,55 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         const trimmed = text.trim();
         const idLower = el.id.toLowerCase();
 
-        // 1. COUPLE NAMES: Detect couple name texts (contains '&', '♥', '❤', 'and' or ID matches)
-        const isCoupleName =
-          idLower.includes('name') ||
-          idLower.includes('couple') ||
-          (trimmed.includes('&') &&
-            trimmed.length < 55 &&
-            !trimmed.includes('Ông') &&
-            !trimmed.includes('Bà') &&
-            !trimmed.includes('Lễ') &&
-            !trimmed.includes('lễ') &&
-            !trimmed.includes('Kính') &&
-            !trimmed.includes('Designed'));
+        // 1. COUPLE NAMES (single-line, multi-line, ID match, or inline couple string in quote)
+        const isMetaSkipped = isNonCoupleText(trimmed);
 
-        if (isCoupleName) {
-          if (trimmed === trimmed.toUpperCase()) {
-            text = `${groomShort.toUpperCase()} & ${brideShort.toUpperCase()}`;
+        const isCoupleId =
+          (idLower.includes('name') || idLower.includes('couple')) &&
+          !idLower.includes('venue') &&
+          !idLower.includes('groom') &&
+          !idLower.includes('bride');
+
+        const hasCoupleSeparator = /\S\s*[&♥❤♡•]\s*\S/.test(trimmed);
+
+        if ((isCoupleId || (hasCoupleSeparator && trimmed.length < 65)) && !isMetaSkipped) {
+          if (text.includes('\n')) {
+            text = text
+              .split('\n')
+              .map((line) => replaceLineCouple(line))
+              .join('\n');
           } else {
-            text = coupleNames;
+            const replaced = replaceLineCouple(text);
+            if (replaced !== text) {
+              text = replaced;
+            } else if (isCoupleId && !trimmed.toUpperCase().includes('INVITATION')) {
+              text = trimmed === trimmed.toUpperCase() ? coupleNames.toUpperCase() : coupleNames;
+            }
+          }
+        } else if (prevResolved && prevResolved.coupleNames !== coupleNames && text.includes(prevResolved.coupleNames)) {
+          text = text.split(prevResolved.coupleNames).join(coupleNames);
+        } else {
+          // Inline couple replacement in longer story/greeting paragraphs (e.g. "cùng Minh Thành & Bảo Ngọc...")
+          const inlinePairPattern = new RegExp(
+            `(?:${knownGroomNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\s*[&♥❤♡•]\\s*(?:${knownBrideNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
+            'gi'
+          );
+          if (inlinePairPattern.test(text)) {
+            text = text.replace(inlinePairPattern, coupleNames);
           }
         }
+
         // 2. GROOM NAME ONLY
-        else if (
-          idLower.includes('groom') ||
-          trimmed === 'Hoàng Long' ||
-          trimmed === 'Vĩnh Tài' ||
-          trimmed === 'Phạm Công Vinh' ||
-          trimmed === 'Văn Minh' ||
-          trimmed === 'Minh Thành' ||
-          trimmed === 'Đặng Quốc Bảo' ||
-          trimmed === 'Quốc Bảo' ||
-          trimmed === 'Chú rể' ||
-          trimmed === 'CHÚ RỂ'
+        const trimmedAfterCouple = text.trim();
+        if (
+          (idLower.includes('groom') && !idLower.includes('photo')) ||
+          knownGroomNames.some((n) => trimmedAfterCouple === n || trimmedAfterCouple === n.toUpperCase()) ||
+          trimmedAfterCouple === 'Chú rể' ||
+          trimmedAfterCouple === 'CHÚ RỂ'
         ) {
-          if (trimmed === 'Chú rể' || trimmed === 'CHÚ RỂ') {
-            text = trimmed;
-          } else if (trimmed === trimmed.toUpperCase()) {
+          if (trimmedAfterCouple === 'Chú rể' || trimmedAfterCouple === 'CHÚ RỂ') {
+            text = trimmedAfterCouple;
+          } else if (trimmedAfterCouple === trimmedAfterCouple.toUpperCase()) {
             text = groomShort.toUpperCase();
           } else {
             text = groomShort;
@@ -591,64 +757,90 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         }
         // 3. BRIDE NAME ONLY
         else if (
-          idLower.includes('bride') ||
-          trimmed === 'Mai Chi' ||
-          trimmed === 'Hiếu Ngân' ||
-          trimmed === 'Nguyễn Hải Yến' ||
-          trimmed === 'Minh An' ||
-          trimmed === 'Bảo Ngọc' ||
-          trimmed === 'Nguyễn Thảo Vy' ||
-          trimmed === 'Thảo Vy' ||
-          trimmed === 'Cô dâu' ||
-          trimmed === 'CÔ DÂU'
+          (idLower.includes('bride') && !idLower.includes('photo')) ||
+          knownBrideNames.some((n) => trimmedAfterCouple === n || trimmedAfterCouple === n.toUpperCase()) ||
+          trimmedAfterCouple === 'Cô dâu' ||
+          trimmedAfterCouple === 'CÔ DÂU'
         ) {
-          if (trimmed === 'Cô dâu' || trimmed === 'CÔ DÂU') {
-            text = trimmed;
-          } else if (trimmed === trimmed.toUpperCase()) {
+          if (trimmedAfterCouple === 'Cô dâu' || trimmedAfterCouple === 'CÔ DÂU') {
+            text = trimmedAfterCouple;
+          } else if (trimmedAfterCouple === trimmedAfterCouple.toUpperCase()) {
             text = brideShort.toUpperCase();
           } else {
             text = brideShort;
           }
         }
         // 4. Order In Family Patterns: e.g. "Trưởng nam : Nguyễn Văn A", "Út nữ : Trần Thị B"
-        else if (/^(Trưởng nam|Thứ nam|Quý nam|Út nam|Chú rể)\s*[:：]/i.test(trimmed)) {
-          const prefix = trimmed.match(/^(Trưởng nam|Thứ nam|Quý nam|Út nam|Chú rể)\s*[:：]/i)![0];
-          text = `${prefix} ${groomFull}`;
-        } else if (/^(Trưởng nữ|Thứ nữ|Ái nữ|Út nữ|Cô dâu)\s*[:：]/i.test(trimmed)) {
-          const prefix = trimmed.match(/^(Trưởng nữ|Thứ nữ|Ái nữ|Út nữ|Cô dâu)\s*[:：]/i)![0];
-          text = `${prefix} ${brideFull}`;
+        else if (/^(Trưởng nam|Thứ nam|Quý nam|Út nam|Chú rể)\s*[:：]/i.test(trimmedAfterCouple)) {
+          const prefix = trimmedAfterCouple.match(/^(Trưởng nam|Thứ nam|Quý nam|Út nam|Chú rể)\s*[:：]/i)![0];
+          const orderLabel = profile.groom.orderInFamily || prefix.replace(/[:：]\s*$/, '');
+          text = `${orderLabel}: ${groomFull}`;
+        } else if (/^(Trưởng nữ|Thứ nữ|Ái nữ|Út nữ|Cô dâu)\s*[:：]/i.test(trimmedAfterCouple)) {
+          const prefix = trimmedAfterCouple.match(/^(Trưởng nữ|Thứ nữ|Ái nữ|Út nữ|Cô dâu)\s*[:：]/i)![0];
+          const orderLabel = profile.bride.orderInFamily || prefix.replace(/[:：]\s*$/, '');
+          text = `${orderLabel}: ${brideFull}`;
         }
         // 5. Parents Patterns:
-        else if (trimmed.includes('Nhà Trai') || trimmed.includes('Họ Nhà Trai') || trimmed.includes('NHÀ TRAI')) {
+        else if (
+          trimmedAfterCouple.includes('Nhà Trai') ||
+          trimmedAfterCouple.includes('Họ Nhà Trai') ||
+          trimmedAfterCouple.includes('NHÀ TRAI')
+        ) {
           if (profile.groom.fatherName && profile.groom.motherName) {
             text = `Nhà Trai\nÔng: ${profile.groom.fatherName}\nBà: ${profile.groom.motherName}`;
           }
-        } else if (trimmed.includes('Nhà Gái') || trimmed.includes('Họ Nhà Gái') || trimmed.includes('NHÀ GÁI')) {
+        } else if (
+          trimmedAfterCouple.includes('Nhà Gái') ||
+          trimmedAfterCouple.includes('Họ Nhà Gái') ||
+          trimmedAfterCouple.includes('NHÀ GÁI')
+        ) {
           if (profile.bride.fatherName && profile.bride.motherName) {
             text = `Nhà Gái\nÔng: ${profile.bride.fatherName}\nBà: ${profile.bride.motherName}`;
           }
-        } else if (/^Ông\s*[:：].*Bà\s*[:：]/i.test(trimmed.replace(/\s+/g, ' '))) {
+        } else if (/^Ông\s*[:：].*Bà\s*[:：]/i.test(trimmedAfterCouple.replace(/\s+/g, ' '))) {
           if (profile.bride.fatherName && profile.bride.motherName) {
             text = `Ông: ${profile.bride.fatherName} - Bà: ${profile.bride.motherName}`;
           } else if (profile.groom.fatherName && profile.groom.motherName) {
             text = `Ông: ${profile.groom.fatherName} - Bà: ${profile.groom.motherName}`;
           }
-        } else if (/^Bà\s*[:：]/i.test(trimmed)) {
+        } else if (/^Bà\s*[:：]/i.test(trimmedAfterCouple)) {
           if (profile.groom.motherName) {
             text = `Bà: ${profile.groom.motherName}`;
           }
-        } else if (/^Ông\s*[:：]/i.test(trimmed)) {
+        } else if (/^Ông\s*[:：]/i.test(trimmedAfterCouple)) {
           if (profile.groom.fatherName) {
             text = `Ông: ${profile.groom.fatherName}`;
           }
         }
 
         // 6. DATE & TIME PATTERNS
-        // Spaced date: "27 . 12 . 2026"
-        if (/\b\d{1,2}\s*\.\s*\d{1,2}\s*\.\s*\d{4}\b/.test(text)) {
+        // ISO date: "2026-11-28" (e.g. "♥ 2026-11-28 ♥")
+        if (/\b\d{4}-\d{1,2}-\d{1,2}\b/.test(text)) {
+          text = text.replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/, isoDate);
+        }
+        // Formal Vietnamese date: "Thứ Bảy, ngày 28 tháng 11 năm 2026"
+        else if (/(?:Thứ\s+\S+|Chủ\s+Nhật),?\s*ngày\s+\d{1,2}\s+tháng\s+\d{1,2}\s+năm\s+\d{4}/i.test(text)) {
+          text = text.replace(
+            /(?:Thứ\s+\S+|Chủ\s+Nhật),?\s*ngày\s+\d{1,2}\s+tháng\s+\d{1,2}\s+năm\s+\d{4}/i,
+            formalViDate
+          );
+        }
+        // "ngày 28 tháng 11 năm 2026"
+        else if (/ngày\s+\d{1,2}\s+tháng\s+\d{1,2}\s+năm\s+\d{4}/i.test(text)) {
+          text = text.replace(
+            /ngày\s+\d{1,2}\s+tháng\s+\d{1,2}\s+năm\s+\d{4}/i,
+            `ngày ${d} tháng ${m} năm ${y}`
+          );
+        }
+        // Dash date: "28-11-2026"
+        else if (/\b\d{1,2}-\d{1,2}-\d{4}\b/.test(text)) {
+          text = text.replace(/\b\d{1,2}-\d{1,2}-\d{4}\b/, dashDate);
+        }
+        // Spaced dot date: "28 . 11 . 2026"
+        else if (/\b\d{1,2}\s*\.\s*\d{1,2}\s*\.\s*\d{4}\b/.test(text)) {
           text = text.replace(/\b\d{1,2}\s*\.\s*\d{1,2}\s*\.\s*\d{4}\b/, spacedDotDate);
         }
-        // Dot date: "28.12.2025"
+        // Dot date: "28.11.2026"
         else if (/\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(text)) {
           text = text.replace(/\b\d{1,2}\.\d{1,2}\.\d{4}\b/, dotDate);
         }
@@ -657,33 +849,51 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           text = text.replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/, slashDate);
         }
 
-        // Month: "THÁNG 11" or "THÁNG 06"
-        if (/THÁNG\s+\d{1,2}/.test(text)) {
+        // Month & Year: "THÁNG 11 / 2026" or "THÁNG 11"
+        if (/THÁNG\s+\d{1,2}\s*\/\s*\d{4}/.test(text)) {
+          text = text.replace(/THÁNG\s+\d{1,2}\s*\/\s*\d{4}/, `THÁNG ${m} / ${y}`);
+        } else if (/Tháng\s+\d{1,2}\s*\/\s*\d{4}/i.test(text)) {
+          text = text.replace(/Tháng\s+\d{1,2}\s*\/\s*\d{4}/i, `Tháng ${m} / ${y}`);
+        } else if (/THÁNG\s+\d{1,2}/.test(text)) {
           text = text.replace(/THÁNG\s+\d{1,2}/, `THÁNG ${m}`);
         } else if (/Tháng\s+\d{1,2}/i.test(text)) {
           text = text.replace(/Tháng\s+\d{1,2}/i, `Tháng ${m}`);
         }
 
-        // Time: "VÀO LÚC 07:39" or "VÀO LÚC 08:00"
+        // Time: "VÀO LÚC 07:39" or standalone "11:00"
         if (/VÀO LÚC\s+\d{1,2}[:h]\d{2}/i.test(text)) {
-          text = text.replace(/VÀO LÚC\s+\d{1,2}[:h]\d{2}/i, `VÀO LÚC ${mainCeremony.time || '11:00'}`);
-        } else if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
-          text = mainCeremony.time || '11:00';
+          text = text.replace(/VÀO LÚC\s+\d{1,2}[:h]\d{2}/i, `VÀO LÚC ${ceremonyTime}`);
+        } else if (/^\d{1,2}:\d{2}$/.test(text.trim())) {
+          text = ceremonyTime;
         }
 
         // 7. VENUE & ADDRESS PATTERNS
-        if (/^Địa chỉ\s*[:：]/i.test(trimmed)) {
-          text = `Địa chỉ: ${mainCeremony.address || 'Hà Nội'}`;
+        const curTrimmed = text.trim();
+        const prevMainCeremony = prevProfile?.ceremonies?.find((c) => c.isMain) || prevProfile?.ceremonies?.[0];
+        if (idLower.includes('address') || /^Địa chỉ\s*[:：]/i.test(curTrimmed)) {
+          text = `Địa chỉ: ${ceremonyAddress}`;
         } else if (
-          trimmed.includes('Trống Đồng') ||
-          trimmed.includes('Palace') ||
-          trimmed.includes('Tiệc cưới') ||
-          trimmed.includes('tiệc cưới') ||
-          trimmed.includes('Trung tâm tiệc cưới')
+          idLower.includes('venue') ||
+          idLower.includes('location') ||
+          (prevMainCeremony?.venue && curTrimmed.toLowerCase() === prevMainCeremony.venue.trim().toLowerCase()) ||
+          curTrimmed.includes('Trống Đồng') ||
+          curTrimmed.includes('TRỐNG ĐỒNG') ||
+          curTrimmed.includes('Palace') ||
+          curTrimmed.includes('PALACE') ||
+          curTrimmed.includes('Tiệc cưới') ||
+          curTrimmed.includes('Tiệc Cưới') ||
+          curTrimmed.includes('tiệc cưới') ||
+          curTrimmed.includes('Trung tâm tiệc cưới') ||
+          curTrimmed.includes('TRUNG TÂM TIỆC CƯỚI') ||
+          curTrimmed.includes('LoveStory')
         ) {
-          text = mainCeremony.venue || text;
-        } else if (trimmed === 'Hoàng Mai - Hà Nội' || trimmed === '171 Nguyễn Trãi, Hà Nội') {
-          text = mainCeremony.address || text;
+          text = curTrimmed === curTrimmed.toUpperCase() ? ceremonyVenue.toUpperCase() : ceremonyVenue;
+        } else if (
+          curTrimmed === 'Hoàng Mai - Hà Nội' ||
+          curTrimmed === '171 Nguyễn Trãi, Hà Nội' ||
+          (prevMainCeremony?.address && curTrimmed === prevMainCeremony.address.trim())
+        ) {
+          text = ceremonyAddress;
         }
 
         return { ...el, text };
@@ -692,14 +902,36 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       // 2. Widget elements
       if (el.type === 'widget' && el.widgetType) {
         const nextCfg = { ...(el.widgetConfig || {}) };
+
         if (el.widgetType === 'countdown') {
-          nextCfg.targetDate = `${mainCeremony.date || '2026-11-28'}T${mainCeremony.time || '11:00'}:00`;
+          nextCfg.syncWithProfile = true;
+          nextCfg.targetDate = `${isoDate}T${ceremonyTime}:00`;
           nextCfg.title = `Đếm ngược ${mainCeremony.name || 'Ngày Cưới'}`;
         } else if (el.widgetType === 'calendar') {
-          nextCfg.date = mainCeremony.date || '2026-11-28';
+          nextCfg.syncWithProfile = true;
+          nextCfg.date = isoDate;
+          nextCfg.selectedDay = dayNum;
+          nextCfg.selectedMonth = monthNum;
+          nextCfg.selectedYear = yearNum;
+          nextCfg.monthYear = `Tháng ${monthNum} / ${yearNum}`;
+          nextCfg.monthTitle = `THÁNG ${monthNum} / ${yearNum}`;
+          if (!nextCfg.weddingTitle || nextCfg.weddingTitle === 'Ngày Trọng Đại') {
+            nextCfg.weddingTitle = mainCeremony.name || 'Ngày Trọng Đại';
+          }
+        } else if (el.widgetType === 'family_info') {
+          if (profile.groom.fatherName) nextCfg.groomFather = `Ông: ${profile.groom.fatherName}`;
+          if (profile.groom.motherName) nextCfg.groomMother = `Bà: ${profile.groom.motherName}`;
+          nextCfg.groomTitle = profile.groom.orderInFamily || nextCfg.groomTitle || 'Trưởng Nam';
+          nextCfg.groomName = groomShort;
+          if (profile.bride.fatherName) nextCfg.brideFather = `Ông: ${profile.bride.fatherName}`;
+          if (profile.bride.motherName) nextCfg.brideMother = `Bà: ${profile.bride.motherName}`;
+          nextCfg.brideTitle = profile.bride.orderInFamily || nextCfg.brideTitle || 'Ái Nữ';
+          nextCfg.brideName = brideShort;
         } else if (el.widgetType === 'map') {
-          nextCfg.locationName = mainCeremony.venue;
-          nextCfg.address = mainCeremony.address;
+          nextCfg.venueName = ceremonyVenue;
+          nextCfg.title = ceremonyVenue;
+          nextCfg.locationName = ceremonyVenue;
+          nextCfg.address = ceremonyAddress;
         } else if (el.widgetType === 'call') {
           nextCfg.groomPhone = profile.groom.phone;
           nextCfg.bridePhone = profile.bride.phone;
@@ -709,29 +941,46 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           nextCfg.groomBank = {
             bankName: profile.groom.bankName,
             accountNo: profile.groom.accountNo,
-            accountName: profile.groom.accountName || profile.groom.fullName,
+            accountName: profile.groom.accountName || groomFull,
           };
           nextCfg.brideBank = {
             bankName: profile.bride.bankName,
             accountNo: profile.bride.accountNo,
-            accountName: profile.bride.accountName || profile.bride.fullName,
+            accountName: profile.bride.accountName || brideFull,
           };
         }
         return { ...el, widgetConfig: nextCfg };
       }
-
       return el;
     });
+
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('lovestory_active_wedding_profile', JSON.stringify(normalizedProfile));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    const currentTitle = (canvas.title || '').trim();
+    const isGenericOrCoupleTitle =
+      !currentTitle ||
+      currentTitle === 'Mẫu Thiệp Mới LoveStory' ||
+      currentTitle === 'Thiệp Cưới LoveStory' ||
+      currentTitle === 'Thiết kế chưa đặt tên' ||
+      /^đám cưới\s+/i.test(currentTitle);
+    const shouldApplyProfileTitle = !get().currentTemplateSlug && isGenericOrCoupleTitle;
+    const nextCanvasTitle = shouldApplyProfileTitle ? profileTitle : currentTitle || profileTitle;
 
     set({
       past: [...past, elements],
       future: [],
       elements: nextElements,
-      weddingProfile: { ...profile, isLinked: true },
+      weddingProfile: normalizedProfile,
       canvas: {
         ...canvas,
-        title: weddingTitle,
-        weddingProfile: { ...profile, isLinked: true },
+        title: nextCanvasTitle,
+        weddingProfile: normalizedProfile,
       },
       hasUnsavedChanges: true,
     });
@@ -739,6 +988,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   previewAnimKey: 0,
   triggerPreviewAnim: () => set((state) => ({ previewAnimKey: state.previewAnimKey + 1 })),
+
+  croppingElementId: null,
+  setCroppingElementId: (id) => set({ croppingElementId: id }),
 
   isAiDesignerModalOpen: false,
   setAiDesignerModalOpen: (open) => set({ isAiDesignerModalOpen: open }),
@@ -775,7 +1027,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setCanvasHeight: (height) =>
     set((state) => ({
-      canvas: { ...state.canvas, height: Math.max(1000, height) },
+      canvas: { ...state.canvas, height: Math.max(850, Math.round(height)) },
       hasUnsavedChanges: true,
     })),
 
@@ -785,11 +1037,74 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       hasUnsavedChanges: true,
     })),
 
+  setCanvasBackgroundImage: (updates) =>
+    set((state) => {
+      if (updates === null || updates.backgroundImage === '') {
+        return {
+          canvas: {
+            ...state.canvas,
+            backgroundImage: undefined,
+            backgroundImageMode: undefined,
+            backgroundImageOpacity: undefined,
+            backgroundOverlayOpacity: undefined,
+            backgroundOverlayColor: undefined,
+          },
+          hasUnsavedChanges: true,
+        };
+      }
+      return {
+        canvas: {
+          ...state.canvas,
+          ...updates,
+        },
+        hasUnsavedChanges: true,
+      };
+    }),
+
+  promoteImageToCardBackground: (elementId, options) => {
+    const { elements, past } = get();
+    const target = elements.find((item) => item.id === elementId);
+    if (!target || !target.src) return;
+    const removeOriginal = options?.removeOriginal ?? true;
+    const nextElements = removeOriginal ? elements.filter((item) => item.id !== elementId) : elements;
+
+    set((state) => ({
+      past: removeOriginal ? [...past, elements] : past,
+      future: removeOriginal ? [] : state.future,
+      elements: nextElements,
+      selectedId: removeOriginal ? null : state.selectedId,
+      selectedIds: removeOriginal ? [] : state.selectedIds,
+      croppingElementId: removeOriginal ? null : state.croppingElementId,
+      canvas: {
+        ...state.canvas,
+        backgroundImage: target.src,
+        backgroundImageMode: options?.mode || state.canvas.backgroundImageMode || 'cover',
+        backgroundImageOpacity: state.canvas.backgroundImageOpacity ?? 100,
+        backgroundOverlayOpacity: state.canvas.backgroundOverlayOpacity ?? 0,
+      },
+      hasUnsavedChanges: true,
+    }));
+  },
+
   setCanvasTitle: (title) =>
     set((state) => ({
       canvas: { ...state.canvas, title },
       hasUnsavedChanges: true,
     })),
+
+  setCanvasDescription: (description) =>
+    set((state) => ({
+      canvas: { ...state.canvas, description },
+      hasUnsavedChanges: true,
+    })),
+
+  setCanvasCoverImage: (coverImage) =>
+    set((state) => ({
+      canvas: { ...state.canvas, coverImage },
+      hasUnsavedChanges: true,
+    })),
+
+  templateBaselineTexts: {},
 
   setFallingEffect: (effect) =>
     set((state) => ({
@@ -803,13 +1118,33 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       hasUnsavedChanges: true,
     })),
 
-  selectElement: (id) =>
-    set((state) => ({
-      selectedId: id,
-      selectedIds: id ? [id] : [],
-      activeMobileSheet: id ? state.activeMobileSheet : null,
-      isInspectorOpen: id ? true : state.isInspectorOpen,
-    })),
+  selectElement: (id, isolateSingle = false) =>
+    set((state) => {
+      if (!id) {
+        return {
+          selectedId: null,
+          selectedIds: [],
+          croppingElementId: null,
+          activeMobileSheet: null,
+          isInspectorOpen: state.isInspectorOpen,
+        };
+      }
+      const clicked = state.elements.find((e) => e.id === id);
+      const groupMembers =
+        !isolateSingle && clicked?.groupId
+          ? state.elements
+              .filter((e) => e.groupId === clicked.groupId && !state.hiddenElementIds.includes(e.id))
+              .map((e) => e.id)
+          : [id];
+      const nextSelectedIds = groupMembers.length > 0 ? groupMembers : [id];
+      return {
+        selectedId: id,
+        selectedIds: nextSelectedIds,
+        croppingElementId: state.croppingElementId === id ? state.croppingElementId : null,
+        activeMobileSheet: state.activeMobileSheet,
+        isInspectorOpen: true,
+      };
+    }),
 
   toggleSelectElement: (id) =>
     set((state) => {
@@ -826,12 +1161,69 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     }),
 
   selectMultipleElements: (ids) =>
-    set((state) => ({
-      selectedIds: ids,
-      selectedId: ids.length > 0 ? ids[0] : null,
-      activeMobileSheet: ids.length > 0 ? state.activeMobileSheet : null,
-      isInspectorOpen: ids.length > 0 ? true : state.isInspectorOpen,
-    })),
+    set((state) => {
+      const uniqueIds = Array.from(new Set(ids));
+      return {
+        selectedIds: uniqueIds,
+        selectedId: uniqueIds.length > 0 ? uniqueIds[0] : null,
+        activeMobileSheet: uniqueIds.length > 0 ? state.activeMobileSheet : null,
+        isInspectorOpen: uniqueIds.length > 0 ? true : state.isInspectorOpen,
+      };
+    }),
+
+  groupSelectedElements: (groupName) => {
+    const { elements, selectedIds, past } = get();
+    if (selectedIds.length < 2) return;
+    const idsSet = new Set(selectedIds);
+    const newGroupId = `grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const resolvedName = groupName?.trim() || `Nhóm ${selectedIds.length} khối`;
+    const nextElements = elements.map((e) =>
+      idsSet.has(e.id) ? { ...e, groupId: newGroupId, groupName: resolvedName } : e
+    );
+    set({
+      past: [...past, elements],
+      future: [],
+      elements: nextElements,
+      hasUnsavedChanges: true,
+    });
+  },
+
+  ungroupSelectedElements: () => {
+    const { elements, selectedIds, past } = get();
+    if (!selectedIds.length) return;
+    const idsSet = new Set(selectedIds);
+    const groupIdsToClear = new Set(
+      elements.filter((e) => idsSet.has(e.id) && e.groupId).map((e) => e.groupId as string)
+    );
+    const nextElements = elements.map((e) => {
+      if (idsSet.has(e.id) || (e.groupId && groupIdsToClear.has(e.groupId))) {
+        const rest = { ...e };
+        delete rest.groupId;
+        delete rest.groupName;
+        return rest;
+      }
+      return e;
+    });
+    set({
+      past: [...past, elements],
+      future: [],
+      elements: nextElements,
+      hasUnsavedChanges: true,
+    });
+  },
+
+  setElementsLocked: (ids, locked) => {
+    const { elements, past } = get();
+    if (!ids.length) return;
+    const idsSet = new Set(ids);
+    const nextElements = elements.map((e) => (idsSet.has(e.id) ? { ...e, isLocked: locked } : e));
+    set({
+      past: [...past, elements],
+      future: [],
+      elements: nextElements,
+      hasUnsavedChanges: true,
+    });
+  },
 
   removeSelectedElements: () => {
     const { elements, past, selectedIds } = get();
@@ -853,7 +1245,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const targets = elements.filter((e) => selectedIds.includes(e.id));
     if (!targets.length) return;
 
-    let maxZ = elements.reduce((max, e) => Math.max(max, e.zIndex), 0);
+    const existingGroupIds = new Set(targets.map((t) => t.groupId).filter(Boolean));
+    const clonedGroupId =
+      existingGroupIds.size === 1 ? `grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` : undefined;
+
+    let maxZ = elements.reduce((max, e) => Math.max(max, Number(e.zIndex) || 0), 0);
     const newElements: CanvasElement[] = [];
     const newIds: string[] = [];
 
@@ -861,13 +1257,21 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       maxZ += 1;
       const newId = `el-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
       newIds.push(newId);
-      newElements.push({
+      const clone: CanvasElement = {
         ...JSON.parse(JSON.stringify(target)),
         id: newId,
         x: target.x + 20,
         y: target.y + 20,
         zIndex: maxZ,
-      });
+        isLocked: false,
+      };
+      if (clonedGroupId) {
+        clone.groupId = clonedGroupId;
+      } else {
+        delete clone.groupId;
+        delete clone.groupName;
+      }
+      newElements.push(clone);
     });
 
     set({
@@ -1065,8 +1469,16 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   addElement: (el) => {
     const { elements, past } = get();
     const maxZ = elements.reduce((max, e) => Math.max(max, e.zIndex), 0);
+    const defaultAnimation =
+      el.animation ||
+      (el.type === 'image'
+        ? { type: 'fade-in' as const, duration: 0.9, delay: 0.1 }
+        : el.type === 'widget'
+        ? { type: 'slide-up' as const, duration: 0.85, delay: 0.1 }
+        : undefined);
     const newElement: CanvasElement = {
       ...el,
+      animation: defaultAnimation,
       id: `el-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       zIndex: maxZ + 1,
     };
@@ -1129,19 +1541,42 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   bringToFront: (id) => {
-    const { elements } = get();
-    const maxZ = elements.reduce((max, e) => Math.max(max, e.zIndex), 0);
+    const { elements, past } = get();
+    const target = elements.find((e) => e.id === id);
+    if (!target) return;
+    const others = elements
+      .filter((e) => e.id !== id)
+      .sort((a, b) => (Number(a.zIndex) || 0) - (Number(b.zIndex) || 0))
+      .map((e, idx) => ({
+        ...e,
+        zIndex: Number.isFinite(Number(e.zIndex)) && Number(e.zIndex) > 0 ? Number(e.zIndex) : idx + 1,
+      }));
+    const maxOther = others.reduce((max, e) => Math.max(max, e.zIndex), 0);
+    const nextElements = [...others, { ...target, zIndex: maxOther + 1 }];
     set({
-      elements: elements.map((e) => (e.id === id ? { ...e, zIndex: maxZ + 1 } : e)),
+      past: [...past.slice(-29), elements],
+      future: [],
+      elements: nextElements,
       hasUnsavedChanges: true,
     });
   },
 
   sendToBack: (id) => {
-    const { elements } = get();
-    const minZ = elements.reduce((min, e) => Math.min(min, e.zIndex), 1);
+    const { elements, past } = get();
+    const target = elements.find((e) => e.id === id);
+    if (!target) return;
+    const others = elements
+      .filter((e) => e.id !== id)
+      .sort((a, b) => (Number(a.zIndex) || 0) - (Number(b.zIndex) || 0))
+      .map((e, idx) => ({
+        ...e,
+        zIndex: Math.max(idx + 2, Number.isFinite(Number(e.zIndex)) ? Number(e.zIndex) + 1 : idx + 2),
+      }));
+    const nextElements = [{ ...target, zIndex: 1 }, ...others];
     set({
-      elements: elements.map((e) => (e.id === id ? { ...e, zIndex: Math.max(0, minZ - 1) } : e)),
+      past: [...past.slice(-29), elements],
+      future: [],
+      elements: nextElements,
       hasUnsavedChanges: true,
     });
   },
@@ -1179,10 +1614,45 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   markSaved: () => set({ hasUnsavedChanges: false }),
 
   loadTemplateData: (elements, config, templateName, templateSlug) => {
+    const fallbackImageAnims = ['zoom-in', 'slide-right', 'slide-left', 'slide-up', 'fade-in'] as const;
+    let imgIdx = 0;
+    const baseline: Record<string, string> = {};
+    const hydratedElements = elements.map((el) => {
+      if (el.type === 'text' && typeof el.text === 'string' && el.text.trim()) {
+        baseline[el.id] = el.text.trim();
+      }
+      if (el.type === 'image' && !el.animation) {
+        const animType =
+          (el.y || 0) < 850
+            ? 'zoom-in'
+            : fallbackImageAnims[imgIdx % fallbackImageAnims.length];
+        imgIdx += 1;
+        return {
+          ...el,
+          animation: {
+            type: animType,
+            duration: 0.9,
+            delay: (imgIdx % 3) * 0.08,
+          },
+        };
+      }
+      if (el.type === 'widget' && !el.animation) {
+        return {
+          ...el,
+          animation: {
+            type: 'slide-up' as const,
+            duration: 0.85,
+            delay: 0.1,
+          },
+        };
+      }
+      return el;
+    });
     set((state) => ({
       past: [],
       future: [],
-      elements,
+      elements: hydratedElements,
+      templateBaselineTexts: baseline,
       canvas: {
         ...state.canvas,
         ...config,
@@ -1191,6 +1661,41 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       currentTemplateSlug: templateSlug || state.currentTemplateSlug,
       selectedId: null,
       selectedIds: [],
+      hasUnsavedChanges: false,
+    }));
+  },
+
+  createBlankCanvas: (options) => {
+    const { elements, past } = get();
+    const targetHeight = Math.max(850, Math.round(options?.height ?? 2550));
+    const targetBg = options?.background || '#FAF7F2';
+    const targetTitle = options?.title?.trim() || 'Mẫu Thiệp Mới LoveStory';
+
+    set((state) => ({
+      past: elements.length > 0 ? [...past, elements] : past,
+      future: [],
+      elements: [],
+      templateBaselineTexts: {},
+      canvas: {
+        ...state.canvas,
+        width: 500,
+        height: targetHeight,
+        background: targetBg,
+        backgroundImage: undefined,
+        backgroundImageMode: undefined,
+        backgroundImageOpacity: undefined,
+        backgroundOverlayOpacity: undefined,
+        backgroundOverlayColor: undefined,
+        title: targetTitle,
+        description: '',
+        coverImage: '',
+        status: 'draft',
+        fallingEffect: { enabled: false, type: 'petals' },
+      },
+      currentTemplateSlug: null,
+      selectedId: null,
+      selectedIds: [],
+      croppingElementId: null,
       hasUnsavedChanges: false,
     }));
   },

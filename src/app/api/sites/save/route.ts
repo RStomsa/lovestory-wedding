@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { CATALOG_TEMPLATES } from '@/data/templatesCatalog';
+import {
+  buildScopedDbSlug,
+  getAccountHandle,
+  getPublicSitePath,
+  parseScopedDbSlug,
+  slugifySegment,
+} from '@/lib/siteUrl';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,16 +21,22 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { slug, title, templateId, data } = body;
+    const { slug, shortSlug, title, templateId, data, createNew } = body;
 
-    if (!slug || !data) {
+    const rawRequestedSlug = String(shortSlug || slug || '').trim();
+    if (!rawRequestedSlug || !data) {
       return NextResponse.json({ error: 'Thiếu dữ liệu thiệp cưới hoặc đường dẫn' }, { status: 400 });
     }
 
-    const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    if (!cleanSlug) {
+    const accountHandle = getAccountHandle(user);
+    const parsedInput = parseScopedDbSlug(rawRequestedSlug, user);
+    const cleanShort = slugifySegment(parsedInput.shortSlug || rawRequestedSlug);
+    if (!cleanShort) {
       return NextResponse.json({ error: 'Đường dẫn thiệp cưới không hợp lệ' }, { status: 400 });
     }
+
+    // Account-scoped slug prevents collisions across 1,000+ user accounts
+    let targetDbSlug = buildScopedDbSlug(accountHandle, cleanShort);
 
     // Resolve template in database
     let resolvedTemplateId = templateId || 'thiep-cuoi-165';
@@ -87,20 +100,31 @@ export async function POST(request: NextRequest) {
       backupExpiresAt.setDate(now.getDate() + 60);
     }
 
-    // Check if site already exists
-    const existing = await prisma.site.findUnique({
-      where: { slug: cleanSlug },
+    // Resolve collisions safely for concurrent or multiple cards
+    let existing = await prisma.site.findUnique({
+      where: { slug: targetDbSlug },
     });
 
-    if (existing && existing.ownerId !== user.id && user.role !== 'ADMIN') {
-      return NextResponse.json(
-        { error: 'Đường dẫn thiệp cưới này đã có người sử dụng. Vui lòng chọn đường dẫn khác.' },
-        { status: 409 }
-      );
+    if (existing && (existing.ownerId !== user.id || createNew === true)) {
+      let attempt = 2;
+      while (attempt <= 50) {
+        const candidate = buildScopedDbSlug(accountHandle, `${cleanShort}-${attempt}`);
+        const taken = await prisma.site.findUnique({ where: { slug: candidate } });
+        if (!taken) {
+          targetDbSlug = candidate;
+          existing = null;
+          break;
+        }
+        attempt++;
+      }
+      if (existing) {
+        targetDbSlug = buildScopedDbSlug(accountHandle, `${cleanShort}-${Date.now().toString(36).slice(-4)}`);
+        existing = null;
+      }
     }
 
     const site = await prisma.site.upsert({
-      where: { slug: cleanSlug },
+      where: { slug: targetDbSlug },
       update: {
         title: title || 'Thiệp Cưới LoveStory',
         templateId: resolvedTemplateId,
@@ -110,7 +134,7 @@ export async function POST(request: NextRequest) {
         backupExpiresAt,
       },
       create: {
-        slug: cleanSlug,
+        slug: targetDbSlug,
         ownerId: user.id,
         templateId: resolvedTemplateId,
         title: title || 'Thiệp Cưới LoveStory',
@@ -122,11 +146,16 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const parsedSaved = parseScopedDbSlug(site.slug, user);
+
     return NextResponse.json({
       success: true,
       site: {
         id: site.id,
         slug: site.slug,
+        shortSlug: parsedSaved.shortSlug,
+        accountHandle: parsedSaved.accountHandle,
+        publicPath: getPublicSitePath(site.slug, user),
         status: site.status,
         viewCount: site.viewCount,
         maxViews: site.maxViews,

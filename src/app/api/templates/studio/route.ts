@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { getStudioTemplate } from '@/lib/harvestedTemplateConverter';
+import { getStudioTemplate, getStudioTemplateAsync } from '@/lib/harvestedTemplateConverter';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
-import { getCustomStudioPresets } from '@/lib/studioPresetsService';
-import { getAllCatalogTemplates } from '@/lib/templatesService';
+import { getCustomStudioPresetsAsync } from '@/lib/studioPresetsService';
+import { getAllCatalogTemplatesAsync } from '@/lib/templatesService';
 import minviteTemplates from '@/data/minvite_templates.json';
 
 export const dynamic = 'force-dynamic';
@@ -14,9 +14,9 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const slug = searchParams.get('slug');
 
-    // 1. If specific slug requested, return the full converted template preset with 100% real data
+    // 1. If specific slug requested, return the full converted template preset from DB or fallback
     if (slug) {
-      const preset = getStudioTemplate(slug);
+      const preset = await getStudioTemplateAsync(slug);
       if (!preset) {
         return NextResponse.json({ success: false, error: 'Không tìm thấy mẫu thiệp' }, { status: 404 });
       }
@@ -30,7 +30,11 @@ export async function GET(req: NextRequest) {
       harvestedList = JSON.parse(fs.readFileSync(indexFile, 'utf-8'));
     }
 
-    const customPresets = getCustomStudioPresets();
+    const [customPresets, catalogAll] = await Promise.all([
+      getCustomStudioPresetsAsync(),
+      getAllCatalogTemplatesAsync(),
+    ]);
+
     const curatedCustom = customPresets.map((p) => ({
       id: p.id,
       slug: p.slug,
@@ -58,8 +62,8 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    // 26 Catalog Market templates
-    const catalogList = getAllCatalogTemplates().map((cat) => ({
+    // Catalog Market templates (synced from Supabase PostgreSQL + built-in catalog)
+    const catalogList = catalogAll.map((cat) => ({
       id: cat.id,
       slug: cat.slug,
       name: cat.name,
