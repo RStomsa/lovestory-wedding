@@ -460,6 +460,24 @@ export default function StudioCanvas() {
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return; // Only primary mouse button
 
+    // On mobile touch screens, disable rubberband / marquee drag-selection completely.
+    // Swiping or dragging on mobile canvas should scroll/pan smoothly without spawning unwanted marquee boxes.
+    if (isTouchFriendly || e.pointerType === 'touch') {
+      const target = e.target as HTMLElement;
+      if (
+        !target.closest('[data-canvas-element="true"]') &&
+        !target.closest('button') &&
+        !target.closest('input') &&
+        !target.closest('textarea') &&
+        !target.closest('[data-export-ignore="true"]')
+      ) {
+        if (!isMultiSelectMode) {
+          selectElement(null);
+        }
+      }
+      return;
+    }
+
     const target = e.target as HTMLElement;
     // Don't start marquee if interacting with UI buttons, inputs or handles
     if (
@@ -1428,20 +1446,6 @@ export default function StudioCanvas() {
                     return;
                   }
 
-                  if (isTouchFriendly) {
-                    // Mobile Touch Friendly Mode:
-                    // First tap selects so user can resize/drag/style via handles & bottom bar;
-                    // Tapping an already-selected text opens the text edit modal cleanly.
-                    e.stopPropagation();
-                    const wasSelected = selectedId === el.id;
-                    selectElement(el.id);
-
-                    if (wasSelected && el.type === 'text') {
-                      setTextEditModalElementId(el.id);
-                    }
-                    return;
-                  }
-
                   // 1. Shift or Ctrl/Cmd multi-selection or isMultiSelectMode
                   if (e.shiftKey || e.ctrlKey || e.metaKey || isMultiSelectMode) {
                     e.stopPropagation();
@@ -1510,7 +1514,8 @@ export default function StudioCanvas() {
                     if (isMoveableDraggingRef.current) return;
                     const dx = (moveEvt.clientX - startX) / zoom;
                     const dy = (moveEvt.clientY - startY) / zoom;
-                    if (!hasDragged && Math.hypot(dx, dy) < 3) return;
+                    const dragThreshold = isTouchFriendly ? 6 : 3;
+                    if (!hasDragged && Math.hypot(dx, dy) < dragThreshold) return;
                     hasDragged = true;
 
                     if (isGroupAction) {
@@ -1558,6 +1563,9 @@ export default function StudioCanvas() {
                       }
                     } else {
                       // Tap without drag
+                      if (isTouchFriendly && wasAlreadySelected && el.type === 'text') {
+                        setTextEditModalElementId(el.id);
+                      }
                       // Preserve multi/group selection; only cycle overlapping layers on single non-grouped tap
                       if (!isPartOfMulti && !el.groupId && wasAlreadySelected && overlappingAtPoint.length > 1) {
                         const curIdx = overlappingAtPoint.findIndex((item) => item.id === el.id);
@@ -1597,9 +1605,9 @@ export default function StudioCanvas() {
                     : isTouchFriendly
                     ? isSelected
                       ? el.type === 'image'
-                        ? 'ring-2 ring-red-500 shadow-2xl rounded-2xl'
-                        : 'ring-2 ring-amber-500 shadow-lg'
-                      : 'hover:ring-1 hover:ring-rose-200'
+                        ? 'ring-2 ring-blue-500 shadow-lg touch-none cursor-move'
+                        : 'ring-2 ring-blue-500 shadow-md touch-none cursor-move'
+                      : 'hover:ring-1 hover:ring-blue-200'
                     : isSelected
                     ? selectedIds.length > 1
                       ? 'ring-2 ring-blue-600 ring-offset-2 ring-offset-white dark:ring-offset-stone-900 shadow-xl cursor-move'
@@ -1629,151 +1637,6 @@ export default function StudioCanvas() {
                     {el.isLocked ? <Lock className="w-3 h-3" /> : '✓'}
                   </div>
                 )}
-                {/* In-Place Floating Image Toolbar on Mobile when Selected */}
-                {isTouchFriendly && isSelected && selectedIds.length <= 1 && el.type === 'image' && (
-                  <div
-                    data-export-ignore="true"
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 flex flex-wrap items-center justify-center gap-1.5 p-2 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl rounded-2xl min-w-[280px] max-w-[95%] animate-in fade-in"
-                  >
-                    <button
-                      onClick={() => setCroppingElementId(croppingElementId === el.id ? null : el.id)}
-                      className={`px-2.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1 active:scale-95 ${
-                        croppingElementId === el.id
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400'
-                      }`}
-                    >
-                      <Crop className="w-3.5 h-3.5" />
-                      <span>Căn khung</span>
-                    </button>
-
-                    <button
-                      onClick={() => setPhotoPickerModalElementId(el.id)}
-                      className="px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400 font-bold text-xs flex items-center gap-1 active:scale-95"
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      <span>Đổi ảnh</span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        updateElement(el.id, { isCutout: !el.isCutout }, true);
-                        alert('✨ Đã bật/tắt tách nền AI cho ảnh!');
-                      }}
-                      className="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs flex items-center gap-1 active:scale-95"
-                    >
-                      <Wand2 className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Xóa phông AI</span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        const cur = el.borderRadius ?? 0;
-                        const next = cur === 0 ? 16 : cur === 16 ? 28 : cur === 28 ? 9999 : 0;
-                        updateElement(el.id, { borderRadius: next }, true);
-                      }}
-                      className="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs active:scale-95"
-                    >
-                      <span>Viền ảnh</span>
-                    </button>
-
-                    <button
-                      onClick={() => duplicateElement(el.id)}
-                      className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 active:scale-95"
-                      title="Nhân bản ảnh"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => bringToFront(el.id)}
-                      className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 active:scale-95"
-                      title="Lên lớp trên"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => sendToBack(el.id)}
-                      className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 active:scale-95"
-                      title="Xuống lớp dưới"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => removeElement(el.id)}
-                      className="p-1.5 rounded-xl bg-red-50 text-red-500 active:scale-95"
-                      title="Xoá ảnh"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => selectElement(null)}
-                      className="px-2.5 py-1.5 rounded-xl bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300 font-medium text-xs active:scale-95"
-                    >
-                      Bỏ chọn
-                    </button>
-                  </div>
-                )}
-
-                {/* In-Place Floating Toolbar on Mobile for Other Elements (Text, Graphic, Shape) */}
-                {isTouchFriendly && isSelected && selectedIds.length <= 1 && el.type !== 'image' && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 flex items-center justify-center gap-1.5 p-1.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl rounded-2xl animate-in fade-in whitespace-nowrap"
-                  >
-                    {el.type === 'text' && (
-                      <button
-                        onClick={() => setTextEditModalElementId(el.id)}
-                        className="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400 font-bold text-xs flex items-center gap-1 active:scale-95"
-                      >
-                        <span>Sửa chữ</span>
-                      </button>
-                    )}
-
-                    <button
-                      onClick={() => duplicateElement(el.id)}
-                      className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 active:scale-95"
-                      title="Nhân bản"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => bringToFront(el.id)}
-                      className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 active:scale-95"
-                      title="Lên trên"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => sendToBack(el.id)}
-                      className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 active:scale-95"
-                      title="Xuống dưới"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => removeElement(el.id)}
-                      className="p-1.5 rounded-xl bg-red-50 text-red-500 active:scale-95"
-                      title="Xoá phần tử"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => selectElement(null)}
-                      className="px-2.5 py-1.5 rounded-xl bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300 font-medium text-xs active:scale-95"
-                    >
-                      Xong
-                    </button>
-                  </div>
-                )}
 
                 {/* Prevent child inputs/buttons from swallowing drag events in editor mode */}
                 <div
@@ -1788,52 +1651,38 @@ export default function StudioCanvas() {
                   {renderElementContent(el)}
                 </div>
 
-                {/* Direct Native Resize Handles for Selected Element (Touch Mobile only) */}
-                {isTouchFriendly && isSelected && !el.isLocked && (
+                {/* Direct Native Resize Handles for Selected Element (Touch Mobile only, 4 corners for clean Canva-like UX, widgets excluded) */}
+                {isTouchFriendly && isSelected && !el.isLocked && el.type !== 'widget' && (
                   <div data-export-ignore="true">
                     {/* 4 Corners */}
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'nw')}
-                      className="absolute -top-2.5 -left-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize touch-none hover:scale-125 transition-transform"
+                      className="absolute -top-3 -left-3 w-6 h-6 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize touch-none flex items-center justify-center active:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
-                    />
+                    >
+                      <div className="w-2 h-2 rounded-full bg-blue-500 pointer-events-none" />
+                    </div>
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'ne')}
-                      className="absolute -top-2.5 -right-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize touch-none hover:scale-125 transition-transform"
+                      className="absolute -top-3 -right-3 w-6 h-6 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize touch-none flex items-center justify-center active:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
-                    />
+                    >
+                      <div className="w-2 h-2 rounded-full bg-blue-500 pointer-events-none" />
+                    </div>
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'se')}
-                      className="absolute -bottom-2.5 -right-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize touch-none hover:scale-125 transition-transform"
+                      className="absolute -bottom-3 -right-3 w-6 h-6 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nwse-resize touch-none flex items-center justify-center active:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
-                    />
+                    >
+                      <div className="w-2 h-2 rounded-full bg-blue-500 pointer-events-none" />
+                    </div>
                     <div
                       onPointerDown={(e) => handleNativeResize(e, el, 'sw')}
-                      className="absolute -bottom-2.5 -left-2.5 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize touch-none hover:scale-125 transition-transform"
+                      className="absolute -bottom-3 -left-3 w-6 h-6 bg-white border-2 border-blue-500 rounded-full shadow-md z-30 cursor-nesw-resize touch-none flex items-center justify-center active:scale-125 transition-transform"
                       title="Kéo để đổi kích thước"
-                    />
-
-                    {/* 4 Edges */}
-                    <div
-                      onPointerDown={(e) => handleNativeResize(e, el, 'n')}
-                      className="absolute -top-2 left-1/2 -translate-x-1/2 w-8 h-3 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ns-resize touch-none hover:scale-125 transition-transform"
-                      title="Kéo chỉnh chiều cao"
-                    />
-                    <div
-                      onPointerDown={(e) => handleNativeResize(e, el, 's')}
-                      className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-8 h-3 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ns-resize touch-none hover:scale-125 transition-transform"
-                      title="Kéo chỉnh chiều cao"
-                    />
-                    <div
-                      onPointerDown={(e) => handleNativeResize(e, el, 'w')}
-                      className="absolute top-1/2 -translate-y-1/2 -left-2 w-3 h-8 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ew-resize touch-none hover:scale-125 transition-transform"
-                      title="Kéo chỉnh chiều rộng"
-                    />
-                    <div
-                      onPointerDown={(e) => handleNativeResize(e, el, 'e')}
-                      className="absolute top-1/2 -translate-y-1/2 -right-2 w-3 h-8 bg-white border-2 border-blue-500 rounded-full shadow-xs z-30 cursor-ew-resize touch-none hover:scale-125 transition-transform"
-                      title="Kéo chỉnh chiều rộng"
-                    />
+                    >
+                      <div className="w-2 h-2 rounded-full bg-blue-500 pointer-events-none" />
+                    </div>
                   </div>
                 )}
               </div>
@@ -2388,8 +2237,8 @@ export default function StudioCanvas() {
             </div>
           )}
 
-          {/* CIRCULAR MOVE & ROTATE HANDLES BELOW THE BOUNDING BOX */}
-          {selectedEl && selectedIds.length <= 1 && !selectedEl.isLocked && !croppingElementId && (
+          {/* CIRCULAR MOVE & ROTATE HANDLES BELOW THE BOUNDING BOX (Desktop only, mobile drags element directly) */}
+          {!isTouchFriendly && selectedEl && selectedIds.length <= 1 && !selectedEl.isLocked && !croppingElementId && (
             <div
               className="absolute z-50 flex items-center gap-2 pointer-events-auto"
               style={{

@@ -59,6 +59,49 @@ import {
   VideoWidgetIcon,
 } from './StudioWidgetIcons';
 
+const CALENDAR_STYLES = [
+  { id: 'heart-handdrawn', name: 'Khoanh Trái Tim', desc: 'Tim vẽ tay khoanh ngày' },
+  { id: 'swiss-minimal', name: 'Tối Giản Thụy Sĩ', desc: 'Số ngày lớn ấn tượng' },
+  { id: 'ticket-pass', name: 'Vé Cưới VIP', desc: 'Vé mời Boarding Pass' },
+  { id: 'polaroid-torn', name: 'Bưu Ảnh Washi', desc: 'Băng washi & khoanh mực' },
+  { id: 'arch-mirror', name: 'Gương Vòm Hoàng Gia', desc: 'Khung vòm Old Money' },
+  { id: 'floating-pill', name: 'Kính Lỏng Digital', desc: 'Digital UI kèm nút lưu lịch' },
+  { id: 'editorial-poster', name: 'Tạp Chí Vogue', desc: 'Poster Vogue nghệ thuật' },
+  { id: 'botanical-arch', name: 'Vòm Hoa Lá', desc: 'Cành hoa botanical' },
+  { id: 'classic-grid', name: 'Lưới Tháng Cổ Điển', desc: 'Lưới 31 ngày truyền thống' },
+  { id: 'mini-strip', name: 'Thanh Ngang Mini', desc: 'Tuần lễ đám cưới mini' },
+  { id: 'card-pin', name: 'Bưu Thiếp Vintage', desc: 'Bưu thiếp cổ điển' },
+  { id: 'frosted-glass', name: 'Pha Lê Kính Mờ', desc: 'Kính mờ Glassmorphism' },
+];
+
+const COUNTDOWN_STYLES = [
+  { id: 'boxes', name: 'Hộp Số Hiện Đại' },
+  { id: 'editorial-split', name: 'Tạp Chí Vogue' },
+  { id: 'minimal', name: 'Tối Giản Tinh Tế' },
+  { id: 'circles', name: 'Vòng Tròn Đồng Hồ' },
+  { id: 'flip-card', name: 'Thẻ Lật Vintage' },
+  { id: 'glass', name: 'Pha Lê Kính Mờ' },
+  { id: 'romantic', name: 'Trái Tim Lãng Mạn' },
+];
+
+const CALENDAR_MARKER_SHAPES = [
+  { id: 'heart-sketch', label: 'Tim vẽ tay' },
+  { id: 'circle-ink', label: 'Khoanh mực' },
+  { id: 'ring', label: 'Vòng tròn' },
+  { id: 'heart-fill', label: 'Trái tim đặc' },
+  { id: 'badge', label: 'Khối nổi' },
+  { id: 'sparkle', label: 'Ngôi sao' },
+];
+
+const CALENDAR_MARKER_COLORS = [
+  '#f43f5e',
+  '#dc2626',
+  '#d97706',
+  '#8b5cf6',
+  '#059669',
+  '#1e293b',
+];
+
 export default function StudioMobileBottomSheet() {
   const {
     elements,
@@ -77,6 +120,7 @@ export default function StudioMobileBottomSheet() {
     addElement,
     canvas,
     weddingProfile,
+    applyWeddingProfileToCanvas,
     setCanvasBackground,
     setFallingEffect,
     triggerPreviewAnim,
@@ -1125,61 +1169,578 @@ export default function StudioMobileBottomSheet() {
                   </div>
                 )}
 
-                {selectedEl.widgetType === 'countdown' && (
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold text-stone-500 block">Câu đề tựa đếm ngược</label>
-                    <input
-                      type="text"
-                      value={selectedEl.widgetConfig?.quote || 'Cùng đếm ngược đến khoảnh khắc trọng đại của chúng mình'}
-                      onChange={(e) =>
-                        updateElement(selectedEl.id, {
-                          widgetConfig: { ...selectedEl.widgetConfig, quote: e.target.value },
-                        })
-                      }
-                      onBlur={(e) =>
-                        updateElement(
-                          selectedEl.id,
-                          { widgetConfig: { ...selectedEl.widgetConfig, quote: e.target.value } },
-                          true
-                        )
-                      }
-                      className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
-                    />
-                  </div>
-                )}
+                {selectedEl.widgetType === 'countdown' && (() => {
+                  const mainCeremony =
+                    weddingProfile.ceremonies.find((c) => c.isMain) || weddingProfile.ceremonies[0];
+                  const isSynced = selectedEl.widgetConfig?.syncWithProfile !== false;
+                  const targetDateStr =
+                    isSynced && mainCeremony?.date
+                      ? mainCeremony.date
+                      : selectedEl.widgetConfig?.targetDate || mainCeremony?.date || '2026-11-28';
+                  const targetTimeStr =
+                    isSynced && mainCeremony?.time
+                      ? mainCeremony.time
+                      : selectedEl.widgetConfig?.targetTime || mainCeremony?.time || '11:00';
+                  const curStyle = selectedEl.widgetConfig?.style || 'boxes';
 
-                {selectedEl.widgetType === 'calendar' && (
-                  <div className="space-y-2.5">
-                    <div>
-                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tháng / Năm</label>
-                      <input
-                        type="text"
-                        value={selectedEl.widgetConfig?.monthYear ?? 'Tháng 12 / 2026'}
-                        onChange={(e) =>
-                          updateElement(selectedEl.id, {
-                            widgetConfig: { ...selectedEl.widgetConfig, monthYear: e.target.value, syncWithProfile: false },
-                          })
-                        }
-                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
-                      />
+                  return (
+                    <div className="space-y-3.5">
+                      {/* Date & Time Picker */}
+                      <div className="p-3 bg-stone-50 dark:bg-stone-800/70 rounded-2xl border border-stone-200 dark:border-stone-700 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                              Mốc thời gian đếm ngược
+                            </span>
+                            <span className="text-[10px] text-stone-500">
+                              {mainCeremony ? `${mainCeremony.name} (${mainCeremony.date})` : 'Chưa chọn ngày'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateElement(
+                                selectedEl.id,
+                                {
+                                  widgetConfig: {
+                                    ...selectedEl.widgetConfig,
+                                    syncWithProfile: !isSynced,
+                                  },
+                                },
+                                true
+                              )
+                            }
+                            className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-colors ${
+                              isSynced
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border-stone-300 dark:border-stone-700'
+                            }`}
+                          >
+                            {isSynced ? '✓ Đang đồng bộ' : 'Chỉnh riêng'}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[10px] text-stone-500 font-semibold block mb-1">Ngày cưới</label>
+                            <input
+                              type="date"
+                              value={targetDateStr}
+                              onChange={(e) => {
+                                const newDate = e.target.value;
+                                if (!newDate) return;
+                                if (isSynced && weddingProfile.ceremonies.length > 0) {
+                                  const targetCeremonyId = mainCeremony?.id;
+                                  const nextCeremonies = weddingProfile.ceremonies.map((c) =>
+                                    c.id === targetCeremonyId ? { ...c, date: newDate } : c
+                                  );
+                                  applyWeddingProfileToCanvas({
+                                    ...weddingProfile,
+                                    ceremonies: nextCeremonies,
+                                  });
+                                } else {
+                                  updateElement(
+                                    selectedEl.id,
+                                    { widgetConfig: { ...selectedEl.widgetConfig, targetDate: newDate } },
+                                    true
+                                  );
+                                }
+                              }}
+                              className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono font-bold text-rose-600 outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-stone-500 font-semibold block mb-1">Giờ cử hành</label>
+                            <input
+                              type="time"
+                              value={targetTimeStr}
+                              onChange={(e) => {
+                                const newTime = e.target.value;
+                                if (!newTime) return;
+                                if (isSynced && weddingProfile.ceremonies.length > 0) {
+                                  const targetCeremonyId = mainCeremony?.id;
+                                  const nextCeremonies = weddingProfile.ceremonies.map((c) =>
+                                    c.id === targetCeremonyId ? { ...c, time: newTime } : c
+                                  );
+                                  applyWeddingProfileToCanvas({
+                                    ...weddingProfile,
+                                    ceremonies: nextCeremonies,
+                                  });
+                                } else {
+                                  updateElement(
+                                    selectedEl.id,
+                                    { widgetConfig: { ...selectedEl.widgetConfig, targetTime: newTime } },
+                                    true
+                                  );
+                                }
+                              }}
+                              className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Styles Grid */}
+                      <div>
+                        <label className="text-xs font-bold text-stone-700 dark:text-stone-300 block mb-1.5">
+                          Kiểu đồng hồ đếm ngược
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {COUNTDOWN_STYLES.map((st) => (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() =>
+                                updateElement(
+                                  selectedEl.id,
+                                  { widgetConfig: { ...selectedEl.widgetConfig, style: st.id } },
+                                  true
+                                )
+                              }
+                              className={`p-2 rounded-xl text-left border transition-all text-xs font-semibold ${
+                                curStyle === st.id
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500'
+                                  : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-stone-400'
+                              }`}
+                            >
+                              {st.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Quote */}
+                      <div>
+                        <label className="text-[11px] font-semibold text-stone-500 block mb-1">Câu đề tựa</label>
+                        <input
+                          type="text"
+                          value={selectedEl.widgetConfig?.quote ?? 'Cùng đếm ngược đến khoảnh khắc trọng đại của chúng mình'}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              widgetConfig: { ...selectedEl.widgetConfig, quote: e.target.value },
+                            })
+                          }
+                          onBlur={(e) =>
+                            updateElement(
+                              selectedEl.id,
+                              { widgetConfig: { ...selectedEl.widgetConfig, quote: e.target.value } },
+                              true
+                            )
+                          }
+                          className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-stone-500 block mb-1">Ngày cưới (1 - 31)</label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="31"
-                        value={selectedEl.widgetConfig?.selectedDay ?? 28}
-                        onChange={(e) =>
-                          updateElement(selectedEl.id, {
-                            widgetConfig: { ...selectedEl.widgetConfig, selectedDay: Number(e.target.value), syncWithProfile: false },
-                          }, true)
-                        }
-                        className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs font-mono outline-none"
-                      />
+                  );
+                })()}
+
+                {selectedEl.widgetType === 'calendar' && (() => {
+                  const mainCeremony =
+                    weddingProfile.ceremonies.find((c) => c.isMain) || weddingProfile.ceremonies[0];
+                  const isSynced = selectedEl.widgetConfig?.syncWithProfile !== false;
+                  const activeDateStr =
+                    isSynced && mainCeremony?.date
+                      ? mainCeremony.date
+                      : selectedEl.widgetConfig?.date || mainCeremony?.date || '2026-11-28';
+                  const [yStr = '2026', mStr = '11', dStr = '28'] = activeDateStr.split('-');
+                  const activeMonthNum = parseInt(mStr, 10) || 11;
+                  const activeYearNum = parseInt(yStr, 10) || 2026;
+                  const activeDayNum = parseInt(dStr, 10) || 28;
+
+                  const handleCalendarDateChange = (newDate: string) => {
+                    if (!newDate) return;
+                    const [ny = '2026', nm = '11', nd = '28'] = newDate.split('-');
+                    const yr = parseInt(ny, 10) || 2026;
+                    const mo = parseInt(nm, 10) || 11;
+                    const dy = parseInt(nd, 10) || 28;
+
+                    if (isSynced && weddingProfile.ceremonies.length > 0) {
+                      const targetCeremonyId = mainCeremony?.id;
+                      const nextCeremonies = weddingProfile.ceremonies.map((c) =>
+                        c.id === targetCeremonyId ? { ...c, date: newDate } : c
+                      );
+                      applyWeddingProfileToCanvas({
+                        ...weddingProfile,
+                        ceremonies: nextCeremonies,
+                      });
+                    } else {
+                      updateElement(
+                        selectedEl.id,
+                        {
+                          widgetConfig: {
+                            ...selectedEl.widgetConfig,
+                            date: newDate,
+                            selectedYear: yr,
+                            selectedMonth: mo,
+                            selectedDay: dy,
+                            monthYear: `Tháng ${mo} / ${yr}`,
+                            monthTitle: `THÁNG ${mo} / ${yr}`,
+                          },
+                        },
+                        true
+                      );
+                    }
+                  };
+
+                  const curStyle = selectedEl.widgetConfig?.style || 'heart-handdrawn';
+                  const markerColor = selectedEl.widgetConfig?.markerColor || '#f43f5e';
+                  const markerShape = selectedEl.widgetConfig?.markerShape || 'heart-sketch';
+
+                  return (
+                    <div className="space-y-3.5">
+                      {/* 1. Chọn ngày cưới với date picker native & Đồng bộ hồ sơ */}
+                      <div className="p-3 bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 rounded-2xl space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                              Ngày tổ chức hôn lễ
+                            </span>
+                            <span className="text-[10px] text-stone-500">
+                              {mainCeremony ? `${mainCeremony.name} (${mainCeremony.date})` : 'Chưa chọn ngày'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateElement(
+                                selectedEl.id,
+                                {
+                                  widgetConfig: {
+                                    ...selectedEl.widgetConfig,
+                                    syncWithProfile: !isSynced,
+                                  },
+                                },
+                                true
+                              )
+                            }
+                            className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-colors ${
+                              isSynced
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border-stone-300 dark:border-stone-700'
+                            }`}
+                          >
+                            {isSynced ? '✓ Đang đồng bộ' : 'Chỉnh riêng'}
+                          </button>
+                        </div>
+
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Chọn ngày trên điện thoại:
+                          </label>
+                          <input
+                            type="date"
+                            value={activeDateStr}
+                            onChange={(e) => handleCalendarDateChange(e.target.value)}
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-rose-600 dark:text-rose-400 outline-none"
+                          />
+                        </div>
+
+                        {weddingProfile.ceremonies.length > 1 && (
+                          <div className="space-y-1 pt-1 border-t border-stone-200/60 dark:border-stone-700/60">
+                            <span className="text-[10px] text-stone-500 font-medium block">
+                              Hoặc chọn nhanh từ các buổi lễ:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {weddingProfile.ceremonies.map((cer) => (
+                                <button
+                                  key={cer.id}
+                                  type="button"
+                                  onClick={() => {
+                                    const nextCeremonies = weddingProfile.ceremonies.map((c) => ({
+                                      ...c,
+                                      isMain: c.id === cer.id,
+                                    }));
+                                    applyWeddingProfileToCanvas({
+                                      ...weddingProfile,
+                                      ceremonies: nextCeremonies,
+                                    });
+                                  }}
+                                  className={`px-2.5 py-1 rounded-xl text-[10.5px] font-semibold border transition-all ${
+                                    cer.id === mainCeremony?.id
+                                      ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                      : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                                  }`}
+                                >
+                                  {cer.name} ({cer.date})
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 2. Chọn kiểu dáng lịch (12 Styles) */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="text-xs font-bold text-stone-700 dark:text-stone-300">
+                            Kiểu giao diện Lịch ({CALENDAR_STYLES.length} mẫu)
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                          {CALENDAR_STYLES.map((st) => (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() =>
+                                updateElement(
+                                  selectedEl.id,
+                                  { widgetConfig: { ...selectedEl.widgetConfig, style: st.id } },
+                                  true
+                                )
+                              }
+                              className={`p-2 rounded-xl text-left border transition-all ${
+                                curStyle === st.id
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500'
+                                  : 'bg-stone-50 dark:bg-stone-800/80 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-stone-400'
+                              }`}
+                            >
+                              <span className="text-[11px] font-bold block truncate">{st.name}</span>
+                              <span className="text-[9.5px] text-stone-500 block truncate">{st.desc}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 3. Kiểu khoanh ngày & Màu nhấn */}
+                      <div className="p-3 bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 rounded-2xl space-y-2.5">
+                        <div>
+                          <label className="text-xs font-bold text-stone-700 dark:text-stone-300 block mb-1.5">
+                            Biểu tượng khoanh ngày
+                          </label>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {CALENDAR_MARKER_SHAPES.map((sh) => (
+                              <button
+                                key={sh.id}
+                                type="button"
+                                onClick={() =>
+                                  updateElement(
+                                    selectedEl.id,
+                                    { widgetConfig: { ...selectedEl.widgetConfig, markerShape: sh.id } },
+                                    true
+                                  )
+                                }
+                                className={`py-1.5 px-2 rounded-xl text-[10.5px] font-semibold border text-center transition-all ${
+                                  markerShape === sh.id
+                                    ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                    : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                                }`}
+                              >
+                                {sh.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-stone-700 dark:text-stone-300 block mb-1.5">
+                            Màu khoanh ngày cưới
+                          </label>
+                          <div className="flex items-center gap-2">
+                            {CALENDAR_MARKER_COLORS.map((col) => (
+                              <button
+                                key={col}
+                                type="button"
+                                onClick={() =>
+                                  updateElement(
+                                    selectedEl.id,
+                                    { widgetConfig: { ...selectedEl.widgetConfig, markerColor: col } },
+                                    true
+                                  )
+                                }
+                                className={`w-7 h-7 rounded-full border-2 transition-transform ${
+                                  markerColor === col
+                                    ? 'scale-110 border-stone-900 dark:border-white shadow-md'
+                                    : 'border-transparent'
+                                }`}
+                                style={{ backgroundColor: col }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 4. Tùy chọn Ẩn / Hiện các chi tiết */}
+                      <div className="p-3 bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 rounded-2xl space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-stone-700 dark:text-stone-300">
+                            Hiển thị chi tiết
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const onlyGrid =
+                                selectedEl.widgetConfig?.showTitle === false &&
+                                selectedEl.widgetConfig?.showMonthYear === false &&
+                                selectedEl.widgetConfig?.showNote === false;
+                              updateElement(
+                                selectedEl.id,
+                                {
+                                  widgetConfig: {
+                                    ...selectedEl.widgetConfig,
+                                    showTitle: onlyGrid,
+                                    showMonthYear: onlyGrid,
+                                    showNote: onlyGrid,
+                                  },
+                                },
+                                true
+                              );
+                            }}
+                            className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border ${
+                              selectedEl.widgetConfig?.showTitle === false &&
+                              selectedEl.widgetConfig?.showMonthYear === false &&
+                              selectedEl.widgetConfig?.showNote === false
+                                ? 'bg-rose-600 text-white border-rose-600'
+                                : 'bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 border-stone-300'
+                            }`}
+                          >
+                            {selectedEl.widgetConfig?.showTitle === false &&
+                            selectedEl.widgetConfig?.showMonthYear === false &&
+                            selectedEl.widgetConfig?.showNote === false
+                              ? 'Hiện đầy đủ'
+                              : 'Chỉ lưới lịch'}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {[
+                            { key: 'showMonthYear', label: 'Tháng / Năm' },
+                            { key: 'showTitle', label: 'Tiêu đề' },
+                            { key: 'showNote', label: 'Lời mời cuối' },
+                            { key: 'showAddCalendarBtn', label: 'Nút Lưu Lịch' },
+                          ].map((item) => {
+                            const isVisible =
+                              item.key === 'showAddCalendarBtn'
+                                ? Boolean(selectedEl.widgetConfig?.showAddCalendarBtn)
+                                : selectedEl.widgetConfig?.[item.key] !== false;
+                            return (
+                              <button
+                                key={item.key}
+                                type="button"
+                                onClick={() =>
+                                  updateElement(
+                                    selectedEl.id,
+                                    {
+                                      widgetConfig: {
+                                        ...selectedEl.widgetConfig,
+                                        [item.key]: !isVisible,
+                                      },
+                                    },
+                                    true
+                                  )
+                                }
+                                className={`py-1.5 px-2 rounded-xl text-[10.5px] font-semibold border flex items-center justify-center gap-1 transition-all ${
+                                  isVisible
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                                    : 'bg-white dark:bg-stone-900 text-stone-500 border-stone-200 dark:border-stone-700'
+                                }`}
+                              >
+                                {isVisible ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3 text-stone-400" />}
+                                <span>{item.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 5. Tùy chỉnh chữ Tiêu đề & Lời mời (khi bật) */}
+                      {selectedEl.widgetConfig?.showTitle !== false && (
+                        <div>
+                          <label className="text-[11px] font-semibold text-stone-500 block mb-1">
+                            Tiêu đề lịch
+                          </label>
+                          <input
+                            type="text"
+                            value={selectedEl.widgetConfig?.weddingTitle ?? 'Ngày Trọng Đại'}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, weddingTitle: e.target.value },
+                              })
+                            }
+                            onBlur={(e) =>
+                              updateElement(
+                                selectedEl.id,
+                                { widgetConfig: { ...selectedEl.widgetConfig, weddingTitle: e.target.value } },
+                                true
+                              )
+                            }
+                            className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                          />
+                        </div>
+                      )}
+
+                      {selectedEl.widgetConfig?.showNote !== false && (
+                        <div>
+                          <label className="text-[11px] font-semibold text-stone-500 block mb-1">
+                            Lời mời cuối lịch
+                          </label>
+                          <input
+                            type="text"
+                            value={
+                              selectedEl.widgetConfig?.invitationNote ??
+                              'Trân trọng kính mời quý khách tới tham dự buổi tiệc thành hôn'
+                            }
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                widgetConfig: { ...selectedEl.widgetConfig, invitationNote: e.target.value },
+                              })
+                            }
+                            onBlur={(e) =>
+                              updateElement(
+                                selectedEl.id,
+                                { widgetConfig: { ...selectedEl.widgetConfig, invitationNote: e.target.value } },
+                                true
+                              )
+                            }
+                            className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
+                          />
+                        </div>
+                      )}
+
+                      {/* 6. Đầu tuần & Định dạng tháng */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Bắt đầu tuần
+                          </label>
+                          <select
+                            value={selectedEl.widgetConfig?.weekStartsOn || 'sunday'}
+                            onChange={(e) =>
+                              updateElement(
+                                selectedEl.id,
+                                { widgetConfig: { ...selectedEl.widgetConfig, weekStartsOn: e.target.value } },
+                                true
+                              )
+                            }
+                            className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                          >
+                            <option value="sunday">Chủ Nhật (CN)</option>
+                            <option value="monday">Thứ Hai (T2)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Định dạng tháng
+                          </label>
+                          <select
+                            value={selectedEl.widgetConfig?.headerFormat || 'vi'}
+                            onChange={(e) =>
+                              updateElement(
+                                selectedEl.id,
+                                { widgetConfig: { ...selectedEl.widgetConfig, headerFormat: e.target.value } },
+                                true
+                              )
+                            }
+                            className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                          >
+                            <option value="vi">Tháng 12 / 2026</option>
+                            <option value="en">DECEMBER 2026</option>
+                            <option value="numeric">12 . 2026</option>
+                          </select>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {selectedEl.widgetType === 'rsvp' && (
                   <div className="space-y-2.5">
