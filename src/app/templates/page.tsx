@@ -209,17 +209,17 @@ export default function TemplatesCatalogPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf8f5] dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans">
+    <div className="min-h-screen bg-[#faf8f5] dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans overflow-x-hidden w-full max-w-full">
       {/* Header */}
-      <header className="border-b border-stone-200/80 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md sticky top-0 z-30 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="font-serif text-xl sm:text-2xl font-bold text-rose-600 flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-rose-600 flex items-center justify-center shadow-sm">
-                <Heart className="w-4 h-4 text-white fill-white" />
+      <header className="border-b border-stone-200/80 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md sticky top-0 z-30 transition-colors overflow-hidden">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-6 shrink-0">
+            <Link href="/" className="font-serif text-lg sm:text-2xl font-bold text-rose-600 flex items-center gap-1.5 sm:gap-2">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-600 flex items-center justify-center shadow-sm shrink-0">
+                <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white fill-white" />
               </div>
-              <span>LoveStory</span>
-              <span className="text-[11px] font-sans px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold border border-rose-200 dark:border-rose-900">
+              <span className="shrink-0">LoveStory</span>
+              <span className="hidden sm:inline-flex text-[11px] font-sans px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold border border-rose-200 dark:border-rose-900">
                 Templates
               </span>
             </Link>
@@ -234,7 +234,7 @@ export default function TemplatesCatalogPage() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {user && (
               <Link
                 href="/dashboard"
@@ -246,9 +246,10 @@ export default function TemplatesCatalogPage() {
             <UserDropdown variant="compact" />
             <Link
               href="/editor/studio"
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white text-xs font-semibold shadow-md shadow-rose-600/20 transition-all active:scale-95 flex items-center gap-1.5"
+              className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white text-xs font-semibold shadow-md shadow-rose-600/20 transition-all active:scale-95 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
             >
-              <span>Vào Studio Tạo Thiệp</span>
+              <span className="sm:hidden">Tạo Thiệp</span>
+              <span className="hidden sm:inline">Vào Studio Tạo Thiệp</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -356,14 +357,14 @@ export default function TemplatesCatalogPage() {
             </div>
 
             {/* Tier & Sort Selectors */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 max-w-full">
               {/* Tier Filter */}
-              <div className="flex items-center gap-1 bg-stone-50 dark:bg-stone-800/80 p-1 rounded-xl border border-stone-200 dark:border-stone-700 text-xs">
+              <div className="flex items-center gap-1 bg-stone-50 dark:bg-stone-800/80 p-1 rounded-xl border border-stone-200 dark:border-stone-700 text-xs overflow-x-auto no-scrollbar max-w-full">
                 {TIER_OPTIONS.map((tier) => (
                   <button
                     key={tier.id}
                     onClick={() => setActiveTier(tier.id)}
-                    className={`px-2.5 py-1.5 rounded-lg font-medium transition-all ${
+                    className={`px-2.5 py-1.5 rounded-lg font-medium transition-all whitespace-nowrap shrink-0 ${
                       activeTier === tier.id
                         ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white font-bold shadow-xs'
                         : 'text-stone-500 hover:text-stone-900 dark:hover:text-white'

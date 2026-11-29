@@ -308,8 +308,8 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
   return (
     <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-0 sm:p-4 animate-in fade-in duration-200 overflow-hidden">
       {/* Top Header Controls Bar */}
-      <div className="w-full max-w-4xl bg-stone-900/95 text-white rounded-none sm:rounded-2xl px-2.5 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b sm:border border-stone-800 shadow-xl backdrop-blur-md mb-0 sm:mb-2 shrink-0">
-        <div className="hidden sm:flex items-center gap-3 overflow-hidden">
+      <div className="w-full max-w-4xl bg-stone-900/95 text-white rounded-none sm:rounded-2xl px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 border-b sm:border border-stone-800 shadow-xl backdrop-blur-md mb-0 sm:mb-2 shrink-0 overflow-x-auto no-scrollbar">
+        <div className="hidden md:flex items-center gap-3 overflow-hidden">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
           <div className="truncate">
             <span className="text-xs sm:text-sm font-bold tracking-tight block truncate">
@@ -323,28 +323,28 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
           </div>
         </div>
 
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
+        <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full md:w-auto">
           {/* Scroll Mode Toggle: Vuốt từng trang (Snap) vs Cuộn mượt */}
           <div className="flex bg-stone-800 rounded-xl p-0.5 border border-stone-700 shrink-0">
             <button
               onClick={() => setScrollMode('snap')}
-              className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 transition-all ${
+              className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-semibold flex items-center gap-1 transition-all ${
                 scrollMode === 'snap' ? 'bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-xs' : 'text-stone-400 hover:text-white'
               }`}
               title="Vuốt ngón tay là tự động trượt sang trang/mục tiếp theo mượt mà"
             >
               <Layers className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-              <span className="sm:hidden">Từng trang</span>
+              <span className="sm:hidden">Trang</span>
               <span className="hidden sm:inline">Vuốt từng trang (Snap)</span>
             </button>
             <button
               onClick={() => setScrollMode('continuous')}
-              className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 transition-all ${
+              className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-semibold flex items-center gap-1 transition-all ${
                 scrollMode === 'continuous' ? 'bg-stone-700 text-white shadow-xs' : 'text-stone-400 hover:text-white'
               }`}
               title="Cuộn mượt mà liên tục từ trên xuống dưới"
             >
-              <span>Cuộn mượt</span>
+              <span>Cuộn</span>
             </button>
           </div>
 
@@ -358,7 +358,7 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
             >
               <ChevronUp className="w-3.5 h-3.5" />
             </button>
-            <span className="px-1.5 sm:px-2 text-[11px] font-mono text-stone-300 font-semibold">
+            <span className="px-1.5 sm:px-2 text-[10px] sm:text-[11px] font-mono text-stone-300 font-semibold">
               {currentSection + 1}/{totalSections}
             </span>
             <button
@@ -376,7 +376,7 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
             <button
               type="button"
               onClick={() => setShowGuestBar((v) => !v)}
-              className={`sm:hidden p-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+              className={`p-1.5 rounded-xl border text-xs font-semibold transition-colors ${
                 showGuestBar
                   ? 'bg-rose-600 text-white border-rose-500'
                   : 'bg-stone-800 text-stone-200 border-stone-700'
@@ -421,7 +421,7 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
             {/* Open In New Tab */}
             <button
               onClick={handleOpenNewTab}
-              className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors"
+              className="hidden sm:flex p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold items-center gap-1.5 shadow-md transition-colors"
               title="Mở trong tab mới toàn màn hình"
             >
               <ExternalLink className="w-3.5 h-3.5" />
@@ -431,7 +431,7 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
             {/* Close button */}
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white transition-colors"
+              className="p-1.5 sm:p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white transition-colors shrink-0"
               title="Đóng xem trước"
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -444,18 +444,18 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
       <div
         className={`${
           showGuestBar ? 'flex' : 'hidden sm:flex'
-        } w-full max-w-4xl bg-stone-900/95 text-white rounded-none sm:rounded-2xl px-3 sm:px-4 py-2 flex-wrap items-center justify-between gap-2 border-b sm:border border-stone-800 shadow-md backdrop-blur-md mb-0 sm:mb-2 shrink-0`}
+        } w-full max-w-4xl bg-stone-900/95 text-white rounded-none sm:rounded-2xl px-2.5 sm:px-4 py-1.5 sm:py-2 items-center justify-between gap-2 border-b sm:border border-stone-800 shadow-md backdrop-blur-md mb-0 sm:mb-2 shrink-0 overflow-hidden`}
       >
-        <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-          <span className="text-[11px] sm:text-xs text-rose-400 font-bold whitespace-nowrap flex items-center gap-1">
-            <span>💌 Khách mời:</span>
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <span className="text-[11px] sm:text-xs text-rose-400 font-bold whitespace-nowrap shrink-0">
+            💌 Khách:
           </span>
           <input
             type="text"
             value={previewGuestName}
             onChange={(e) => setPreviewGuestName(e.target.value)}
             placeholder="vd: Anh Hoàng, Bác Hùng..."
-            className="bg-stone-800 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-white placeholder-stone-500 outline-none focus:border-rose-500 flex-1 min-w-0 max-w-xs"
+            className="bg-stone-800 border border-stone-700 rounded-lg px-2.5 py-1 text-xs text-white placeholder-stone-500 outline-none focus:border-rose-500 flex-1 min-w-0"
           />
         </div>
 
@@ -469,11 +469,11 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
             setCopiedGuestLink(true);
             setTimeout(() => setCopiedGuestLink(false), 2500);
           }}
-          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:opacity-90 text-white text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs shrink-0 cursor-pointer"
+          className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:opacity-90 text-white text-[10px] sm:text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs shrink-0 cursor-pointer whitespace-nowrap"
           title="Sao chép đường link gửi riêng cho khách mời này kèm phong bì mở thiệp"
         >
           {copiedGuestLink ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-          <span>{copiedGuestLink ? 'Đã sao chép link!' : 'Chép Link Mời'}</span>
+          <span>{copiedGuestLink ? 'Đã sao chép!' : 'Chép link mời'}</span>
         </button>
       </div>
 

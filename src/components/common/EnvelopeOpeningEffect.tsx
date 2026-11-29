@@ -184,8 +184,11 @@ export default function EnvelopeOpeningEffect({
           : 'bg-stone-950/85 backdrop-blur-md'
       }`}
     >
-      {/* Container Envelope with 3D perspective */}
-      <div className="relative w-full max-w-[420px] aspect-[4/3] flex items-center justify-center" style={{ perspective: '1200px' }}>
+      {/* Container Envelope with 3D perspective - Portrait on mobile to fit phone screen, 4:3 on desktop */}
+      <div
+        className="relative w-full max-w-[340px] sm:max-w-[420px] h-[520px] max-h-[82vh] sm:h-auto sm:aspect-[4/3] flex items-center justify-center transition-all"
+        style={{ perspective: '1200px' }}
+      >
         {/* Envelope Body (Background Pocket) */}
         <div
           className="absolute inset-0 rounded-2xl shadow-2xl border border-black/20 overflow-hidden flex flex-col justify-end p-6"
@@ -196,11 +199,11 @@ export default function EnvelopeOpeningEffect({
 
           {/* Exterior Personalized Guest Address Label */}
           {guestName && !isOpen && (
-            <div className="absolute top-5 inset-x-6 z-25 flex flex-col items-center justify-center text-center pointer-events-none animate-in fade-in duration-500">
-              <span className="text-[9px] uppercase tracking-[0.3em] text-white/80 font-mono">
+            <div className="absolute top-6 sm:top-5 inset-x-4 sm:inset-x-6 z-25 flex flex-col items-center justify-center text-center pointer-events-none animate-in fade-in duration-500">
+              <span className="text-[10px] sm:text-[9px] uppercase tracking-[0.3em] text-white/80 font-mono">
                 Trân Trọng Kính Mời
               </span>
-              <span className="font-serif text-xl sm:text-2xl font-bold text-amber-200 mt-0.5 tracking-wide foil-text-gold drop-shadow-md">
+              <span className="font-serif text-2xl sm:text-2xl font-bold text-amber-200 mt-1 sm:mt-0.5 tracking-wide foil-text-gold drop-shadow-md">
                 {guestName}
               </span>
             </div>
@@ -208,8 +211,8 @@ export default function EnvelopeOpeningEffect({
 
           {/* Invitation Card Peek (Slides up when opening) */}
           <div
-            className={`absolute inset-x-4 bottom-4 top-8 bg-white dark:bg-stone-900 rounded-xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 flex flex-col items-center justify-between text-center transition-all duration-700 ease-out ${
-              isOpen ? '-translate-y-36 opacity-100 scale-105' : 'translate-y-2 opacity-90'
+            className={`absolute inset-x-3 sm:inset-x-4 bottom-4 top-8 bg-white dark:bg-stone-900 rounded-xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 flex flex-col items-center justify-between text-center transition-all duration-700 ease-out ${
+              isOpen ? '-translate-y-48 sm:-translate-y-36 opacity-100 scale-105' : 'translate-y-2 opacity-90'
             }`}
           >
             <div className="space-y-1">
