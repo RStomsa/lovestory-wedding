@@ -1469,7 +1469,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   addElement: (el) => {
-    const { elements, past } = get();
+    const { elements, past, canvas } = get();
     const maxZ = elements.reduce((max, e) => Math.max(max, e.zIndex), 0);
     const defaultAnimation =
       el.animation ||
@@ -1484,10 +1484,20 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       id: `el-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       zIndex: maxZ + 1,
     };
+    const pushDelta = Math.max(40, Math.round((newElement.height || 100) + 24));
+    const shiftedElements = elements.map((e) =>
+      e.y >= newElement.y ? { ...e, y: e.y + pushDelta } : e
+    );
+    const nextHeight = Math.max(
+      canvas.height,
+      Math.round(newElement.y + newElement.height + 80),
+      ...shiftedElements.map((e) => Math.round(e.y + e.height + 80))
+    );
     set({
       past: [...past, elements],
       future: [],
-      elements: [...elements, newElement],
+      elements: [...shiftedElements, newElement],
+      canvas: nextHeight > canvas.height ? { ...canvas, height: nextHeight } : canvas,
       selectedId: newElement.id,
       selectedIds: [newElement.id],
       hasUnsavedChanges: true,
