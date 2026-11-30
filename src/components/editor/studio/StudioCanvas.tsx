@@ -23,6 +23,7 @@ import {
 } from '@/lib/studioElementRenderHelpers';
 import {
   Copy,
+  Move,
   Trash2,
   MoreHorizontal,
   ZoomIn,
@@ -106,6 +107,13 @@ export default function StudioCanvas() {
     croppingElementId,
     setCroppingElementId,
   } = useStudioStore();
+
+  const [requireMoveButton, setRequireMoveButton] = useState(true);
+  const [moveArmedId, setMoveArmedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMoveArmedId(null);
+  }, [selectedId]);
 
   const isTouchFriendly = isMobileView && !desktopModeOnMobile;
 
@@ -1695,7 +1703,7 @@ export default function StudioCanvas() {
               ref={moveableRef}
               target={moveableTarget}
               container={typeof document !== 'undefined' ? (document.getElementById('studio-main-canvas') as HTMLElement | null) : null}
-              draggable={true}
+              draggable={!requireMoveButton || moveArmedId === selectedId}
               resizable={true}
               rotatable={true}
               pinchable={['rotatable', 'resizable']}
@@ -2007,6 +2015,26 @@ export default function StudioCanvas() {
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
+                {/* Explicit Move Mode Toggle (prevents accidental drag on tap/click) */}
+                {requireMoveButton && !selectedEl.isLocked && (
+                  <button
+                    onClick={() => setMoveArmedId(moveArmedId === selectedEl.id ? null : selectedEl.id)}
+                    className={`px-2 py-1 rounded-full transition-colors flex items-center gap-1 font-semibold text-[11px] shrink-0 ${
+                      moveArmedId === selectedEl.id
+                        ? 'bg-rose-600 text-white hover:bg-rose-700 shadow-xs'
+                        : 'hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200'
+                    }`}
+                    title={
+                      moveArmedId === selectedEl.id
+                        ? 'Đang bật di chuyển — kéo để đặt vị trí, bấm lại để tắt'
+                        : 'Bấm để bật di chuyển phần tử này'
+                    }
+                  >
+                    <Move className="w-3.5 h-3.5" />
+                    <span>{moveArmedId === selectedEl.id ? 'Đang di chuyển' : 'Di chuyển'}</span>
+                  </button>
+                )}
+
                 {/* Lock / Unlock Individual Item Toggle */}
                 <button
                   onClick={() => {

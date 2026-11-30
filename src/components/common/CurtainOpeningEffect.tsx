@@ -39,8 +39,13 @@ export default function CurtainOpeningEffect({
   const rightCurtain = `/assets/wedding/opening-effects/curtain-${color}-right.webp`;
 
   const handleOpen = () => {
+    if (isOpen) return;
     setIsOpen(true);
-    if (onOpen) onOpen();
+    if (onOpen) {
+      setTimeout(() => {
+        onOpen();
+      }, 1200);
+    }
   };
 
   return (

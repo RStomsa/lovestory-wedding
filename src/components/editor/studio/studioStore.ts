@@ -76,6 +76,8 @@ interface StudioState {
   undo: () => void;
   redo: () => void;
   markSaved: () => void;
+  originalTemplateSnapshot: { canvas: CanvasConfig; elements: CanvasElement[] } | null;
+  resetToOriginalTemplate: () => void;
   loadTemplateData: (
     elements: CanvasElement[],
     config?: Partial<CanvasConfig>,
@@ -1613,6 +1615,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   markSaved: () => set({ hasUnsavedChanges: false }),
 
+  originalTemplateSnapshot: { canvas: CanvasConfig; elements: CanvasElement[] } | null;
+  resetToOriginalTemplate: () => void;
   loadTemplateData: (elements, config, templateName, templateSlug) => {
     const fallbackImageAnims = ['zoom-in', 'slide-right', 'slide-left', 'slide-up', 'fade-in'] as const;
     let imgIdx = 0;
@@ -1648,21 +1652,44 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       }
       return el;
     });
-    set((state) => ({
-      past: [],
-      future: [],
-      elements: hydratedElements,
-      templateBaselineTexts: baseline,
-      canvas: {
+    set((state) => {
+      const nextCanvas = {
         ...state.canvas,
         ...config,
         title: templateName || config?.title || state.canvas.title,
-      },
-      currentTemplateSlug: templateSlug || state.currentTemplateSlug,
+      };
+      return {
+        past: [],
+        future: [],
+        elements: hydratedElements,
+        templateBaselineTexts: baseline,
+        canvas: nextCanvas,
+        originalTemplateSnapshot: JSON.parse(
+          JSON.stringify({ canvas: nextCanvas, elements: hydratedElements })
+        ),
+        currentTemplateSlug: templateSlug || state.currentTemplateSlug,
+        selectedId: null,
+        selectedIds: [],
+        hasUnsavedChanges: false,
+      };
+    });
+  },
+
+  originalTemplateSnapshot: null,
+
+  resetToOriginalTemplate: () => {
+    const { originalTemplateSnapshot, elements, past } = get();
+    if (!originalTemplateSnapshot) return;
+    const restored = JSON.parse(JSON.stringify(originalTemplateSnapshot));
+    set({
+      past: [...past, elements],
+      future: [],
+      elements: restored.elements,
+      canvas: restored.canvas,
       selectedId: null,
       selectedIds: [],
-      hasUnsavedChanges: false,
-    }));
+      hasUnsavedChanges: true,
+    });
   },
 
   createBlankCanvas: (options) => {

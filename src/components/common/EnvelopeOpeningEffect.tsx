@@ -216,7 +216,8 @@ export default function EnvelopeOpeningEffect({
 
       {/* Container Envelope with 3D perspective - Portrait on mobile to fit phone screen, 4:3 on desktop */}
       <div
-        className="relative w-full max-w-[340px] sm:max-w-[420px] h-[520px] max-h-[82vh] sm:h-auto sm:aspect-[4/3] flex items-center justify-center transition-all"
+        onClick={handleOpenEnvelope}
+        className="relative w-full max-w-[340px] sm:max-w-[420px] h-[520px] max-h-[82vh] sm:h-auto sm:aspect-[4/3] flex items-center justify-center transition-all cursor-pointer"
         style={{ perspective: '1200px' }}
       >
         {/* Envelope Body (Background Pocket) */}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   Undo,
+  RotateCcw,
   Redo,
   Eye,
   Rocket,
@@ -51,6 +52,8 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
 
   const {
     undo,
+    originalTemplateSnapshot,
+    resetToOriginalTemplate,
     redo,
     past,
     future,
@@ -576,6 +579,20 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
             >
               <Redo className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
+            {originalTemplateSnapshot && (
+              <button
+                onClick={() => {
+                  if (window.confirm('Khôi phục toàn bộ thiệp về nguyên mẫu ban đầu lúc mới tải từ kho mẫu?')) {
+                    resetToOriginalTemplate();
+                  }
+                }}
+                className="px-1.5 sm:px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 dark:text-amber-300 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800/60 transition-colors flex items-center gap-1 cursor-pointer"
+                title="Hoàn tác nguyên mẫu (khôi phục về đúng lúc mẫu vừa load từ kho mẫu)"
+              >
+                <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span className="hidden md:inline">Nguyên mẫu</span>
+              </button>
+            )}
           </div>
 
           {/* Blank New Template Button (Admin-only) */}
