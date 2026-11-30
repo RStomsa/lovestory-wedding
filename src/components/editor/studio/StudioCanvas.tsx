@@ -23,7 +23,6 @@ import {
 } from '@/lib/studioElementRenderHelpers';
 import {
   Copy,
-  Move,
   Trash2,
   MoreHorizontal,
   ZoomIn,
