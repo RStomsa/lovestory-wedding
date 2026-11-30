@@ -1615,8 +1615,6 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   markSaved: () => set({ hasUnsavedChanges: false }),
 
-  originalTemplateSnapshot: { canvas: CanvasConfig; elements: CanvasElement[] } | null;
-  resetToOriginalTemplate: () => void;
   loadTemplateData: (elements, config, templateName, templateSlug) => {
     const fallbackImageAnims = ['zoom-in', 'slide-right', 'slide-left', 'slide-up', 'fade-in'] as const;
     let imgIdx = 0;
