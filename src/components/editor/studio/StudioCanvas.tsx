@@ -1618,8 +1618,8 @@ export default function StudioCanvas() {
                 } ${
                   el.isLocked
                     ? isSelected
-                      ? 'pointer-events-none ring-2 ring-amber-500/90 shadow-md'
-                      : 'pointer-events-none'
+                      ? 'cursor-pointer ring-2 ring-amber-500/90 shadow-md'
+                      : 'cursor-pointer hover:ring-1 hover:ring-amber-300/70'
                     : isTouchFriendly
                     ? isSelected
                       ? el.type === 'image'
