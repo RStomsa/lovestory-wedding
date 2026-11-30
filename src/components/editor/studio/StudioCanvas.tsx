@@ -1404,8 +1404,8 @@ export default function StudioCanvas() {
                 id={`canvas-node-${el.id}`}
                 data-canvas-element="true"
                 onPointerDown={(e) => {
-                  // Do not intercept if currently inline-editing text or locked
-                  if (editingTextId === el.id || el.isLocked) return;
+                  // Do not intercept if currently inline-editing text
+                  if (editingTextId === el.id) return;
 
                   // In-frame image panning (Crop Mode OR Desktop Alt+Drag on selected image)
                   const isPanMode =
@@ -1634,7 +1634,7 @@ export default function StudioCanvas() {
                   zIndex: croppingElementId === el.id ? Math.max(el.zIndex, 45) : el.zIndex,
                   opacity: el.opacity,
                   boxSizing: 'border-box',
-                  pointerEvents: el.isLocked ? 'none' : undefined,
+                  touchAction: el.isLocked || (requireMoveButton && moveArmedId !== el.id) ? 'auto' : 'none',
                 }}
               >
                 {/* Multi-Selection Checkmark / Lock Badge */}
