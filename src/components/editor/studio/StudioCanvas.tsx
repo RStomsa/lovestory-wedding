@@ -1403,6 +1403,13 @@ export default function StudioCanvas() {
                 key={el.id}
                 id={`canvas-node-${el.id}`}
                 data-canvas-element="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (selectedId !== el.id) {
+                    selectElement(el.id);
+                    setMoveableTarget(e.currentTarget);
+                  }
+                }}
                 onPointerDown={(e) => {
                   // Do not intercept if currently inline-editing text
                   if (editingTextId === el.id) return;
