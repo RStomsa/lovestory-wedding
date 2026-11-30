@@ -2023,7 +2023,6 @@ export default function StudioCanvas() {
                 onClick={() => {
                   const nextLocked = !selectedEl.isLocked;
                   updateElement(selectedEl.id, { isLocked: nextLocked }, true);
-                  if (nextLocked) selectElement(null);
                 }}
                 className={`px-2.5 py-1 rounded-full transition-colors flex items-center gap-1 font-semibold text-xs ${
                   selectedEl.isLocked
@@ -2087,9 +2086,6 @@ export default function StudioCanvas() {
                   onClick={() => {
                     const nextLocked = !selectedEl.isLocked;
                     updateElement(selectedEl.id, { isLocked: nextLocked }, true);
-                    if (nextLocked) {
-                      selectElement(null);
-                    }
                   }}
                   className={`px-2 py-1 rounded-full transition-colors flex items-center gap-1 font-semibold text-[11px] shrink-0 ${
                     selectedEl.isLocked
