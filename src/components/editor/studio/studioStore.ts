@@ -47,7 +47,7 @@ interface StudioState {
   setCanvasCoverImage: (coverImage: string) => void;
   templateBaselineTexts: Record<string, string>;
   setFallingEffect: (effect: FallingEffectConfig) => void;
-  setEnvelopeCover: (cover: { enabled: boolean; coverId: string; rememberOpened?: boolean; autoOpen?: boolean }) => void;
+  setEnvelopeCover: (cover: { enabled: boolean; effectType?: 'envelope' | 'curtain'; curtainColor?: 'red' | 'blue' | 'pink'; coverId: string; rememberOpened?: boolean; autoOpen?: boolean }) => void;
   
   // Push-Down & Spacing Engine
   autoPushDown: boolean;
