@@ -1993,6 +1993,50 @@ export default function StudioCanvas() {
             );
           })()}
 
+          {/* TOUCH-FRIENDLY FLOATING MOVE & LOCK PILL ABOVE/BELOW SELECTED ELEMENT */}
+          {isTouchFriendly && selectedEl && selectedIds.length <= 1 && (
+            <div
+              className="absolute z-50 flex items-center gap-1 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md shadow-xl border border-stone-200 dark:border-stone-700 rounded-full px-2 py-1"
+              style={{
+                left: `${Math.max(8, Math.min(canvas.width - 190, selectedEl.x + selectedEl.width / 2 - 90))}px`,
+                top: `${selectedEl.y > 56 ? selectedEl.y - 46 : selectedEl.y + selectedEl.height + 12}px`,
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {requireMoveButton && !selectedEl.isLocked && (
+                <button
+                  type="button"
+                  onClick={() => setMoveArmedId(moveArmedId === selectedEl.id ? null : selectedEl.id)}
+                  className={`px-2.5 py-1 rounded-full transition-colors flex items-center gap-1 font-semibold text-xs ${
+                    moveArmedId === selectedEl.id
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-100'
+                  }`}
+                >
+                  <Move className="w-3.5 h-3.5" />
+                  <span>{moveArmedId === selectedEl.id ? 'Đang di chuyển' : 'Di chuyển'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const nextLocked = !selectedEl.isLocked;
+                  updateElement(selectedEl.id, { isLocked: nextLocked }, true);
+                  if (nextLocked) selectElement(null);
+                }}
+                className={`px-2.5 py-1 rounded-full transition-colors flex items-center gap-1 font-semibold text-xs ${
+                  selectedEl.isLocked
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200'
+                }`}
+              >
+                {selectedEl.isLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                <span>{selectedEl.isLocked ? 'Mở khoá' : 'Khoá'}</span>
+              </button>
+            </div>
+          )}
+
           {/* FLOATING MINI ACTION TOOLBAR DIRECTLY ABOVE THE SELECTED ELEMENT (Desktop only) */}
           {!isTouchFriendly && selectedEl && selectedIds.length <= 1 && (() => {
             const overlappingBelow = elements.filter(
