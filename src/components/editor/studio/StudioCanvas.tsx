@@ -1502,6 +1502,10 @@ export default function StudioCanvas() {
                     // Preserve group/multi selection without allowing accidental drag while any member is locked
                     return;
                   }
+                  if (requireMoveButton && moveArmedId !== el.id) {
+                    // Select only; require explicit "Di chuyển" button before dragging
+                    return;
+                  }
 
                   const node = e.currentTarget;
 
