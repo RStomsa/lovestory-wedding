@@ -986,10 +986,10 @@ export default function StudioMobileBottomSheet() {
 
           {/* Sheet Body with Scroll */}
           <div
-            className={`p-4 overflow-y-auto ${
+            className={`p-4 pb-24 overflow-y-auto ${
               activeMobileSheet === 'quick-setup' || activeMobileSheet === 'templates' || isAddSheet
-                ? 'max-h-[75vh]'
-                : 'max-h-[44vh]'
+                ? 'max-h-[75dvh]'
+                : 'max-h-[58dvh]'
             } space-y-4 text-xs text-stone-800 dark:text-stone-200`}
           >
             {/* =========================================================================
