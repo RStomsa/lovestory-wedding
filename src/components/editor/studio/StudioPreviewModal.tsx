@@ -22,6 +22,7 @@ import { CanvasElement } from './studioTypes';
 import StudioFallingOverlay from './StudioFallingOverlay';
 import StudioWidgetRenderer from './StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
+import CurtainOpeningEffect from '@/components/common/CurtainOpeningEffect';
 import { resolveFontFamily } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl, getImageFrameImgStyle } from '@/lib/studioUtils';
 import {
@@ -308,7 +309,7 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
   return (
     <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-0 sm:p-4 animate-in fade-in duration-200 overflow-hidden">
       {/* Top Header Controls Bar */}
-      <div className="w-full max-w-4xl bg-stone-900/95 text-white rounded-none sm:rounded-2xl px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 border-b sm:border border-stone-800 shadow-xl backdrop-blur-md mb-0 sm:mb-2 shrink-0 overflow-x-auto no-scrollbar">
+      <div className="relative z-[70] w-full max-w-4xl bg-stone-900/95 text-white rounded-none sm:rounded-2xl px-2.5 sm:px-4 pt-9 pb-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 border-b sm:border border-stone-800 shadow-xl backdrop-blur-md mb-0 sm:mb-2 shrink-0 overflow-x-auto no-scrollbar">
         <div className="hidden md:flex items-center gap-3 overflow-hidden">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
           <div className="truncate">
@@ -500,23 +501,38 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
                 scrollBehavior: 'smooth',
               }}
             >
-              {/* Envelope Opening Cover Overlay inside phone */}
-              {canvas.envelopeCover?.enabled !== false && (
-                <EnvelopeOpeningEffect
-                  key={`env-${replayKey}-${previewGuestName}`}
-                  coverId={canvas.envelopeCover?.coverId || 'default'}
-                  autoOpen={canvas.envelopeCover?.autoOpen ?? false}
-                  guestName={previewGuestName}
-                  groomName={canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'}
-                  brideName={canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}
-                  weddingDate={canvas.weddingProfile?.ceremonies?.find((c) => c.isMain)?.date || '2026-11-28'}
-                  onOpen={() => {
-                    if (!isPlayingMusic && audioRef.current) {
-                      audioRef.current.play().then(() => setIsPlayingMusic(true)).catch(() => {});
-                    }
-                  }}
-                />
-              )}
+              {/* Envelope / Curtain Opening Cover Overlay inside phone */}
+              {canvas.envelopeCover?.enabled !== false &&
+                (canvas.envelopeCover?.effectType === 'curtain' ? (
+                  <CurtainOpeningEffect
+                    key={`env-${replayKey}-${previewGuestName}`}
+                    color={canvas.envelopeCover?.curtainColor || 'red'}
+                    guestName={previewGuestName}
+                    subtitle={`${canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'} & ${canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}`}
+                    onOpen={() => {
+                      if (!isPlayingMusic && audioRef.current) {
+                        audioRef.current.play().then(() => setIsPlayingMusic(true)).catch(() => {});
+                      }
+                    }}
+                    onClose={onClose}
+                  />
+                ) : (
+                  <EnvelopeOpeningEffect
+                    key={`env-${replayKey}-${previewGuestName}`}
+                    coverId={canvas.envelopeCover?.coverId || 'default'}
+                    autoOpen={canvas.envelopeCover?.autoOpen ?? false}
+                    guestName={previewGuestName}
+                    groomName={canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'}
+                    brideName={canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}
+                    weddingDate={canvas.weddingProfile?.ceremonies?.find((c) => c.isMain)?.date || '2026-11-28'}
+                    onOpen={() => {
+                      if (!isPlayingMusic && audioRef.current) {
+                        audioRef.current.play().then(() => setIsPlayingMusic(true)).catch(() => {});
+                      }
+                    }}
+                    onClose={onClose}
+                  />
+                ))}
 
               {/* Falling Petals/Snow Overlay inside phone */}
               {canvas.fallingEffect?.enabled && (

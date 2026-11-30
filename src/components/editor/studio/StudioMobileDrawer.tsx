@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Crown,
   LayoutTemplate,
+  Mail,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 
@@ -166,6 +167,23 @@ export default function StudioMobileDrawer() {
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <span className="font-semibold text-xs">Hiệu ứng rơi</span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-stone-400" />
+            </button>
+
+            {/* 4. Bìa & Mở thiệp */}
+            <button
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                setActiveMobileSheet('envelope');
+              }}
+              className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors text-stone-800 dark:text-stone-200"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-600">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <span className="font-semibold text-xs">Bìa &amp; Hiệu ứng mở thiệp</span>
               </div>
               <ChevronRight className="w-4 h-4 text-stone-400" />
             </button>

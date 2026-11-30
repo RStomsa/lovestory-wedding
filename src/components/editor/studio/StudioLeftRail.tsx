@@ -2498,6 +2498,7 @@ export default function StudioLeftRail() {
                     checked={canvas.envelopeCover?.enabled ?? true}
                     onChange={(e) =>
                       setEnvelopeCover({
+                        ...canvas.envelopeCover,
                         enabled: e.target.checked,
                         coverId: canvas.envelopeCover?.coverId || 'default',
                         rememberOpened: canvas.envelopeCover?.rememberOpened ?? false,
@@ -2509,6 +2510,79 @@ export default function StudioLeftRail() {
                   <div className="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-600"></div>
                 </label>
               </div>
+
+              {(canvas.envelopeCover?.enabled ?? true) && (
+                <div className="space-y-2">
+                  <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 block">
+                    Kiểu hiệu ứng mở thiệp
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { id: 'envelope', label: 'Phong bì 3D' },
+                      { id: 'curtain', label: 'Rèm mở' },
+                    ].map((opt) => {
+                      const active = (canvas.envelopeCover?.effectType || 'envelope') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setEnvelopeCover({
+                              ...canvas.envelopeCover,
+                              enabled: true,
+                              effectType: opt.id as 'envelope' | 'curtain',
+                              coverId: canvas.envelopeCover?.coverId || 'default',
+                            })
+                          }
+                          className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                              : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-rose-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {canvas.envelopeCover?.effectType === 'curtain' && (
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <span className="text-[11px] text-stone-500 mr-1">Màu rèm:</span>
+                      {[
+                        { id: 'red', label: 'Đỏ', dot: 'bg-red-600' },
+                        { id: 'pink', label: 'Hồng', dot: 'bg-pink-400' },
+                        { id: 'blue', label: 'Xanh', dot: 'bg-blue-600' },
+                      ].map((c) => {
+                        const active = (canvas.envelopeCover?.curtainColor || 'red') === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() =>
+                              setEnvelopeCover({
+                                ...canvas.envelopeCover,
+                                enabled: true,
+                                effectType: 'curtain',
+                                curtainColor: c.id as 'red' | 'blue' | 'pink',
+                                coverId: canvas.envelopeCover?.coverId || 'default',
+                              })
+                            }
+                            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border cursor-pointer ${
+                              active
+                                ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
+                                : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300'
+                            }`}
+                          >
+                            <span className={`w-2.5 h-2.5 rounded-full ${c.dot}`} />
+                            {c.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
                 <div

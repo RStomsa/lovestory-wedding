@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
+import { X } from 'lucide-react';
 
 interface CurtainOpeningEffectProps {
   color?: 'red' | 'blue' | 'pink';
@@ -10,6 +11,7 @@ interface CurtainOpeningEffectProps {
   subtitle?: string;
   guestName?: string;
   onOpen?: () => void;
+  onClose?: () => void;
 }
 
 export default function CurtainOpeningEffect({
@@ -18,8 +20,20 @@ export default function CurtainOpeningEffect({
   subtitle = 'Chú Rể & Cô Dâu',
   guestName,
   onOpen,
+  onClose,
 }: CurtainOpeningEffectProps) {
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!onClose || isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, isOpen]);
 
   const leftCurtain = `/assets/wedding/opening-effects/curtain-${color}-left.webp`;
   const rightCurtain = `/assets/wedding/opening-effects/curtain-${color}-right.webp`;
@@ -38,6 +52,20 @@ export default function CurtainOpeningEffect({
           transition={{ duration: 0.8, delay: 0.7 }}
           className="fixed inset-0 z-50 overflow-hidden pointer-events-auto flex items-center justify-center select-none"
         >
+          {onClose && !isOpen && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              className="absolute top-4 right-4 sm:top-6 sm:right-6 z-[60] py-2 px-3.5 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 shadow-xl active:scale-95 transition-all flex items-center gap-1.5 text-xs font-bold pointer-events-auto cursor-pointer"
+              title="Đóng xem trước"
+            >
+              <X className="w-4 h-4 text-white" />
+              <span>Đóng xem trước</span>
+            </button>
+          )}
           {/* Left Curtain */}
           <motion.div
             initial={{ x: 0 }}

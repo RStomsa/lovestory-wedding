@@ -172,6 +172,8 @@ export interface FallingEffectConfig {
 
 export interface EnvelopeCoverConfig {
   enabled: boolean;
+  effectType?: 'envelope' | 'curtain';
+  curtainColor?: 'red' | 'blue' | 'pink';
   coverId: string; // 'default' | 'pink_clouds' | 'green_envelope' | 'white_envelope' | 'rose_garden' | 'red_garden' | 'pastel_garden' | 'blue_garden'
   coverName?: string;
   rememberOpened?: boolean;

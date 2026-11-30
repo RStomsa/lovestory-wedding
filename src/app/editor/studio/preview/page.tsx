@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Volume2, VolumeX, ArrowLeft, Heart, Share2, Sparkles } from 'lucide-react';
 import { CanvasConfig, CanvasElement, WeddingProfileData } from '@/components/editor/studio/studioTypes';
 import StudioFallingOverlay from '@/components/editor/studio/StudioFallingOverlay';
 import StudioWidgetRenderer from '@/components/editor/studio/StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
+import CurtainOpeningEffect from '@/components/common/CurtainOpeningEffect';
 import { resolveFontFamily } from '@/lib/studioFonts';
 import { getImageFrameImgStyle } from '@/lib/studioUtils';
 import {
@@ -21,6 +23,7 @@ import {
 } from '@/lib/studioElementRenderHelpers';
 
 export default function StudioLivePreviewPage() {
+  const router = useRouter();
   const [canvasData, setCanvasData] = useState<{
     canvas: CanvasConfig;
     elements: CanvasElement[];
@@ -228,17 +231,26 @@ export default function StudioLivePreviewPage() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-900 flex flex-col items-center justify-start relative">
-      {showEnvelope && (
-        <EnvelopeOpeningEffect
-          coverId={canvas.envelopeCover?.coverId || 'default'}
-          autoOpen={canvas.envelopeCover?.autoOpen ?? false}
-          groomName={activeProfile?.groom?.shortName || activeProfile?.groom?.fullName || 'Chú Rể'}
-          brideName={activeProfile?.bride?.shortName || activeProfile?.bride?.fullName || 'Cô Dâu'}
-          weddingDate={activeProfile?.ceremonies?.find((c) => c.isMain)?.date || '2026-11-28'}
-          onOpen={() => setEnvelopeDismissed(true)}
-        />
-      )}
+    <div className="min-h-screen w-full overflow-x-hidden bg-stone-900 flex flex-col items-center justify-start relative">
+      {showEnvelope &&
+        (canvas.envelopeCover?.effectType === 'curtain' ? (
+          <CurtainOpeningEffect
+            color={canvas.envelopeCover?.curtainColor || 'red'}
+            subtitle={`${activeProfile?.groom?.shortName || activeProfile?.groom?.fullName || 'Chú Rể'} & ${activeProfile?.bride?.shortName || activeProfile?.bride?.fullName || 'Cô Dâu'}`}
+            onOpen={() => setEnvelopeDismissed(true)}
+            onClose={() => router.push('/editor/studio')}
+          />
+        ) : (
+          <EnvelopeOpeningEffect
+            coverId={canvas.envelopeCover?.coverId || 'default'}
+            autoOpen={canvas.envelopeCover?.autoOpen ?? false}
+            groomName={activeProfile?.groom?.shortName || activeProfile?.groom?.fullName || 'Chú Rể'}
+            brideName={activeProfile?.bride?.shortName || activeProfile?.bride?.fullName || 'Cô Dâu'}
+            weddingDate={activeProfile?.ceremonies?.find((c) => c.isMain)?.date || '2026-11-28'}
+            onOpen={() => setEnvelopeDismissed(true)}
+            onClose={() => router.push('/editor/studio')}
+          />
+        ))}
       {/* Top Floating Control Pill */}
       <div className="fixed top-4 z-50 flex items-center gap-2 bg-stone-900/80 backdrop-blur-md px-3.5 py-2 rounded-full border border-stone-800 shadow-2xl text-white">
         <Link
@@ -263,7 +275,7 @@ export default function StudioLivePreviewPage() {
 
       {/* Main Wedding Canvas Presentation */}
       <div
-        className="relative w-full max-w-[500px] shadow-2xl my-0 sm:my-8 min-h-screen"
+        className="relative w-full max-w-[500px] overflow-x-hidden shadow-2xl my-0 sm:my-8 min-h-screen"
         style={{
           background: canvas.background,
           minHeight: `${canvas.height}px`,

@@ -27,6 +27,7 @@ import {
   Crop,
   UserCheck,
   LayoutTemplate,
+  Mail,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import { useAuth } from '@/context/AuthContext';
@@ -50,6 +51,7 @@ export default function StudioMobileBottomBar() {
     setAiDesignerModalOpen,
     promoteImageToCardBackground,
     weddingProfile,
+    canvas,
   } = useStudioStore();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -133,6 +135,19 @@ export default function StudioMobileBottomBar() {
           >
             <LayoutTemplate className="w-3.5 h-3.5 text-rose-500" />
             <span>Kho mẫu</span>
+          </button>
+
+          {/* ✉️ Bìa & Hiệu Ứng Mở Thiệp Cưới */}
+          <button
+            onClick={() => setActiveMobileSheet('envelope')}
+            className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs active:scale-95 transition-all ${
+              canvas.envelopeCover?.enabled !== false
+                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300'
+            }`}
+          >
+            <Mail className="w-3.5 h-3.5 text-amber-500" />
+            <span>Mở thiệp</span>
           </button>
 
           {/* 🧩 Tiện Ích Cưới (Lịch, Countdown, Bản đồ, QR Bank, RSVP...) */}

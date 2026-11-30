@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mail, Sparkles, Heart } from 'lucide-react';
+import { Mail, Sparkles, Heart, X } from 'lucide-react';
 
 interface Props {
   groomName?: string;
@@ -9,6 +9,7 @@ interface Props {
   guestName?: string;
   weddingDate?: string;
   onOpen?: () => void;
+  onClose?: () => void;
   primaryColor?: string; // e.g. '#8C7355' or '#590d22'
   coverId?: string; // 'default' | 'pink_clouds' | 'green_envelope' | 'white_envelope' | 'rose_garden' | 'red_garden' | 'pastel_garden' | 'blue_garden'
   autoOpen?: boolean;
@@ -129,6 +130,7 @@ export default function EnvelopeOpeningEffect({
   guestName,
   weddingDate = '28 . 12 . 2026',
   onOpen,
+  onClose,
   primaryColor = '#8C7355',
   coverId = 'default',
   autoOpen = false,
@@ -138,6 +140,18 @@ export default function EnvelopeOpeningEffect({
   const [isDismissed, setIsDismissed] = useState(false);
 
   const theme = ENVELOPE_THEMES[coverId] || ENVELOPE_THEMES.default;
+
+  // Allow Escape key to close preview when onClose is provided
+  React.useEffect(() => {
+    if (!onClose || isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, isOpen]);
 
   // Auto-open timer if enabled
   React.useEffect(() => {
@@ -184,6 +198,22 @@ export default function EnvelopeOpeningEffect({
           : 'bg-stone-950/85 backdrop-blur-md'
       }`}
     >
+      {/* Optional Direct Close Button if hosted in modal / preview */}
+      {onClose && !isOpen && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+          className="absolute top-4 right-4 sm:top-6 sm:right-6 z-[60] py-2 px-3.5 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 shadow-xl active:scale-95 transition-all flex items-center gap-1.5 text-xs font-bold pointer-events-auto cursor-pointer"
+          title="Đóng xem trước"
+        >
+          <X className="w-4 h-4 text-white" />
+          <span>Đóng xem trước</span>
+        </button>
+      )}
+
       {/* Container Envelope with 3D perspective - Portrait on mobile to fit phone screen, 4:3 on desktop */}
       <div
         className="relative w-full max-w-[340px] sm:max-w-[420px] h-[520px] max-h-[82vh] sm:h-auto sm:aspect-[4/3] flex items-center justify-center transition-all"
