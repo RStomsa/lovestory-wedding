@@ -59,6 +59,7 @@ import { resolveFontFamily } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 import { ENTRANCE_ANIMATION_OPTIONS, CONTINUOUS_ANIMATION_OPTIONS } from '@/lib/studioElementRenderHelpers';
 import { computeBackgroundHarmonySuggestions } from '@/lib/studioColorHarmony';
+import { removeImageBackgroundClient, type BgRemovalProgress } from '@/lib/clientAiBackgroundRemoval';
 import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
 import StudioFontPicker from './StudioFontPicker';
 import StudioColorPalette from './StudioColorPalette';
@@ -544,6 +545,7 @@ export default function StudioRightInspector() {
   const [stockCategoryFilter, setStockCategoryFilter] = useState('all');
   const [customUrlInput, setCustomUrlInput] = useState('');
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [bgRemovalProgress, setBgRemovalProgress] = useState<BgRemovalProgress | null>(null);
 
   const WEDDING_STOCK_PHOTOS = [
     { id: 'sample-01', title: 'Lễ đường & Váy cưới', src: '/assets/wedding/samples/sample_01.jpg', tag: 'vay-cuoi' },
@@ -631,6 +633,30 @@ export default function StudioRightInspector() {
       committedFontRef.current = selectedElement.fontFamily;
     }
   }, [selectedElement?.id]);
+
+  const handleRemoveBackground = async () => {
+    if (!selectedElement || selectedElement.type !== 'image' || !selectedElement.src) return;
+    try {
+      const cutOutDataUrl = await removeImageBackgroundClient(selectedElement.src, (p) => {
+        setBgRemovalProgress(p);
+      });
+      updateElement(
+        selectedElement.id,
+        {
+          src: cutOutDataUrl,
+          isCutout: true,
+          borderRadius: 0,
+        },
+        true
+      );
+      setGfxToast({ text: 'Tách nền AI thành công!', type: 'success' });
+      setTimeout(() => setGfxToast(null), 3000);
+    } catch {
+      alert('Không thể tách nền ảnh này. Vui lòng thử lại với ảnh rõ nét hơn!');
+    } finally {
+      setBgRemovalProgress(null);
+    }
+  };
 
   // Accordion open/close states
   const descInputRef = useRef<HTMLTextAreaElement>(null);
@@ -3004,6 +3030,23 @@ export default function StudioRightInspector() {
                       <ImageIcon className="w-3.5 h-3.5 text-rose-500" />
                       <span>Kho ảnh mẫu</span>
                     </button>
+
+                    {selectedElement.type === 'image' && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveBackground}
+                        disabled={bgRemovalProgress !== null}
+                        className="py-1.5 px-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-semibold transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
+                        title="Tách nền AI miễn phí trên trình duyệt"
+                      >
+                        {bgRemovalProgress ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-purple-600" />
+                        ) : (
+                          <Wand2 className="w-3.5 h-3.5 text-purple-500" />
+                        )}
+                        <span>{bgRemovalProgress ? `${bgRemovalProgress.percent}%` : 'Xóa phông AI'}</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Bo góc & Chế độ fit (2 columns like reference) */}
@@ -3219,24 +3262,27 @@ export default function StudioRightInspector() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => {
-                        updateElement(
-                          selectedElement.id,
-                          {
-                            isCutout: !selectedElement.isCutout,
-                            borderRadius: 16,
-                          },
-                          true
-                        );
-                      }}
+                      onClick={handleRemoveBackground}
+                      disabled={bgRemovalProgress !== null}
                       className={`flex-1 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all shadow-xs flex items-center justify-center gap-1 ${
                         selectedElement.isCutout
                           ? 'bg-rose-500 text-white'
                           : 'bg-gradient-to-r from-violet-600 to-rose-500 text-white hover:opacity-90'
                       }`}
+                      title="Tách nền chân dung bằng AI miễn phí"
                     >
-                      <Wand2 className="w-3 h-3" />
-                      <span>{selectedElement.isCutout ? 'Đã tách nền' : 'Tách nền AI'}</span>
+                      {bgRemovalProgress ? (
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-3 h-3" />
+                      )}
+                      <span>
+                        {bgRemovalProgress
+                          ? `${bgRemovalProgress.percent}%`
+                          : selectedElement.isCutout
+                          ? 'Tách lại AI'
+                          : 'Tách nền AI'}
+                      </span>
                     </button>
 
                     <button
@@ -7584,6 +7630,25 @@ export default function StudioRightInspector() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* In-Browser AI Background Removal Progress Modal */}
+      {bgRemovalProgress && (
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-white text-center select-none">
+          <div className="w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center mb-4 shadow-xl">
+            <Wand2 className="w-8 h-8 text-rose-400 animate-spin" />
+          </div>
+          <h4 className="text-base font-bold mb-1">Xóa Phông AI (Tách Nền Chân Dung)</h4>
+          <p className="text-xs text-stone-300 mb-4">{bgRemovalProgress.message || 'Đang xử lý...'}</p>
+          <div className="w-64 bg-white/20 h-2.5 rounded-full overflow-hidden mb-2 shadow-inner">
+            <div
+              className="bg-gradient-to-r from-rose-500 to-amber-400 h-full transition-all duration-300 rounded-full"
+              style={{ width: `${bgRemovalProgress.percent}%` }}
+            />
+          </div>
+          <span className="text-xs font-mono font-bold">{bgRemovalProgress.percent}%</span>
+          <span className="text-[10px] text-stone-400 mt-3">Xử lý trực tiếp trên trình duyệt WebAssembly / ONNX • 100% Miễn phí</span>
         </div>
       )}
     </aside>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -31,6 +31,12 @@ import {
   Music,
   Heart,
   Users,
+  Clock,
+  CreditCard,
+  Camera,
+  CheckCircle2,
+  RefreshCw,
+  Wand2,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import { STUDIO_FONTS, resolveFontFamily, loadCustomFontFile } from '@/lib/studioFonts';
@@ -43,6 +49,9 @@ import { WEDDING_SAMPLE_IMAGES } from '@/lib/studioUtils';
 import { VIDEO_STYLE_OPTIONS } from './StudioVideoPlayer';
 import { WEDDING_TEXT_TEMPLATES } from '@/data/weddingTextTemplates';
 import StudioPreviewModal from './StudioPreviewModal';
+import { removeImageBackgroundClient, type BgRemovalProgress } from '@/lib/clientAiBackgroundRemoval';
+import { deriveShortName } from '@/lib/weddingProfileHelpers';
+import { WeddingProfileData } from './studioTypes';
 import {
   CalendarWidgetIcon,
   CountdownWidgetIcon,
@@ -58,6 +67,24 @@ import {
   FamilyInfoWidgetIcon,
   VideoWidgetIcon,
 } from './StudioWidgetIcons';
+
+const POPULAR_BANKS = [
+  'MBBank (Quân Đội)',
+  'Vietcombank',
+  'Techcombank',
+  'VPBank',
+  'ACB',
+  'BIDV',
+  'Agribank',
+  'TPBank',
+  'Sacombank',
+  'HDBank',
+  'VIB',
+  'MSB',
+  'OCB',
+  'SHB',
+  'SeABank',
+];
 
 const CALENDAR_STYLES = [
   { id: 'heart-handdrawn', name: 'Khoanh Trái Tim', desc: 'Tim vẽ tay khoanh ngày' },
@@ -131,6 +158,151 @@ export default function StudioMobileBottomSheet() {
   const albumPhotoFileInputRef = useRef<HTMLInputElement>(null);
   const [replacingAlbumPhotoIdx, setReplacingAlbumPhotoIdx] = useState<number | null>(null);
   const selectedEl = elements.find((e) => e.id === selectedId);
+
+  // Quick Setup States
+  const [quickSetupTab, setQuickSetupTab] = useState<'info' | 'photos' | 'ai-cutout'>('info');
+  const [groomShort, setGroomShort] = useState('Bảo');
+  const [groomFull, setGroomFull] = useState('Đặng Quốc Bảo');
+  const [brideShort, setBrideShort] = useState('Vy');
+  const [brideFull, setBrideFull] = useState('Nguyễn Thảo Vy');
+  const [weddingDate, setWeddingDate] = useState('2026-11-28');
+  const [ceremonyTime, setCeremonyTime] = useState('11:00');
+  const [venueName, setVenueName] = useState('Trung tâm tiệc cưới Trống Đồng Palace');
+  const [venueAddress, setVenueAddress] = useState('489 Hoàng Quốc Việt, Cầu Giấy, Hà Nội');
+  const [groomBank, setGroomBank] = useState('MBBank (Quân Đội)');
+  const [groomAccount, setGroomAccount] = useState('');
+  const [brideBank, setBrideBank] = useState('Vietcombank');
+  const [brideAccount, setBrideAccount] = useState('');
+  const [isSuccessApplied, setIsSuccessApplied] = useState(false);
+
+  // In-Browser AI Cutout State
+  const [bgRemovalProgress, setBgRemovalProgress] = useState<BgRemovalProgress | null>(null);
+  const [cutoutSourceImg, setCutoutSourceImg] = useState<string | null>(null);
+  const [cutoutResultImg, setCutoutResultImg] = useState<string | null>(null);
+  const cutoutFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (activeMobileSheet === 'quick-setup' && weddingProfile) {
+      const mainCeremony = weddingProfile.ceremonies?.find((c) => c.isMain) || weddingProfile.ceremonies?.[0];
+      setGroomShort(weddingProfile.groom?.shortName || deriveShortName(weddingProfile.groom?.fullName || '') || 'Bảo');
+      setGroomFull(weddingProfile.groom?.fullName || 'Đặng Quốc Bảo');
+      setBrideShort(weddingProfile.bride?.shortName || deriveShortName(weddingProfile.bride?.fullName || '') || 'Vy');
+      setBrideFull(weddingProfile.bride?.fullName || 'Nguyễn Thảo Vy');
+      setWeddingDate(mainCeremony?.date || '2026-11-28');
+      setCeremonyTime(mainCeremony?.time || '11:00');
+      setVenueName(mainCeremony?.venue || 'Trung tâm tiệc cưới Trống Đồng Palace');
+      setVenueAddress(mainCeremony?.address || '489 Hoàng Quốc Việt, Cầu Giấy, Hà Nội');
+      setGroomBank(weddingProfile.groom?.bankName || 'MBBank (Quân Đội)');
+      setGroomAccount(weddingProfile.groom?.accountNo || '');
+      setBrideBank(weddingProfile.bride?.bankName || 'Vietcombank');
+      setBrideAccount(weddingProfile.bride?.accountNo || '');
+      setIsSuccessApplied(false);
+    }
+  }, [activeMobileSheet, weddingProfile]);
+
+  const handleApplyQuickSetup = () => {
+    const mainCeremony = weddingProfile.ceremonies?.find((c) => c.isMain) || weddingProfile.ceremonies?.[0] || {
+      id: 'ceremony-main',
+      name: 'Tiệc cưới',
+    };
+
+    const updatedCeremonies = (weddingProfile.ceremonies && weddingProfile.ceremonies.length > 0)
+      ? weddingProfile.ceremonies.map((c) =>
+          (c.id === mainCeremony.id || c.isMain)
+            ? {
+                ...c,
+                date: weddingDate,
+                time: ceremonyTime,
+                venue: venueName,
+                address: venueAddress,
+              }
+            : c
+        )
+      : [
+          {
+            id: 'ceremony-main',
+            name: 'Tiệc cưới',
+            isMain: true,
+            date: weddingDate,
+            time: ceremonyTime,
+            venue: venueName,
+            address: venueAddress,
+          },
+        ];
+
+    const updatedProfile: WeddingProfileData = {
+      ...weddingProfile,
+      isLinked: true,
+      profileName: `Đám cưới ${groomShort || 'Chú rể'} & ${brideShort || 'Cô dâu'}`,
+      groom: {
+        ...weddingProfile.groom,
+        fullName: groomFull,
+        shortName: groomShort || deriveShortName(groomFull) || 'Chú rể',
+        bankName: groomBank,
+        accountNo: groomAccount,
+      },
+      bride: {
+        ...weddingProfile.bride,
+        fullName: brideFull,
+        shortName: brideShort || deriveShortName(brideFull) || 'Cô dâu',
+        bankName: brideBank,
+        accountNo: brideAccount,
+      },
+      ceremonies: updatedCeremonies,
+    };
+
+    applyWeddingProfileToCanvas(updatedProfile);
+    setIsSuccessApplied(true);
+    setTimeout(() => setIsSuccessApplied(false), 2500);
+  };
+
+  const handleBgRemoveImageElement = async (imgId: string, currentSrc: string) => {
+    try {
+      const cutOutDataUrl = await removeImageBackgroundClient(currentSrc, (p) => {
+        setBgRemovalProgress(p);
+      });
+      updateElement(imgId, { src: cutOutDataUrl, isCutout: true, borderRadius: 0 }, true);
+    } catch {
+      alert('Không thể tách nền ảnh này. Vui lòng thử lại với ảnh rõ nét hơn!');
+    } finally {
+      setBgRemovalProgress(null);
+    }
+  };
+
+  const handleRunCutoutStudio = async () => {
+    if (!cutoutSourceImg) return;
+    try {
+      const cutOutDataUrl = await removeImageBackgroundClient(cutoutSourceImg, (p) => {
+        setBgRemovalProgress(p);
+      });
+      setCutoutResultImg(cutOutDataUrl);
+    } catch {
+      alert('Không thể tách nền ảnh này. Vui lòng thử lại với ảnh rõ nét hơn!');
+    } finally {
+      setBgRemovalProgress(null);
+    }
+  };
+
+  const handleInsertCutoutToCanvas = () => {
+    if (!cutoutResultImg) return;
+    const canvasNode = document.getElementById('studio-main-canvas');
+    const scrollContainer = canvasNode?.parentElement?.parentElement;
+    const currentY = scrollContainer?.scrollTop ? Math.round(scrollContainer.scrollTop + 180) : 300;
+    addElement({
+      type: 'image',
+      x: 60,
+      y: currentY,
+      width: 380,
+      height: 480,
+      rotation: 0,
+      opacity: 1,
+      src: cutoutResultImg,
+      borderRadius: 0,
+      isCutout: true,
+      objectFit: 'contain',
+    });
+    close();
+  };
 
   const getWidgetTitle = (wType?: string): string => {
     switch (wType) {
@@ -271,7 +443,9 @@ export default function StudioMobileBottomSheet() {
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          className="relative pointer-events-auto w-full bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 flex flex-col max-h-[54vh] overflow-hidden safe-area-bottom select-none"
+          className={`relative pointer-events-auto w-full bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 flex flex-col ${
+            activeMobileSheet === 'quick-setup' ? 'max-h-[85vh]' : 'max-h-[54vh]'
+          } overflow-hidden safe-area-bottom select-none`}
         >
           {/* Grab Bar */}
           <div className="w-10 h-1 bg-stone-300 dark:bg-stone-700 rounded-full mx-auto my-2 shrink-0" />
@@ -279,6 +453,7 @@ export default function StudioMobileBottomSheet() {
           {/* Sheet Header */}
           <div className="flex items-center justify-between px-4 pb-2.5 border-b border-stone-100 dark:border-stone-800 shrink-0">
             <h3 className="font-bold text-sm text-stone-900 dark:text-white capitalize">
+              {activeMobileSheet === 'quick-setup' && '⚡ Thay Nhanh Thiệp Cưới (1-Chạm)'}
               {activeMobileSheet === 'crop' && 'Căn chỉnh ảnh trong khung'}
               {activeMobileSheet === 'edit-text' && 'Chỉnh sửa nội dung chữ'}
               {activeMobileSheet === 'font' && 'Chọn phông chữ đám cưới'}
@@ -302,7 +477,478 @@ export default function StudioMobileBottomSheet() {
           </div>
 
           {/* Sheet Body with Scroll */}
-          <div className="p-4 overflow-y-auto max-h-[44vh] space-y-4 text-xs text-stone-800 dark:text-stone-200">
+          <div
+            className={`p-4 overflow-y-auto ${
+              activeMobileSheet === 'quick-setup' ? 'max-h-[75vh]' : 'max-h-[44vh]'
+            } space-y-4 text-xs text-stone-800 dark:text-stone-200`}
+          >
+            {/* =========================================================================
+                EXPRESS WEDDING SETUP (THAY NHANH THÔNG TIN & ẢNH 1-CHẠM TRÊN MOBILE)
+            ========================================================================= */}
+            {activeMobileSheet === 'quick-setup' && (
+              <div className="space-y-4">
+                {/* 3 Navigation Tabs */}
+                <div className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700">
+                  <button
+                    type="button"
+                    onClick={() => setQuickSetupTab('info')}
+                    className={`py-2 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition-all ${
+                      quickSetupTab === 'info'
+                        ? 'bg-white dark:bg-stone-900 text-rose-600 shadow-xs'
+                        : 'text-stone-600 dark:text-stone-400'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+                    <span>Thông tin</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickSetupTab('photos')}
+                    className={`py-2 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition-all ${
+                      quickSetupTab === 'photos'
+                        ? 'bg-white dark:bg-stone-900 text-rose-600 shadow-xs'
+                        : 'text-stone-600 dark:text-stone-400'
+                    }`}
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Đổi ảnh ({imageElements.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickSetupTab('ai-cutout')}
+                    className={`py-2 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition-all ${
+                      quickSetupTab === 'ai-cutout'
+                        ? 'bg-white dark:bg-stone-900 text-rose-600 shadow-xs'
+                        : 'text-stone-600 dark:text-stone-400'
+                    }`}
+                  >
+                    <Wand2 className="w-3.5 h-3.5 text-purple-500" />
+                    <span>Tách nền AI</span>
+                  </button>
+                </div>
+
+                {/* TAB 1: THAY NHANH THÔNG TIN CƯỚI */}
+                {quickSetupTab === 'info' && (
+                  <div className="space-y-3.5">
+                    {/* Notice Banner */}
+                    <div className="p-3 bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/40 dark:to-amber-950/30 border border-rose-200 dark:border-rose-800/80 rounded-2xl flex items-start gap-2.5">
+                      <Sparkles className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                      <div className="text-[11px] leading-relaxed text-stone-700 dark:text-stone-300">
+                        <span className="font-bold text-rose-600 dark:text-rose-400 block mb-0.5">
+                          Tự động đồng bộ toàn bộ thiệp cưới
+                        </span>
+                        Chỉ cần điền 1 lần, hệ thống sẽ tự động cập nhật tên cô dâu chú rể, ngày cưới, lịch cưới, đếm ngược, địa chỉ và mã QR trên toàn bộ mẫu thiệp!
+                      </div>
+                    </div>
+
+                    {/* Section: Cô Dâu & Chú Rể */}
+                    <div className="p-3 bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 rounded-2xl space-y-2.5">
+                      <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                        1. Tên Cô Dâu &amp; Chú Rể
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Tên gọi Chú rể
+                          </label>
+                          <input
+                            type="text"
+                            value={groomShort}
+                            onChange={(e) => setGroomShort(e.target.value)}
+                            placeholder="VD: Bảo"
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-bold text-rose-600 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Tên gọi Cô dâu
+                          </label>
+                          <input
+                            type="text"
+                            value={brideShort}
+                            onChange={(e) => setBrideShort(e.target.value)}
+                            placeholder="VD: Vy"
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-bold text-rose-600 outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Họ &amp; Tên đầy đủ Chú rể
+                          </label>
+                          <input
+                            type="text"
+                            value={groomFull}
+                            onChange={(e) => setGroomFull(e.target.value)}
+                            placeholder="VD: Đặng Quốc Bảo"
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Họ &amp; Tên đầy đủ Cô dâu
+                          </label>
+                          <input
+                            type="text"
+                            value={brideFull}
+                            onChange={(e) => setBrideFull(e.target.value)}
+                            placeholder="VD: Nguyễn Thảo Vy"
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Section: Thời gian & Địa điểm */}
+                    <div className="p-3 bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 rounded-2xl space-y-2.5">
+                      <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                        2. Ngày Giờ &amp; Địa Điểm Tổ Chức
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Ngày cưới (Dương lịch)
+                          </label>
+                          <input
+                            type="date"
+                            value={weddingDate}
+                            onChange={(e) => setWeddingDate(e.target.value)}
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono font-bold text-rose-600 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                            Giờ cử hành hôn lễ
+                          </label>
+                          <input
+                            type="time"
+                            value={ceremonyTime}
+                            onChange={(e) => setCeremonyTime(e.target.value)}
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs font-mono font-bold text-stone-800 dark:text-stone-200 outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                          Tên địa điểm / Trung tâm tiệc cưới / Tư gia
+                        </label>
+                        <input
+                          type="text"
+                          value={venueName}
+                          onChange={(e) => setVenueName(e.target.value)}
+                          placeholder="VD: Trung tâm tiệc cưới Trống Đồng Palace"
+                          className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-stone-500 block mb-1">
+                          Địa chỉ sảnh tiệc / nhà riêng
+                        </label>
+                        <input
+                          type="text"
+                          value={venueAddress}
+                          onChange={(e) => setVenueAddress(e.target.value)}
+                          placeholder="VD: 489 Hoàng Quốc Việt, Cầu Giấy, Hà Nội"
+                          className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-2 text-xs outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Section: Mừng cưới VietQR */}
+                    <div className="p-3 bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 rounded-2xl space-y-2.5">
+                      <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block">
+                        3. Tài Khoản Mừng Cưới &amp; Mã QR VietQR
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-semibold text-stone-500 block mb-0.5">
+                            Ngân hàng Chú rể
+                          </label>
+                          <select
+                            value={groomBank}
+                            onChange={(e) => setGroomBank(e.target.value)}
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-1.5 text-xs outline-none"
+                          >
+                            {POPULAR_BANKS.map((b) => (
+                              <option key={b} value={b}>
+                                {b}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={groomAccount}
+                            onChange={(e) => setGroomAccount(e.target.value)}
+                            placeholder="Số tài khoản Chú rể"
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-1.5 text-xs font-mono mt-1 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-stone-500 block mb-0.5">
+                            Ngân hàng Cô dâu
+                          </label>
+                          <select
+                            value={brideBank}
+                            onChange={(e) => setBrideBank(e.target.value)}
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-1.5 text-xs outline-none"
+                          >
+                            {POPULAR_BANKS.map((b) => (
+                              <option key={b} value={b}>
+                                {b}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={brideAccount}
+                            onChange={(e) => setBrideAccount(e.target.value)}
+                            placeholder="Số tài khoản Cô dâu"
+                            className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl p-1.5 text-xs font-mono mt-1 outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* BIG APPLY BUTTON */}
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={handleApplyQuickSetup}
+                        className={`w-full py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-98 ${
+                          isSuccessApplied
+                            ? 'bg-emerald-600 text-white shadow-emerald-600/30'
+                            : 'bg-gradient-to-r from-rose-600 via-pink-600 to-amber-500 text-white shadow-rose-600/30'
+                        }`}
+                      >
+                        {isSuccessApplied ? (
+                          <>
+                            <CheckCircle2 className="w-5 h-5 text-emerald-200 animate-bounce" />
+                            <span>✓ Đã Cập Nhật Toàn Bộ Thiệp Cưới Thành Công!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-5 h-5 text-amber-200" />
+                            <span>⚡ ÁP DỤNG ĐỒNG LOẠT VÀO THIỆP CƯỚI (1-CHẠM)</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: THAY TOÀN BỘ ẢNH TRÊN THIỆP */}
+                {quickSetupTab === 'photos' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-stone-800 dark:text-stone-200">
+                        Danh sách {imageElements.length} ảnh trên mẫu thiệp
+                      </span>
+                      <span className="text-[10px] text-stone-500">Chạm để thay ảnh ngay</span>
+                    </div>
+
+                    {imageElements.length === 0 ? (
+                      <div className="p-6 text-center text-stone-400 bg-stone-50 dark:bg-stone-800 rounded-2xl">
+                        Mẫu thiệp này chưa có ảnh nào. Bạn có thể bấm Thêm để tải ảnh lên!
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {imageElements.map((imgEl, idx) => (
+                          <div
+                            key={imgEl.id}
+                            className="p-2.5 bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 rounded-2xl flex items-center gap-3 shadow-2xs"
+                          >
+                            {/* Thumbnail */}
+                            <div className="w-16 h-16 rounded-xl overflow-hidden bg-stone-200 shrink-0 border border-stone-300 dark:border-stone-600 relative">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={imgEl.src} alt={`photo-${idx}`} className="w-full h-full object-cover" />
+                              <span className="absolute bottom-1 left-1 text-[9px] font-mono font-bold bg-black/70 text-white px-1.5 py-0.5 rounded">
+                                #{idx + 1}
+                              </span>
+                            </div>
+
+                            {/* Info & Actions */}
+                            <div className="flex-1 min-w-0">
+                              <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block truncate mb-0.5">
+                                {idx === 0 && imgEl.y < 350 ? 'Ảnh bìa thiệp chính' : `Ảnh thiệp #${idx + 1}`}
+                              </span>
+                              <span className="text-[10px] text-stone-500 font-mono block mb-2">
+                                {imgEl.width} × {imgEl.height} px {imgEl.isCutout ? '• Đã xóa phông' : ''}
+                              </span>
+
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {/* Replace Photo Input */}
+                                <label className="py-1 px-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-bold text-[11px] border border-blue-200 dark:border-blue-800 flex items-center gap-1 cursor-pointer active:scale-95 transition-all">
+                                  <Camera className="w-3 h-3" />
+                                  <span>Đổi ảnh</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      const reader = new FileReader();
+                                      reader.onload = () => {
+                                        updateElement(imgEl.id, { src: reader.result as string }, true);
+                                      };
+                                      reader.readAsDataURL(file);
+                                      e.target.value = '';
+                                    }}
+                                  />
+                                </label>
+
+                                {/* AI Background Removal Button */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (imgEl.src) handleBgRemoveImageElement(imgEl.id, imgEl.src);
+                                  }}
+                                  className="py-1 px-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold text-[11px] border border-purple-200 dark:border-purple-800 flex items-center gap-1 active:scale-95 transition-all"
+                                >
+                                  <Wand2 className="w-3 h-3 text-purple-500" />
+                                  <span>Xóa phông AI</span>
+                                </button>
+
+                                {/* Crop / Pan */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    selectElement(imgEl.id);
+                                    setCroppingElementId(imgEl.id);
+                                    close();
+                                  }}
+                                  className="py-1 px-2 rounded-xl bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 text-[11px] font-medium active:scale-95"
+                                >
+                                  Căn khung
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 3: XÓA PHÔNG AI SIÊU TỐC (AI CUTOUT STUDIO) */}
+                {quickSetupTab === 'ai-cutout' && (
+                  <div className="space-y-3.5">
+                    <div className="p-3 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-2xl flex items-start gap-2.5">
+                      <Wand2 className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+                      <div className="text-[11px] text-stone-700 dark:text-stone-300 leading-relaxed">
+                        <span className="font-bold text-purple-700 dark:text-purple-300 block mb-0.5">
+                          Tách nền ảnh cưới bằng AI trực tiếp trên máy
+                        </span>
+                        Xóa sạch phông nền xung quanh cô dâu chú rể, tạo ảnh trong suốt (PNG) để ghép vào thiệp cưới chuẩn phong cách tạp chí cao cấp.
+                      </div>
+                    </div>
+
+                    {/* Source Photo Input */}
+                    {!cutoutSourceImg ? (
+                      <label className="border-2 border-dashed border-stone-300 dark:border-stone-700 rounded-3xl p-8 flex flex-col items-center justify-center gap-2 cursor-pointer bg-stone-50 dark:bg-stone-800/50 hover:bg-stone-100 transition-colors">
+                        <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-950 flex items-center justify-center text-purple-600 mb-1 shadow-xs">
+                          <Camera className="w-6 h-6" />
+                        </div>
+                        <span className="font-bold text-xs text-stone-800 dark:text-stone-200">
+                          Chọn ảnh từ thư viện điện thoại
+                        </span>
+                        <span className="text-[10px] text-stone-400">Hỗ trợ JPG, PNG, WEBP</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          ref={cutoutFileInputRef}
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              setCutoutSourceImg(reader.result as string);
+                              setCutoutResultImg(null);
+                            };
+                            reader.readAsDataURL(file);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-2">
+                          {/* Original Photo */}
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold text-stone-500 block">Ảnh gốc</span>
+                            <div className="aspect-[3/4] rounded-2xl overflow-hidden bg-stone-200 border border-stone-300 relative">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={cutoutSourceImg} alt="original" className="w-full h-full object-cover" />
+                            </div>
+                          </div>
+
+                          {/* Result Photo */}
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold text-purple-600 block">
+                              {cutoutResultImg ? '✓ Đã bóc nền' : 'Kết quả sau khi tách'}
+                            </span>
+                            <div className="aspect-[3/4] rounded-2xl overflow-hidden bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:12px_12px] bg-stone-100 dark:bg-stone-800 border-2 border-dashed border-purple-300 dark:border-purple-800 flex items-center justify-center relative">
+                              {cutoutResultImg ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img src={cutoutResultImg} alt="cutout" className="w-full h-full object-contain p-2" />
+                              ) : (
+                                <span className="text-[10px] text-stone-400 text-center px-2">
+                                  Bấm nút dưới để bắt đầu tách nền
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        {!cutoutResultImg ? (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setCutoutSourceImg(null)}
+                              className="py-2.5 px-3 rounded-xl bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 font-bold text-xs active:scale-95"
+                            >
+                              Chọn ảnh khác
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleRunCutoutStudio}
+                              className="flex-1 py-2.5 px-4 rounded-xl bg-purple-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/30 active:scale-95"
+                            >
+                              <Wand2 className="w-4 h-4 text-purple-200" />
+                              <span>Bắt Đầu Xóa Phông AI (Miễn Phí)</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            <button
+                              type="button"
+                              onClick={handleInsertCutoutToCanvas}
+                              className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/30 active:scale-95"
+                            >
+                              <Plus className="w-4 h-4" />
+                              <span>Đưa Ảnh Chân Dung Này Vào Thiệp Cưới</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCutoutSourceImg(null);
+                                setCutoutResultImg(null);
+                              }}
+                              className="w-full py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 font-medium text-xs text-center"
+                            >
+                              Tách ảnh khác
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {/* =========================================================================
                 0. IN-FRAME IMAGE CROP / PAN SHEET (MOBILE FIRST)
             ========================================================================= */}
@@ -2990,6 +3636,25 @@ export default function StudioMobileBottomSheet() {
             )}
           </div>
         </motion.div>
+
+        {/* In-Browser AI Background Removal Progress Modal */}
+        {bgRemovalProgress && (
+          <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-white text-center pointer-events-auto select-none">
+            <div className="w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center mb-4 shadow-xl">
+              <Wand2 className="w-8 h-8 text-rose-400 animate-spin" />
+            </div>
+            <h4 className="text-base font-bold mb-1">Xóa Phông AI (Tách Nền)</h4>
+            <p className="text-xs text-stone-300 mb-4">{bgRemovalProgress.message || 'Đang xử lý...'}</p>
+            <div className="w-64 bg-white/20 h-2.5 rounded-full overflow-hidden mb-2 shadow-inner">
+              <div
+                className="bg-gradient-to-r from-rose-500 to-amber-400 h-full transition-all duration-300 rounded-full"
+                style={{ width: `${bgRemovalProgress.percent}%` }}
+              />
+            </div>
+            <span className="text-xs font-mono font-bold">{bgRemovalProgress.percent}%</span>
+            <span className="text-[10px] text-stone-400 mt-3">Xử lý trực tiếp trên máy của bạn • 100% Miễn phí</span>
+          </div>
+        )}
       </div>
     </AnimatePresence>
   );

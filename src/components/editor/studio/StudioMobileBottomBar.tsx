@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Plus,
   Image as ImageIcon,
@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import { useAuth } from '@/context/AuthContext';
+import { removeImageBackgroundClient, type BgRemovalProgress } from '@/lib/clientAiBackgroundRemoval';
 
 export default function StudioMobileBottomBar() {
   const { isAdmin } = useAuth();
@@ -52,6 +53,21 @@ export default function StudioMobileBottomBar() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const selectedEl = elements.find((e) => e.id === selectedId);
+  const [bgRemovalProgress, setBgRemovalProgress] = useState<BgRemovalProgress | null>(null);
+
+  const handleRemoveBackground = async () => {
+    if (!selectedEl || selectedEl.type !== 'image' || !selectedEl.src) return;
+    try {
+      const cutOutDataUrl = await removeImageBackgroundClient(selectedEl.src, (p) => {
+        setBgRemovalProgress(p);
+      });
+      updateElement(selectedEl.id, { src: cutOutDataUrl, isCutout: true, borderRadius: 0 }, true);
+    } catch {
+      alert('Không thể tách nền ảnh này. Vui lòng thử lại với ảnh rõ nét hơn!');
+    } finally {
+      setBgRemovalProgress(null);
+    }
+  };
 
   const handleMobilePhotoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -100,10 +116,19 @@ export default function StudioMobileBottomBar() {
       ========================================================================= */}
       {!selectedEl ? (
         <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar">
+          {/* ⚡ Express Wedding Customizer (Thay nhanh thông tin & ảnh 1-chạm) */}
+          <button
+            onClick={() => setActiveMobileSheet('quick-setup')}
+            className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gradient-to-r from-rose-600 via-pink-600 to-amber-500 text-white font-bold text-xs shadow-md shadow-rose-500/25 active:scale-95 transition-all"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-200 animate-pulse" />
+            <span>Thay nhanh thiệp</span>
+          </button>
+
           {/* Big Add Button */}
           <button
             onClick={() => setActiveMobileSheet('add')}
-            className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 text-white font-bold text-xs shadow-md shadow-rose-500/20 active:scale-95 transition-transform"
+            className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-stone-900 text-white font-bold text-xs shadow-md active:scale-95 transition-transform"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Thêm</span>
@@ -304,18 +329,13 @@ export default function StudioMobileBottomBar() {
                 </button>
 
                 <button
-                  onClick={() => {
-                    updateElement(
-                      selectedEl.id,
-                      { isCutout: !selectedEl.isCutout, borderRadius: 16 },
-                      true
-                    );
-                    alert('✨ Đã áp dụng hiệu ứng tách nền AI!');
-                  }}
-                  className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold active:scale-95"
+                  onClick={handleRemoveBackground}
+                  disabled={bgRemovalProgress !== null}
+                  className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-xs font-semibold active:scale-95"
+                  title="Xóa phông AI miễn phí"
                 >
-                  <Wand2 className="w-3.5 h-3.5 text-rose-500" />
-                  <span>Tách nền</span>
+                  <Wand2 className="w-3.5 h-3.5 text-purple-500" />
+                  <span>Xóa phông AI</span>
                 </button>
 
                 <button
@@ -470,6 +490,25 @@ export default function StudioMobileBottomBar() {
             <Check className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Xong</span>
           </button>
+        </div>
+      )}
+
+      {/* In-Browser AI Background Removal Progress Modal */}
+      {bgRemovalProgress && (
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-white text-center animate-in fade-in select-none">
+          <div className="w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center mb-4 shadow-xl">
+            <Wand2 className="w-8 h-8 text-rose-400 animate-spin" />
+          </div>
+          <h4 className="text-base font-bold mb-1">Xóa Phông AI (Tách Nền)</h4>
+          <p className="text-xs text-stone-300 mb-4">{bgRemovalProgress.message || 'Đang xử lý...'}</p>
+          <div className="w-64 bg-white/20 h-2.5 rounded-full overflow-hidden mb-2 shadow-inner">
+            <div
+              className="bg-gradient-to-r from-rose-500 to-amber-400 h-full transition-all duration-300 rounded-full"
+              style={{ width: `${bgRemovalProgress.percent}%` }}
+            />
+          </div>
+          <span className="text-xs font-mono font-bold">{bgRemovalProgress.percent}%</span>
+          <span className="text-[10px] text-stone-400 mt-3">Xử lý trực tiếp trên máy của bạn • 100% Miễn phí</span>
         </div>
       )}
     </div>
