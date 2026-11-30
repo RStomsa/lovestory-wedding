@@ -26,6 +26,7 @@ import {
   Eye,
   Crop,
   UserCheck,
+  LayoutTemplate,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import { useAuth } from '@/context/AuthContext';
@@ -125,22 +126,58 @@ export default function StudioMobileBottomBar() {
             <span>Thay nhanh thiệp</span>
           </button>
 
-          {/* Big Add Button */}
+          {/* 🎨 Kho Mẫu Thiệp Cưới (Duyệt & Đổi Mẫu Khác Trực Tiếp) */}
           <button
-            onClick={() => setActiveMobileSheet('add')}
-            className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-stone-900 text-white font-bold text-xs shadow-md active:scale-95 transition-transform"
+            onClick={() => setActiveMobileSheet('templates')}
+            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold text-xs active:scale-95 transition-all"
           >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Thêm</span>
+            <LayoutTemplate className="w-3.5 h-3.5 text-rose-500" />
+            <span>Kho mẫu</span>
           </button>
 
-          {/* Quick Photo Replacement Drawer */}
+          {/* 🧩 Tiện Ích Cưới (Lịch, Countdown, Bản đồ, QR Bank, RSVP...) */}
+          <button
+            onClick={() => setActiveMobileSheet('add-widget')}
+            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold text-xs active:scale-95 transition-all"
+          >
+            <Calendar className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Tiện ích</span>
+          </button>
+
+          {/* ✨ Đồ Họa & Sticker (Hoa lá, Chữ Hỷ, Khung...) */}
+          <button
+            onClick={() => setActiveMobileSheet('add-graphic')}
+            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-bold text-xs active:scale-95 transition-all"
+          >
+            <Palette className="w-3.5 h-3.5 text-purple-500" />
+            <span>Đồ họa</span>
+          </button>
+
+          {/* 🖼️ Quick Photo Replacement Drawer */}
           <button
             onClick={() => setActiveMobileSheet('photos')}
-            className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs hover:bg-stone-200 active:scale-95 transition-all"
+            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold text-xs active:scale-95 transition-all"
           >
             <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
             <span>Thay ảnh</span>
+          </button>
+
+          {/* ✍️ Add Text */}
+          <button
+            onClick={() => setActiveMobileSheet('add-text')}
+            className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs hover:bg-stone-200 active:scale-95 transition-all"
+          >
+            <Type className="w-3.5 h-3.5 text-amber-600" />
+            <span>Văn bản</span>
+          </button>
+
+          {/* + Big Add Button (Tất cả thành phần) */}
+          <button
+            onClick={() => setActiveMobileSheet('add')}
+            className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-900 text-white font-medium text-xs shadow-xs active:scale-95 transition-transform"
+          >
+            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Thêm khác</span>
           </button>
 
           {/* Wedding Profile Quick Fill */}
@@ -167,33 +204,6 @@ export default function StudioMobileBottomBar() {
             </button>
           )}
 
-          {/* Add Text */}
-          <button
-            onClick={() => setActiveMobileSheet('add-text')}
-            className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs hover:bg-stone-200 active:scale-95 transition-all"
-          >
-            <Type className="w-3.5 h-3.5 text-amber-600" />
-            <span>Văn bản</span>
-          </button>
-
-          {/* Add Graphic */}
-          <button
-            onClick={() => setActiveMobileSheet('add-graphic')}
-            className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs hover:bg-stone-200 active:scale-95 transition-all"
-          >
-            <Palette className="w-3.5 h-3.5 text-purple-500" />
-            <span>Đồ họa</span>
-          </button>
-
-          {/* Add Widget */}
-          <button
-            onClick={() => setActiveMobileSheet('add-widget')}
-            className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs hover:bg-stone-200 active:scale-95 transition-all"
-          >
-            <Calendar className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Tiện ích</span>
-          </button>
-
           {/* Falling Effects */}
           <button
             onClick={() => setActiveMobileSheet('effects')}
@@ -215,9 +225,9 @@ export default function StudioMobileBottomBar() {
           {/* Live Guest Preview */}
           <button
             onClick={() => setActiveMobileSheet('preview')}
-            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-900 text-white font-bold text-xs active:scale-95 transition-all shadow-xs"
+            className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs active:scale-95 transition-all shadow-xs"
           >
-            <Eye className="w-3.5 h-3.5 text-rose-400" />
+            <Eye className="w-3.5 h-3.5" />
             <span>Xem trước</span>
           </button>
         </div>

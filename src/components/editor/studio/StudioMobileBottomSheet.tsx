@@ -37,11 +37,18 @@ import {
   CheckCircle2,
   RefreshCw,
   Wand2,
+  Search,
+  LayoutTemplate,
+  Eye,
+  Flame,
+  FolderOpen,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import { STUDIO_FONTS, resolveFontFamily, loadCustomFontFile } from '@/lib/studioFonts';
 import { ENTRANCE_ANIMATION_OPTIONS, CONTINUOUS_ANIMATION_OPTIONS } from '@/lib/studioElementRenderHelpers';
 import { GRAPHICS_CATALOG } from '@/data/graphicsCatalog';
+import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
+import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 import StudioColorPalette from './StudioColorPalette';
 import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
 import { ALBUM_LAYOUT_OPTIONS, ALBUM_PHOTO_EFFECT_OPTIONS } from './StudioAlbumGallery';
@@ -152,6 +159,9 @@ export default function StudioMobileBottomSheet() {
     setFallingEffect,
     triggerPreviewAnim,
     setCroppingElementId,
+    loadTemplateData,
+    currentTemplateSlug,
+    setCurrentTemplateSlug,
   } = useStudioStore();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -160,7 +170,7 @@ export default function StudioMobileBottomSheet() {
   const selectedEl = elements.find((e) => e.id === selectedId);
 
   // Quick Setup States
-  const [quickSetupTab, setQuickSetupTab] = useState<'info' | 'photos' | 'ai-cutout'>('info');
+  const [quickSetupTab, setQuickSetupTab] = useState<'info' | 'photos' | 'ai-cutout' | 'templates'>('info');
   const [groomShort, setGroomShort] = useState('Bảo');
   const [groomFull, setGroomFull] = useState('Đặng Quốc Bảo');
   const [brideShort, setBrideShort] = useState('Vy');
@@ -174,6 +184,38 @@ export default function StudioMobileBottomSheet() {
   const [brideBank, setBrideBank] = useState('Vietcombank');
   const [brideAccount, setBrideAccount] = useState('');
   const [isSuccessApplied, setIsSuccessApplied] = useState(false);
+
+  // Applied Change Summary State
+  interface AppliedChangeSummary {
+    groomShort: string;
+    groomFull: string;
+    brideShort: string;
+    brideFull: string;
+    weddingDate: string;
+    ceremonyTime: string;
+    venueName: string;
+    venueAddress: string;
+    groomBank: string;
+    groomAccount: string;
+    brideBank: string;
+    brideAccount: string;
+    textUpdatedCount: number;
+    syncedWidgets: string[];
+  }
+  const [appliedChangeSummary, setAppliedChangeSummary] = useState<AppliedChangeSummary | null>(null);
+
+  // Market Templates State (Mobile Template Selector)
+  const [marketTemplates, setMarketTemplates] = useState<any[]>([]);
+  const [loadingTemplateSlug, setLoadingTemplateSlug] = useState<string | null>(null);
+  const [templateSearch, setTemplateSearch] = useState('');
+  const [templateCategory, setTemplateCategory] = useState<'all' | 'free' | 'vip' | 'modern' | 'minimal' | 'royal'>('all');
+  const [templateSuccessToast, setTemplateSuccessToast] = useState<string | null>(null);
+
+  // Widget & Graphic Search & Filter
+  const [widgetSearch, setWidgetSearch] = useState('');
+  const [widgetCategory, setWidgetCategory] = useState<'all' | 'popular' | 'interaction' | 'info'>('all');
+  const [graphicSearch, setGraphicSearch] = useState('');
+  const [graphicCategory, setGraphicCategory] = useState<'all' | 'wedding' | 'viet' | 'floral' | 'frames'>('all');
 
   // In-Browser AI Cutout State
   const [bgRemovalProgress, setBgRemovalProgress] = useState<BgRemovalProgress | null>(null);
@@ -251,9 +293,151 @@ export default function StudioMobileBottomSheet() {
       ceremonies: updatedCeremonies,
     };
 
+    // Calculate updated counts and synced widgets
+    const textElements = elements.filter((e) => e.type === 'text');
+    const widgetElements = elements.filter((e) => e.type === 'widget' && e.widgetType);
+    const syncedWidgetNames = widgetElements.map((w) => {
+      switch (w.widgetType) {
+        case 'calendar': return 'Lịch cưới';
+        case 'countdown': return 'Đếm ngược';
+        case 'map': return 'Bản đồ tiệc cưới';
+        case 'giftbox': return 'Mừng cưới VietQR';
+        case 'rsvp': return 'Form RSVP';
+        case 'wishes': return 'Sổ lưu bút';
+        case 'music_player': return 'Đĩa than phát nhạc';
+        case 'family_info': return 'Gia đình 2 bên';
+        default: return w.widgetType || 'Tiện ích';
+      }
+    });
+    const uniqueWidgetNames = Array.from(new Set(syncedWidgetNames));
+
     applyWeddingProfileToCanvas(updatedProfile);
     setIsSuccessApplied(true);
-    setTimeout(() => setIsSuccessApplied(false), 2500);
+    setTimeout(() => setIsSuccessApplied(false), 3000);
+
+    // Set the comprehensive change summary for the report dialog
+    setAppliedChangeSummary({
+      groomShort: groomShort || 'Chú rể',
+      groomFull,
+      brideShort: brideShort || 'Cô dâu',
+      brideFull,
+      weddingDate,
+      ceremonyTime,
+      venueName,
+      venueAddress,
+      groomBank,
+      groomAccount,
+      brideBank,
+      brideAccount,
+      textUpdatedCount: Math.max(1, textElements.length),
+      syncedWidgets: uniqueWidgetNames,
+    });
+  };
+
+  useEffect(() => {
+    if (activeMobileSheet === 'templates' || quickSetupTab === 'templates') {
+      const fetchTemplates = async () => {
+        try {
+          const res = await fetch(`/api/templates/studio?t=${Date.now()}`, { cache: 'no-store' });
+          const data = await res.json();
+          if (data.success) {
+            const combined = [
+              ...(Array.isArray(data.curated) ? data.curated : []),
+              ...(Array.isArray(data.catalog) ? data.catalog : []),
+            ];
+            const unique = combined.filter(
+              (item, idx, self) =>
+                idx === self.findIndex((t) => (t.slug || t.id) === (item.slug || item.id))
+            );
+            if (unique.length > 0) {
+              setMarketTemplates(unique);
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to fetch mobile market templates:', e);
+        }
+      };
+      void fetchTemplates();
+    }
+  }, [activeMobileSheet, quickSetupTab]);
+
+  const isMatchTemplateSlug = (currentSlug: string | null | undefined, targetSlug: string | null | undefined) => {
+    if (!currentSlug || !targetSlug) return false;
+    const c = currentSlug.toLowerCase().trim();
+    const t = targetSlug.toLowerCase().trim();
+    if (c === t) return true;
+    const pairs: [string, string][] = [
+      ['envelope-chamomile', 'thiep-cuoi-44'],
+      ['envelope-chamomile', 'tpl-44'],
+      ['envelope-chamomile', 'tpl-wedding-03'],
+      ['our-love-begins', 'thiep-cuoi-61'],
+      ['our-love-begins', 'tpl-61'],
+      ['our-love-begins', 'tpl-wedding-01'],
+      ['our-love-story-rose', 'thiep-cuoi-39'],
+      ['our-love-story-rose', 'tpl-39'],
+      ['our-love-story-rose', 'tpl-wedding-02'],
+      ['save-the-date-cream-gold', 'thiep-cuoi-165'],
+      ['thiep-cuoi-hoang-gia', 'thiep-cuoi-165'],
+      ['c165', 'thiep-cuoi-165'],
+      ['tpl-165', 'thiep-cuoi-165'],
+    ];
+    return pairs.some(([p1, p2]) => (c === p1 && t === p2) || (c === p2 && t === p1));
+  };
+
+  const handleApplyTemplateMobile = async (slug: string, title?: string, fallbackPreset?: any) => {
+    const tName = title || fallbackPreset?.name || slug;
+    setLoadingTemplateSlug(slug);
+    try {
+      const res = await fetch(`/api/templates/studio?slug=${encodeURIComponent(slug)}`);
+      const data = await res.json();
+      const loadedElements =
+        data.success && data.preset && Array.isArray(data.preset.elements) && data.preset.elements.length > 0
+          ? data.preset.elements
+          : fallbackPreset?.elements;
+      const loadedConfig =
+        data.success && data.preset?.config ? data.preset.config : fallbackPreset?.config;
+      const loadedName = data.success && data.preset?.name ? data.preset.name : tName;
+
+      if (loadedElements && loadedElements.length > 0) {
+        loadTemplateData(loadedElements, loadedConfig, loadedName, slug);
+        setCurrentTemplateSlug(slug);
+
+        if (typeof window !== 'undefined') {
+          const newUrl = `${window.location.pathname}?template=${encodeURIComponent(slug)}`;
+          window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+        }
+
+        if (weddingProfile) {
+          setTimeout(() => {
+            applyWeddingProfileToCanvas(weddingProfile);
+          }, 120);
+        }
+
+        setTemplateSuccessToast(`Đã áp dụng mẫu "${loadedName}" thành công!`);
+        setTimeout(() => setTemplateSuccessToast(null), 3000);
+        close();
+      } else {
+        alert('Không thể nạp dữ liệu chi tiết của mẫu này.');
+      }
+    } catch (err) {
+      console.error('Lỗi khi nạp mẫu studio:', err);
+      if (fallbackPreset && fallbackPreset.elements) {
+        loadTemplateData(fallbackPreset.elements, fallbackPreset.config, tName, slug);
+        setCurrentTemplateSlug(slug);
+        if (weddingProfile) {
+          setTimeout(() => {
+            applyWeddingProfileToCanvas(weddingProfile);
+          }, 120);
+        }
+        setTemplateSuccessToast(`Đã áp dụng mẫu "${tName}" thành công!`);
+        setTimeout(() => setTemplateSuccessToast(null), 3000);
+        close();
+      } else {
+        alert('Lỗi kết nối khi nạp mẫu.');
+      }
+    } finally {
+      setLoadingTemplateSlug(null);
+    }
   };
 
   const handleBgRemoveImageElement = async (imgId: string, currentSrc: string) => {
@@ -421,6 +605,327 @@ export default function StudioMobileBottomSheet() {
   // All template image elements on the canvas
   const imageElements = elements.filter((el) => el.type === 'image' && el.src);
 
+  const WIDGETS_LIST = [
+    {
+      type: 'calendar',
+      title: 'Lịch cưới',
+      category: 'popular',
+      tag: 'Cần thiết',
+      tagColor: 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+      desc: 'Đánh dấu ngày đặc biệt theo tháng với hình trái tim khoanh tay',
+      iconNode: <CalendarWidgetIcon />,
+      height: 330,
+    },
+    {
+      type: 'countdown',
+      title: 'Đếm ngược',
+      category: 'popular',
+      tag: 'Hot 🔥',
+      tagColor: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+      desc: 'Đồng hồ đếm ngược từng ngày, giờ, phút đến hôn lễ thiêng liêng',
+      iconNode: <CountdownWidgetIcon />,
+      height: 120,
+    },
+    {
+      type: 'giftbox',
+      title: 'QR Mừng cưới',
+      category: 'popular',
+      tag: 'Hot 🔥',
+      tagColor: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+      desc: 'Hộp mừng cưới kèm mã quét VietQR & số tài khoản ngân hàng',
+      iconNode: <GiftboxWidgetIcon />,
+      height: 280,
+    },
+    {
+      type: 'map',
+      title: 'Bản đồ tiệc cưới',
+      category: 'popular',
+      tag: 'Cần thiết',
+      tagColor: 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+      desc: 'Bản đồ chỉ đường Google Maps & Hotline liên hệ nhà tiệc',
+      iconNode: <MapWidgetIcon />,
+      height: 250,
+    },
+    {
+      type: 'music_player',
+      title: 'Đĩa than phát nhạc',
+      category: 'interaction',
+      tag: 'Lãng mạn',
+      tagColor: 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300',
+      desc: 'Đĩa than vinyl xoay 360 độ phát nhạc nền đám cưới du dương',
+      iconNode: <MusicPlayerWidgetIcon />,
+      height: 240,
+    },
+    {
+      type: 'rsvp',
+      title: 'Form RSVP',
+      category: 'interaction',
+      tag: 'Hữu ích',
+      tagColor: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+      desc: 'Khách mời gửi xác nhận tham dự và số lượng người đi cùng',
+      iconNode: <RsvpWidgetIcon />,
+      height: 340,
+    },
+    {
+      type: 'wishes',
+      title: 'Sổ lưu bút & Lời chúc',
+      category: 'interaction',
+      tag: 'Ý nghĩa',
+      tagColor: 'bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300',
+      desc: 'Sổ lưu bút online cho bạn bè, người thân gửi lời chúc hạnh phúc',
+      iconNode: <WishesWidgetIcon />,
+      height: 340,
+    },
+    {
+      type: 'call',
+      title: 'Nút gọi điện',
+      category: 'interaction',
+      tag: 'Tiện lợi',
+      tagColor: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+      desc: 'Nút bấm gọi nhanh cho cô dâu hoặc chú rể khi khách đến nơi',
+      iconNode: <CallWidgetIcon />,
+      height: 70,
+    },
+    {
+      type: 'family_info',
+      title: 'Gia đình hai bên',
+      category: 'info',
+      tag: 'Truyền thống',
+      tagColor: 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300',
+      desc: 'Thông tin thân phụ, thân mẫu đại diện hai bên nhà trai & nhà gái',
+      iconNode: <FamilyInfoWidgetIcon />,
+      height: 220,
+    },
+    {
+      type: 'story_timeline',
+      title: 'Dòng thời gian tình yêu',
+      category: 'info',
+      tag: 'Kỷ niệm',
+      tagColor: 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+      desc: 'Cột mốc chuyện tình yêu từ ngày đầu gặp gỡ đến ngày chung đôi',
+      iconNode: <StoryTimelineWidgetIcon />,
+      height: 340,
+    },
+    {
+      type: 'dresscode',
+      title: 'Bảng màu trang phục',
+      category: 'info',
+      tag: 'Thanh lịch',
+      tagColor: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
+      desc: 'Gợi ý tông màu trang phục dresscode cho khách mời dự tiệc',
+      iconNode: <DressCodeWidgetIcon />,
+      height: 180,
+    },
+    {
+      type: 'video',
+      title: 'Video cưới',
+      category: 'info',
+      tag: 'Đa phương tiện',
+      tagColor: 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300',
+      desc: 'Trình phát clip cưới pre-wedding hoặc phóng sự cưới YouTube/Vimeo',
+      iconNode: <VideoWidgetIcon />,
+      height: 280,
+    },
+    {
+      type: 'reminder',
+      title: 'Lời nhắc lịch',
+      category: 'info',
+      tag: 'Tiện lợi',
+      tagColor: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+      desc: 'Nút bấm giúp khách mời lưu lịch cưới vào Google/Apple Calendar',
+      iconNode: <ReminderWidgetIcon />,
+      height: 70,
+    },
+  ];
+
+  const allTemplates = marketTemplates.length > 0 ? marketTemplates : STUDIO_TEMPLATE_PRESETS;
+  const filteredTemplates = allTemplates.filter((t: any) => {
+    const matchesSearch =
+      !templateSearch.trim() ||
+      (t.name && t.name.toLowerCase().includes(templateSearch.toLowerCase())) ||
+      (t.description && t.description.toLowerCase().includes(templateSearch.toLowerCase())) ||
+      (t.category && t.category.toLowerCase().includes(templateSearch.toLowerCase()));
+
+    if (!matchesSearch) return false;
+
+    if (templateCategory === 'free') {
+      return t.tier === 'FREE' || t.tier === 'Miễn phí';
+    }
+    if (templateCategory === 'vip') {
+      return t.tier === 'VIP' || t.tier === 'PREMIUM';
+    }
+    if (templateCategory === 'modern') {
+      return (t.category || '').toLowerCase().includes('hiện đại') || (t.category || '').toLowerCase().includes('modern');
+    }
+    if (templateCategory === 'minimal') {
+      return (t.category || '').toLowerCase().includes('tối giản') || (t.category || '').toLowerCase().includes('minimal');
+    }
+    if (templateCategory === 'royal') {
+      return (t.category || '').toLowerCase().includes('hoàng gia') || (t.category || '').toLowerCase().includes('royal');
+    }
+    return true;
+  });
+
+  const renderTemplateWarehouseGrid = () => (
+    <div className="space-y-3.5">
+      {/* Notice Banner */}
+      <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 rounded-2xl flex items-start gap-2.5">
+        <LayoutTemplate className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+        <div className="text-[11px] leading-relaxed text-stone-700 dark:text-stone-300">
+          <span className="font-bold text-rose-600 dark:text-rose-400 block mb-0.5">
+            Đổi sang mẫu thiệp cưới khác
+          </span>
+          Chọn bất kỳ mẫu nào dưới đây để nạp toàn bộ bố cục và hình ảnh mới. Tên cô dâu chú rể và thông tin bạn vừa nhập sẽ được tự động giữ nguyên!
+        </div>
+      </div>
+
+      {/* Search Input */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          value={templateSearch}
+          onChange={(e) => setTemplateSearch(e.target.value)}
+          placeholder="Tìm mẫu thiệp (Tên, phong cách, hoàng gia, tối giản...)"
+          className="w-full pl-9 pr-8 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none focus:border-rose-500"
+        />
+        {templateSearch && (
+          <button
+            type="button"
+            onClick={() => setTemplateSearch('')}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* Category Filter Pills */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        {[
+          { id: 'all', label: `Tất cả (${allTemplates.length})` },
+          { id: 'free', label: 'Miễn phí (Free)' },
+          { id: 'vip', label: 'VIP / Nổi bật' },
+          { id: 'modern', label: 'Hiện đại' },
+          { id: 'minimal', label: 'Tối giản' },
+          { id: 'royal', label: 'Hoàng gia' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setTemplateCategory(tab.id as any)}
+            className={`px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all ${
+              templateCategory === tab.id
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 hover:bg-stone-200'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Templates List */}
+      <div className="grid grid-cols-2 gap-3 max-h-[500px] overflow-y-auto p-0.5">
+        {filteredTemplates.map((tpl: any, idx: number) => {
+          const isCurrent = isMatchTemplateSlug(currentTemplateSlug, tpl.slug || tpl.id);
+          const thumbUrl = resolveStudioAssetUrl(tpl.thumbnail || tpl.longThumbnail) || '/assets/wedding/samples/sample_01.jpg';
+          const isVip = tpl.tier === 'VIP' || tpl.tier === 'PREMIUM';
+
+          return (
+            <div
+              key={tpl.id || idx}
+              className={`group relative rounded-2xl overflow-hidden border bg-white dark:bg-stone-800 transition-all shadow-xs flex flex-col ${
+                isCurrent
+                  ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
+                  : 'border-stone-200 dark:border-stone-700 hover:border-rose-400'
+              }`}
+            >
+              {/* Thumbnail Container */}
+              <div className="relative aspect-[3/4] bg-stone-100 dark:bg-stone-900 overflow-hidden">
+                <img
+                  src={thumbUrl}
+                  alt={tpl.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    if (target.src.includes('/stock/')) {
+                      const fn = target.src.split('/stock/').pop()?.split('?')[0];
+                      if (fn) target.src = `/assets/m-invite/stock/${fn}`;
+                    }
+                  }}
+                />
+
+                {/* Badges */}
+                <div className="absolute top-2 left-2 flex flex-col gap-1">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[9px] font-bold shadow-xs ${
+                      isVip ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'
+                    }`}
+                  >
+                    {isVip ? 'VIP' : 'MIỄN PHÍ'}
+                  </span>
+                  {tpl.badge && (
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-rose-600 text-white shadow-xs">
+                      {tpl.badge}
+                    </span>
+                  )}
+                </div>
+
+                {isCurrent && (
+                  <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center gap-1 shadow-sm">
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>Đang dùng</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Template Info & Action */}
+              <div className="p-2.5 flex-1 flex flex-col justify-between space-y-2">
+                <div>
+                  <h4 className="font-bold text-xs text-stone-900 dark:text-white line-clamp-1">
+                    {tpl.name}
+                  </h4>
+                  <p className="text-[10px] text-stone-400 line-clamp-1 mt-0.5">
+                    {tpl.description || (tpl.imagesCount ? `${tpl.imagesCount} ảnh cưới` : 'Mẫu thiệp LoveStory')}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={loadingTemplateSlug === (tpl.slug || tpl.id)}
+                  onClick={() => handleApplyTemplateMobile(tpl.slug || tpl.id, tpl.name, tpl)}
+                  className={`w-full py-1.5 px-2 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1 ${
+                    isCurrent
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                      : 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs'
+                  }`}
+                >
+                  {loadingTemplateSlug === (tpl.slug || tpl.id) ? (
+                    <>
+                      <RefreshCw className="w-3 h-3 animate-spin" />
+                      <span>Đang nạp...</span>
+                    </>
+                  ) : isCurrent ? (
+                    <>
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                      <span>Đang dùng (Nạp lại)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3 h-3" />
+                      <span>Áp dụng mẫu này</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   if (activeMobileSheet === 'preview') {
     return <StudioPreviewModal isOpen={true} onClose={() => setActiveMobileSheet(null)} />;
   }
@@ -444,7 +949,9 @@ export default function StudioMobileBottomSheet() {
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 28, stiffness: 300 }}
           className={`relative pointer-events-auto w-full bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 flex flex-col ${
-            activeMobileSheet === 'quick-setup' ? 'max-h-[85vh]' : 'max-h-[54vh]'
+            activeMobileSheet === 'quick-setup' || activeMobileSheet === 'templates' || isAddSheet
+              ? 'max-h-[85vh]'
+              : 'max-h-[54vh]'
           } overflow-hidden safe-area-bottom select-none`}
         >
           {/* Grab Bar */}
@@ -454,6 +961,7 @@ export default function StudioMobileBottomSheet() {
           <div className="flex items-center justify-between px-4 pb-2.5 border-b border-stone-100 dark:border-stone-800 shrink-0">
             <h3 className="font-bold text-sm text-stone-900 dark:text-white capitalize">
               {activeMobileSheet === 'quick-setup' && '⚡ Thay Nhanh Thiệp Cưới (1-Chạm)'}
+              {activeMobileSheet === 'templates' && '🎨 Kho Mẫu Thiệp Cưới LoveStory'}
               {activeMobileSheet === 'crop' && 'Căn chỉnh ảnh trong khung'}
               {activeMobileSheet === 'edit-text' && 'Chỉnh sửa nội dung chữ'}
               {activeMobileSheet === 'font' && 'Chọn phông chữ đám cưới'}
@@ -479,7 +987,9 @@ export default function StudioMobileBottomSheet() {
           {/* Sheet Body with Scroll */}
           <div
             className={`p-4 overflow-y-auto ${
-              activeMobileSheet === 'quick-setup' ? 'max-h-[75vh]' : 'max-h-[44vh]'
+              activeMobileSheet === 'quick-setup' || activeMobileSheet === 'templates' || isAddSheet
+                ? 'max-h-[75vh]'
+                : 'max-h-[44vh]'
             } space-y-4 text-xs text-stone-800 dark:text-stone-200`}
           >
             {/* =========================================================================
@@ -487,43 +997,55 @@ export default function StudioMobileBottomSheet() {
             ========================================================================= */}
             {activeMobileSheet === 'quick-setup' && (
               <div className="space-y-4">
-                {/* 3 Navigation Tabs */}
-                <div className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700">
+                {/* 4 Navigation Tabs */}
+                <div className="grid grid-cols-4 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700">
                   <button
                     type="button"
                     onClick={() => setQuickSetupTab('info')}
-                    className={`py-2 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition-all ${
+                    className={`py-2 px-1 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition-all ${
                       quickSetupTab === 'info'
                         ? 'bg-white dark:bg-stone-900 text-rose-600 shadow-xs'
                         : 'text-stone-600 dark:text-stone-400'
                     }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+                    <Sparkles className="w-3 h-3 text-rose-500" />
                     <span>Thông tin</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setQuickSetupTab('photos')}
-                    className={`py-2 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition-all ${
+                    className={`py-2 px-1 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition-all ${
                       quickSetupTab === 'photos'
                         ? 'bg-white dark:bg-stone-900 text-rose-600 shadow-xs'
                         : 'text-stone-600 dark:text-stone-400'
                     }`}
                   >
-                    <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
-                    <span>Đổi ảnh ({imageElements.length})</span>
+                    <ImageIcon className="w-3 h-3 text-blue-500" />
+                    <span>Đổi ảnh</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setQuickSetupTab('ai-cutout')}
-                    className={`py-2 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 transition-all ${
+                    className={`py-2 px-1 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition-all ${
                       quickSetupTab === 'ai-cutout'
                         ? 'bg-white dark:bg-stone-900 text-rose-600 shadow-xs'
                         : 'text-stone-600 dark:text-stone-400'
                     }`}
                   >
-                    <Wand2 className="w-3.5 h-3.5 text-purple-500" />
-                    <span>Tách nền AI</span>
+                    <Wand2 className="w-3 h-3 text-purple-500" />
+                    <span>Tách nền</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickSetupTab('templates')}
+                    className={`py-2 px-1 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition-all ${
+                      quickSetupTab === 'templates'
+                        ? 'bg-white dark:bg-stone-900 text-rose-600 shadow-xs'
+                        : 'text-stone-600 dark:text-stone-400'
+                    }`}
+                  >
+                    <LayoutTemplate className="w-3 h-3 text-amber-500" />
+                    <span>Kho mẫu</span>
                   </button>
                 </div>
 
@@ -947,8 +1469,16 @@ export default function StudioMobileBottomSheet() {
                     )}
                   </div>
                 )}
+
+                {/* TAB 4: ĐỔI MẪU THIỆP CƯỚI KHÁC TRONG KHO */}
+                {quickSetupTab === 'templates' && renderTemplateWarehouseGrid()}
               </div>
             )}
+
+            {/* =========================================================================
+                TEMPLATES WAREHOUSE SHEET (KHO MẪU THIỆP CƯỚI - CHỌN MẪU KHÁC TRỰC TIẾP)
+            ========================================================================= */}
+            {activeMobileSheet === 'templates' && renderTemplateWarehouseGrid()}
             {/* =========================================================================
                 0. IN-FRAME IMAGE CROP / PAN SHEET (MOBILE FIRST)
             ========================================================================= */}
@@ -3515,8 +4045,65 @@ export default function StudioMobileBottomSheet() {
                 {/* Tab: Graphic */}
                 {addCategory === 'graphic' && (
                   <div className="space-y-3">
-                    <div className="grid grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto p-1">
-                      {GRAPHICS_CATALOG.map((item) => (
+                    {/* Search Graphic */}
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={graphicSearch}
+                        onChange={(e) => setGraphicSearch(e.target.value)}
+                        placeholder="Tìm đồ họa (Hoa lá, Chữ Hỷ, Tim, Khung viền...)"
+                        className="w-full pl-9 pr-8 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none focus:border-rose-500"
+                      />
+                      {graphicSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setGraphicSearch('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Category Filter Pills */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                      {[
+                        { id: 'all', label: `Tất cả (${GRAPHICS_CATALOG.length})` },
+                        { id: 'wedding', label: 'Yếu tố cưới' },
+                        { id: 'viet', label: 'Văn hóa Việt & Chữ Hỷ' },
+                        { id: 'floral', label: 'Hoa & Lá' },
+                        { id: 'frames', label: 'Khung & Nơ' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setGraphicCategory(tab.id as any)}
+                          className={`px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all ${
+                            graphicCategory === tab.id
+                              ? 'bg-purple-600 text-white shadow-xs'
+                              : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Graphics Grid */}
+                    <div className="grid grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto p-1">
+                      {GRAPHICS_CATALOG.filter((item) => {
+                        const matchesSearch =
+                          !graphicSearch.trim() ||
+                          item.name.toLowerCase().includes(graphicSearch.toLowerCase()) ||
+                          item.category.toLowerCase().includes(graphicSearch.toLowerCase());
+                        if (!matchesSearch) return false;
+                        if (graphicCategory === 'wedding') return item.category === 'Yếu tố đám cưới';
+                        if (graphicCategory === 'viet') return item.category === 'Văn hóa Việt';
+                        if (graphicCategory === 'floral') return item.category.includes('Hoa') || item.category.includes('Thực vật');
+                        if (graphicCategory === 'frames') return item.name.includes('Khung') || item.name.includes('Viền') || item.category.includes('Khung');
+                        return true;
+                      }).map((item) => (
                         <button
                           key={item.id}
                           onClick={() => {
@@ -3533,11 +4120,13 @@ export default function StudioMobileBottomSheet() {
                             });
                             close();
                           }}
-                          className="aspect-square p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex flex-col items-center justify-center hover:border-rose-400 active:scale-95 transition-all shadow-2xs"
+                          className="aspect-square p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex flex-col items-center justify-center hover:border-purple-400 active:scale-95 transition-all shadow-2xs"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={item.src} alt={item.name} className="w-12 h-12 object-contain mb-1" />
-                          <span className="text-[10px] text-stone-600 dark:text-stone-300 truncate w-full text-center">{item.name}</span>
+                          <span className="text-[10px] text-stone-600 dark:text-stone-300 truncate w-full text-center">
+                            {item.name}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -3546,43 +4135,110 @@ export default function StudioMobileBottomSheet() {
 
                 {/* Tab: Widget */}
                 {addCategory === 'widget' && (
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { type: 'countdown', title: 'Đếm ngược', iconNode: <CountdownWidgetIcon />, height: 120 },
-                      { type: 'calendar', title: 'Lịch cưới', iconNode: <CalendarWidgetIcon />, height: 330 },
-                      { type: 'rsvp', title: 'Form RSVP', iconNode: <RsvpWidgetIcon />, height: 340 },
-                      { type: 'wishes', title: 'Sổ lưu bút & Lời chúc', iconNode: <WishesWidgetIcon />, height: 340 },
-                      { type: 'music_player', title: 'Đĩa than phát nhạc', iconNode: <MusicPlayerWidgetIcon />, height: 240 },
-                      { type: 'story_timeline', title: 'Dòng thời gian tình yêu', iconNode: <StoryTimelineWidgetIcon />, height: 340 },
-                      { type: 'dresscode', title: 'Bảng màu trang phục', iconNode: <DressCodeWidgetIcon />, height: 180 },
-                      { type: 'family_info', title: 'Gia đình hai bên', iconNode: <FamilyInfoWidgetIcon />, height: 220 },
-                      { type: 'video', title: 'Video cưới', iconNode: <VideoWidgetIcon />, height: 280 },
-                      { type: 'map', title: 'Bản đồ', iconNode: <MapWidgetIcon />, height: 250 },
-                      { type: 'giftbox', title: 'QR mừng cưới', iconNode: <GiftboxWidgetIcon />, height: 280 },
-                      { type: 'call', title: 'Nút gọi', iconNode: <CallWidgetIcon />, height: 70 },
-                      { type: 'reminder', title: 'Lời nhắc', iconNode: <ReminderWidgetIcon />, height: 70 },
-                    ].map((w, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => {
-                          addElement({
-                            type: 'widget',
-                            widgetType: w.type as any,
-                            x: 40,
-                            y: getSmartInsertY(w.height),
-                            width: 420,
-                            height: w.height,
-                            rotation: 0,
-                            opacity: 1,
-                          });
-                          close();
-                        }}
-                        className="p-3 bg-stone-50 dark:bg-stone-800 rounded-2xl border border-stone-200 flex flex-col items-center justify-center text-center active:scale-95"
-                      >
-                        <div className="h-8 flex items-center justify-center mb-1">{w.iconNode}</div>
-                        <span className="font-semibold text-xs">{w.title}</span>
-                      </button>
-                    ))}
+                  <div className="space-y-3">
+                    {/* Search Widget */}
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={widgetSearch}
+                        onChange={(e) => setWidgetSearch(e.target.value)}
+                        placeholder="Tìm tiện ích (Lịch, Đếm ngược, Bản đồ, QR Bank, RSVP...)"
+                        className="w-full pl-9 pr-8 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none focus:border-rose-500"
+                      />
+                      {widgetSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setWidgetSearch('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Category Filter Pills */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                      {[
+                        { id: 'all', label: `Tất cả (${WIDGETS_LIST.length})` },
+                        { id: 'popular', label: 'Phổ biến nhất 🔥' },
+                        { id: 'interaction', label: 'Tương tác & Lời chúc 💌' },
+                        { id: 'info', label: 'Thông tin gia đình 📖' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setWidgetCategory(tab.id as any)}
+                          className={`px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all ${
+                            widgetCategory === tab.id
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Widgets List */}
+                    <div className="space-y-2 max-h-[440px] overflow-y-auto p-0.5">
+                      {WIDGETS_LIST.filter((w) => {
+                        const matchesSearch =
+                          !widgetSearch.trim() ||
+                          w.title.toLowerCase().includes(widgetSearch.toLowerCase()) ||
+                          w.desc.toLowerCase().includes(widgetSearch.toLowerCase());
+                        if (!matchesSearch) return false;
+                        if (widgetCategory === 'popular') return w.category === 'popular';
+                        if (widgetCategory === 'interaction') return w.category === 'interaction';
+                        if (widgetCategory === 'info') return w.category === 'info';
+                        return true;
+                      }).map((w) => (
+                        <div
+                          key={w.type}
+                          className="p-3 bg-stone-50 dark:bg-stone-800/80 rounded-2xl border border-stone-200 dark:border-stone-700/80 flex items-center justify-between gap-3 hover:border-emerald-400 transition-colors"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-12 h-12 rounded-xl bg-white dark:bg-stone-700 flex items-center justify-center shrink-0 border border-stone-200 dark:border-stone-600 shadow-2xs">
+                              {w.iconNode}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-bold text-xs text-stone-900 dark:text-white truncate">
+                                  {w.title}
+                                </h4>
+                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${w.tagColor}`}>
+                                  {w.tag}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-1 mt-0.5">
+                                {w.desc}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              addElement({
+                                type: 'widget',
+                                widgetType: w.type as any,
+                                x: 40,
+                                y: getSmartInsertY(w.height),
+                                width: 420,
+                                height: w.height,
+                                rotation: 0,
+                                opacity: 1,
+                              });
+                              close();
+                            }}
+                            className="shrink-0 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs active:scale-95 transition-all flex items-center gap-1"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Chèn</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -3653,6 +4309,106 @@ export default function StudioMobileBottomSheet() {
             </div>
             <span className="text-xs font-mono font-bold">{bgRemovalProgress.percent}%</span>
             <span className="text-[10px] text-stone-400 mt-3">Xử lý trực tiếp trên máy của bạn • 100% Miễn phí</span>
+          </div>
+        )}
+
+        {/* Applied Changes Summary Report Modal */}
+        {appliedChangeSummary && (
+          <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 pointer-events-auto select-none animate-in fade-in">
+            <div className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-4">
+              {/* Header */}
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 shrink-0 shadow-inner">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-base text-stone-900 dark:text-white">
+                    Đã Cập Nhật Thiệp Cưới!
+                  </h4>
+                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                    Đồng bộ thành công {appliedChangeSummary.textUpdatedCount} vị trí chữ &amp; tiện ích
+                  </span>
+                </div>
+              </div>
+
+              {/* Details Box */}
+              <div className="p-3.5 bg-stone-50 dark:bg-stone-800/60 rounded-2xl border border-stone-200 dark:border-stone-700/60 space-y-2 text-xs">
+                <div className="flex items-start justify-between">
+                  <span className="text-stone-500 font-medium">Chú rể &amp; Cô dâu:</span>
+                  <span className="font-bold text-stone-900 dark:text-white text-right">
+                    {appliedChangeSummary.groomShort} &amp; {appliedChangeSummary.brideShort}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between">
+                  <span className="text-stone-500 font-medium">Ngày &amp; Giờ cưới:</span>
+                  <span className="font-bold text-rose-600 text-right">
+                    {appliedChangeSummary.weddingDate} • {appliedChangeSummary.ceremonyTime}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between">
+                  <span className="text-stone-500 font-medium">Địa điểm tiệc:</span>
+                  <span className="font-semibold text-stone-800 dark:text-stone-200 text-right max-w-[200px] truncate">
+                    {appliedChangeSummary.venueName}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between">
+                  <span className="text-stone-500 font-medium">Mừng cưới QR:</span>
+                  <span className="font-semibold text-stone-800 dark:text-stone-200 text-right">
+                    {appliedChangeSummary.groomBank || 'VietQR'}
+                  </span>
+                </div>
+                {appliedChangeSummary.syncedWidgets.length > 0 && (
+                  <div className="pt-2 border-t border-stone-200 dark:border-stone-700/60">
+                    <span className="text-[11px] text-stone-500 block mb-1">Tiện ích đã đồng bộ:</span>
+                    <div className="flex flex-wrap gap-1">
+                      {appliedChangeSummary.syncedWidgets.map((w, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold border border-emerald-200/60"
+                        >
+                          ✓ {w}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedChangeSummary(null);
+                    close();
+                    const scrollContainer = document.getElementById('studio-canvas-scroll-container');
+                    if (scrollContainer) {
+                      scrollContainer.scrollTo({ top: 300, behavior: 'smooth' });
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/25 active:scale-95 transition-all"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Xem thiệp ngay</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAppliedChangeSummary(null)}
+                  className="py-2.5 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 font-semibold text-xs transition-colors"
+                >
+                  <span>Tiếp tục sửa</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Template Switching Success Floating Toast */}
+        {templateSuccessToast && (
+          <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[130] bg-stone-900/95 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-stone-700 flex items-center gap-2 text-xs font-semibold animate-in slide-in-from-top duration-200 pointer-events-auto">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{templateSuccessToast}</span>
           </div>
         )}
       </div>

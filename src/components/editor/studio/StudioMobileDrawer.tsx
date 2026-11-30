@@ -18,6 +18,7 @@ import {
   ChevronRight,
   ShieldCheck,
   Crown,
+  LayoutTemplate,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 
@@ -95,21 +96,24 @@ export default function StudioMobileDrawer() {
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
           {/* Nút Về Trang Chủ & Kho Mẫu */}
           <div className="grid grid-cols-2 gap-2 pb-3 border-b border-stone-200 dark:border-stone-800">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                setActiveMobileSheet('templates');
+              }}
+              className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-rose-600 text-white font-semibold text-xs shadow-xs active:scale-95 transition-transform"
+            >
+              <LayoutTemplate className="w-4 h-4 shrink-0" />
+              <span>Đổi Mẫu Khác</span>
+            </button>
             <Link
               href="/"
               onClick={() => setMobileDrawerOpen(false)}
-              className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-semibold text-xs border border-rose-200/60 dark:border-rose-900/40 active:scale-95 transition-transform"
+              className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-semibold text-xs border border-stone-200 dark:border-stone-700 active:scale-95 transition-transform"
             >
               <Home className="w-4 h-4 shrink-0" />
               <span>Về Trang Chủ</span>
-            </Link>
-            <Link
-              href="/templates"
-              onClick={() => setMobileDrawerOpen(false)}
-              className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-semibold text-xs border border-stone-200 dark:border-stone-700 active:scale-95 transition-transform"
-            >
-              <ArrowLeft className="w-4 h-4 shrink-0" />
-              <span>Kho Mẫu</span>
             </Link>
           </div>
 
