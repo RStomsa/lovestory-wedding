@@ -2063,6 +2063,41 @@ export default function StudioMobileBottomSheet() {
             ========================================================================= */}
             {activeMobileSheet === 'widgetConfig' && selectedEl && selectedEl.type === 'widget' && (
               <div className="space-y-3">
+                {/* Common Show/Hide Title Toggle for all widgets on mobile */}
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700">
+                  <div>
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-100 block">
+                      Hiển thị tiêu đề
+                    </span>
+                    <span className="text-[10px] text-stone-500">
+                      Tắt để bỏ phần tiêu đề của tiện ích này
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextShow = selectedEl.widgetConfig?.showTitle === false;
+                      updateElement(
+                        selectedEl.id,
+                        {
+                          widgetConfig: {
+                            ...(selectedEl.widgetConfig || {}),
+                            showTitle: nextShow,
+                          },
+                        },
+                        true
+                      );
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                      selectedEl.widgetConfig?.showTitle !== false
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200'
+                    }`}
+                  >
+                    {selectedEl.widgetConfig?.showTitle !== false ? 'Đang hiện' : 'Đã bỏ tiêu đề'}
+                  </button>
+                </div>
+
                 {(selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (() => {
                   const currentPhotos = Array.isArray(selectedEl.widgetConfig?.photos) && selectedEl.widgetConfig.photos.length > 0
                     ? selectedEl.widgetConfig.photos
