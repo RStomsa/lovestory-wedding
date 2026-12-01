@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 let dbInstance: DatabaseSync | null = null;
 
 function resolveDbPath(): string {
+  if (process.env.DATABASE_PATH) return process.env.DATABASE_PATH;
   const candidates = [
     path.resolve(process.cwd(), '../../prisma/dev.db'),
     path.resolve(process.cwd(), '../prisma/dev.db'),

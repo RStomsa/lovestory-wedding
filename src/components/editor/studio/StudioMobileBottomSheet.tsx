@@ -2098,6 +2098,15 @@ export default function StudioMobileBottomSheet() {
                   </button>
                 </div>
 
+                {/* Quick Live Preview button while editing widget on mobile */}
+                <button
+                  type="button"
+                  onClick={() => setActiveMobileSheet('preview')}
+                  className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <span>Xem trước thiệp với tiện ích này</span>
+                </button>
+
                 {(selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (() => {
                   const currentPhotos = Array.isArray(selectedEl.widgetConfig?.photos) && selectedEl.widgetConfig.photos.length > 0
                     ? selectedEl.widgetConfig.photos
