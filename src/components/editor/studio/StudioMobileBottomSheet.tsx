@@ -56,6 +56,7 @@ import { WEDDING_SAMPLE_IMAGES } from '@/lib/studioUtils';
 import { VIDEO_STYLE_OPTIONS } from './StudioVideoPlayer';
 import { WEDDING_TEXT_TEMPLATES } from '@/data/weddingTextTemplates';
 import StudioPreviewModal from './StudioPreviewModal';
+import StudioWidgetRenderer from './StudioWidgetRenderer';
 import { removeImageBackgroundClient, type BgRemovalProgress } from '@/lib/clientAiBackgroundRemoval';
 import { deriveShortName } from '@/lib/weddingProfileHelpers';
 import { WeddingProfileData } from './studioTypes';
@@ -2098,14 +2099,15 @@ export default function StudioMobileBottomSheet() {
                   </button>
                 </div>
 
-                {/* Quick Live Preview button while editing widget on mobile */}
-                <button
-                  type="button"
-                  onClick={() => setActiveMobileSheet('preview')}
-                  className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <span>Xem trước thiệp với tiện ích này</span>
-                </button>
+                {/* Live Widget Preview Box */}
+                <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-2 overflow-hidden">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
+                    Xem trước tiện ích
+                  </span>
+                  <div className="max-h-44 overflow-y-auto overflow-x-hidden rounded-lg bg-stone-50 dark:bg-stone-950 p-1.5 pointer-events-none">
+                    <StudioWidgetRenderer element={selectedEl} />
+                  </div>
+                </div>
 
                 {(selectedEl.widgetType === 'album' || selectedEl.widgetType === 'slideshow') && (() => {
                   const currentPhotos = Array.isArray(selectedEl.widgetConfig?.photos) && selectedEl.widgetConfig.photos.length > 0
