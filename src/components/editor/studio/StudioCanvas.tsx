@@ -1131,7 +1131,9 @@ export default function StudioCanvas() {
   return (
     <div
       id="studio-canvas-scroll-container"
-      className="relative flex-1 overflow-x-hidden overflow-y-auto bg-stone-100 dark:bg-stone-950 flex flex-col items-center p-0 md:p-8 select-none touch-pan-y"
+      className={`relative flex-1 overflow-x-hidden bg-stone-100 dark:bg-stone-950 flex flex-col items-center p-0 md:p-8 select-none ${
+        moveArmedId ? 'overflow-y-hidden touch-none' : 'overflow-y-auto touch-pan-y'
+      }`}
       style={{ minHeight: 'calc(100vh - 4rem)' }}
       onPointerDown={handleCanvasPointerDown}
       onClick={handleCanvasClick}

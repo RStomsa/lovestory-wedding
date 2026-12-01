@@ -21,7 +21,7 @@ function resolveDbPath(): string {
       }
     } catch {}
   }
-  return candidates[3];
+  return 'D:/WEB/cinelove/prisma/dev.db';
 }
 
 export function getDb(): DatabaseSync | null {
