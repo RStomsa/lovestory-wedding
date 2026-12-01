@@ -944,8 +944,20 @@ export default function StudioMobileBottomSheet() {
               </span>
               <span className="text-[10px] text-stone-400">Tự cập nhật khi chỉnh bên dưới</span>
             </div>
-            <div className="max-h-40 overflow-y-auto overflow-x-hidden rounded-xl bg-stone-50 dark:bg-stone-950 p-2 pointer-events-none">
-              <StudioWidgetRenderer element={selectedEl} />
+            <div className="max-h-56 overflow-y-auto overflow-x-hidden rounded-xl bg-stone-50 dark:bg-stone-950 p-2">
+              <div
+                className="pointer-events-none"
+                style={{
+                  borderRadius: `${selectedEl.borderRadius ?? 0}px`,
+                  borderWidth: `${selectedEl.borderWidth ?? 0}px`,
+                  borderStyle: (selectedEl.borderWidth ?? 0) > 0 ? 'solid' : 'none',
+                  borderColor: selectedEl.borderColor || 'transparent',
+                  backgroundColor: selectedEl.widgetConfig?.bgColor || undefined,
+                  overflow: 'hidden',
+                }}
+              >
+                <StudioWidgetRenderer element={selectedEl} />
+              </div>
             </div>
           </div>
         )}
@@ -2164,18 +2176,37 @@ export default function StudioMobileBottomSheet() {
                       />
                     </label>
                     <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
-                      <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Độ dày viền</span>
-                      <select
-                        value={selectedEl.borderWidth ?? 0}
-                        onChange={(e) => updateElement(selectedEl.id, { borderWidth: Number(e.target.value) }, true)}
-                        className="text-xs font-semibold bg-transparent outline-none"
-                      >
-                        <option value={0}>0px</option>
-                        <option value={1}>1px</option>
-                        <option value={2}>2px</option>
-                        <option value={3}>3px</option>
-                        <option value={4}>4px</option>
-                      </select>
+                      <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Viền</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateElement(
+                              selectedEl.id,
+                              { borderWidth: 0, borderColor: 'transparent' },
+                              true
+                            )
+                          }
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                            (selectedEl.borderWidth ?? 0) === 0
+                              ? 'bg-rose-600 text-white border-rose-600'
+                              : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                          }`}
+                        >
+                          Bỏ viền
+                        </button>
+                        <select
+                          value={selectedEl.borderWidth ?? 0}
+                          onChange={(e) => updateElement(selectedEl.id, { borderWidth: Number(e.target.value) }, true)}
+                          className="text-xs font-semibold bg-transparent outline-none"
+                        >
+                          <option value={0}>0px</option>
+                          <option value={1}>1px</option>
+                          <option value={2}>2px</option>
+                          <option value={3}>3px</option>
+                          <option value={4}>4px</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-0.5">
