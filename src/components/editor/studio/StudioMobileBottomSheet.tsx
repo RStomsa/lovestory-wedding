@@ -935,6 +935,21 @@ export default function StudioMobileBottomSheet() {
   return (
     <AnimatePresence>
       <div className="md:hidden fixed inset-0 z-50 pointer-events-none flex flex-col justify-end">
+        {/* Floating Live Widget Preview at top of screen when editing widget */}
+        {activeMobileSheet === 'widgetConfig' && selectedEl && selectedEl.type === 'widget' && (
+          <div className="fixed top-14 inset-x-3 z-[60] pointer-events-auto rounded-2xl border border-stone-200 dark:border-stone-700 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md p-2.5 shadow-2xl">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500">
+                Xem trước tiện ích trực tiếp
+              </span>
+              <span className="text-[10px] text-stone-400">Tự cập nhật khi chỉnh bên dưới</span>
+            </div>
+            <div className="max-h-40 overflow-y-auto overflow-x-hidden rounded-xl bg-stone-50 dark:bg-stone-950 p-2 pointer-events-none">
+              <StudioWidgetRenderer element={selectedEl} />
+            </div>
+          </div>
+        )}
+
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -2100,13 +2115,87 @@ export default function StudioMobileBottomSheet() {
                   </button>
                 </div>
 
-                {/* Live Widget Preview Box (Sticky at top while scrolling options) */}
-                <div className="sticky top-0 z-20 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-2 shadow-sm">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-1">
-                    Xem trước tiện ích
+                {/* Màu sắc & Viền tiện ích (giống trên máy tính) */}
+                <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 space-y-2.5">
+                  <span className="text-xs font-bold text-stone-800 dark:text-stone-100 block">
+                    Màu sắc &amp; Viền
                   </span>
-                  <div className="max-h-36 overflow-y-auto overflow-x-hidden rounded-lg bg-stone-50 dark:bg-stone-950 p-1.5 pointer-events-none">
-                    <StudioWidgetRenderer element={selectedEl} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
+                      <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Màu chữ / nhấn</span>
+                      <input
+                        type="color"
+                        value={selectedEl.color || '#be123c'}
+                        onChange={(e) => updateElement(selectedEl.id, { color: e.target.value }, true)}
+                        className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
+                      <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Màu nền</span>
+                      <input
+                        type="color"
+                        value={selectedEl.widgetConfig?.bgColor || '#ffffff'}
+                        onChange={(e) =>
+                          updateElement(
+                            selectedEl.id,
+                            { widgetConfig: { ...(selectedEl.widgetConfig || {}), bgColor: e.target.value } },
+                            true
+                          )
+                        }
+                        className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
+                      <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Màu viền</span>
+                      <input
+                        type="color"
+                        value={selectedEl.borderColor || '#e7e5e4'}
+                        onChange={(e) =>
+                          updateElement(
+                            selectedEl.id,
+                            {
+                              borderColor: e.target.value,
+                              borderWidth: selectedEl.borderWidth ?? 1,
+                            },
+                            true
+                          )
+                        }
+                        className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer"
+                      />
+                    </label>
+                    <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
+                      <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Độ dày viền</span>
+                      <select
+                        value={selectedEl.borderWidth ?? 0}
+                        onChange={(e) => updateElement(selectedEl.id, { borderWidth: Number(e.target.value) }, true)}
+                        className="text-xs font-semibold bg-transparent outline-none"
+                      >
+                        <option value={0}>0px</option>
+                        <option value={1}>1px</option>
+                        <option value={2}>2px</option>
+                        <option value={3}>3px</option>
+                        <option value={4}>4px</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Bo góc:</span>
+                    <div className="flex items-center gap-1">
+                      {[0, 8, 16, 24].map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => updateElement(selectedEl.id, { borderRadius: r }, true)}
+                          className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                            (selectedEl.borderRadius ?? 0) === r
+                              ? 'bg-rose-600 text-white border-rose-600'
+                              : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                          }`}
+                        >
+                          {r}px
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
