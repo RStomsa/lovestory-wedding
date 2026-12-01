@@ -180,22 +180,23 @@ export default function EnvelopeOpeningEffect({
     setTimeout(() => {
       setIsOpen(true);
       if (onOpen) onOpen();
-    }, 400);
+    }, 150);
 
     // Step 2: Dismiss envelope overlay completely after smooth animation
     setTimeout(() => {
       setIsDismissed(true);
-    }, 1400);
+    }, 1100);
   };
 
   if (isDismissed) return null;
 
   return (
     <div
+      onClick={handleOpenEnvelope}
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-700 select-none ${
         isOpen
           ? 'bg-black/20 backdrop-blur-none pointer-events-none opacity-0 -translate-y-12'
-          : 'bg-stone-950/85 backdrop-blur-md'
+          : 'bg-stone-950/85 backdrop-blur-md cursor-pointer'
       }`}
     >
       {/* Optional Direct Close Button if hosted in modal / preview */}
