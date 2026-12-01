@@ -2100,12 +2100,12 @@ export default function StudioMobileBottomSheet() {
                   </button>
                 </div>
 
-                {/* Live Widget Preview Box */}
-                <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-2 overflow-hidden">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
+                {/* Live Widget Preview Box (Sticky at top while scrolling options) */}
+                <div className="sticky top-0 z-20 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-2 shadow-sm">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-1">
                     Xem trước tiện ích
                   </span>
-                  <div className="max-h-44 overflow-y-auto overflow-x-hidden rounded-lg bg-stone-50 dark:bg-stone-950 p-1.5 pointer-events-none">
+                  <div className="max-h-36 overflow-y-auto overflow-x-hidden rounded-lg bg-stone-50 dark:bg-stone-950 p-1.5 pointer-events-none">
                     <StudioWidgetRenderer element={selectedEl} />
                   </div>
                 </div>
