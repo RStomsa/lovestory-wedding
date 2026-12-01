@@ -946,7 +946,9 @@ export default function StudioMobileBottomSheet() {
             </div>
             <div className="max-h-56 overflow-y-auto overflow-x-hidden rounded-xl bg-stone-50 dark:bg-stone-950 p-2">
               <div
-                className="pointer-events-none"
+                className={`pointer-events-none ${
+                  (selectedEl.borderWidth ?? 0) === 0 ? '[&>div]:!border-0' : ''
+                }`}
                 style={{
                   borderRadius: `${selectedEl.borderRadius ?? 0}px`,
                   borderWidth: `${selectedEl.borderWidth ?? 0}px`,
