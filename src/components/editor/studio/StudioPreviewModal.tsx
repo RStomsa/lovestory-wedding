@@ -23,6 +23,7 @@ import StudioFallingOverlay from './StudioFallingOverlay';
 import StudioWidgetRenderer from './StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
 import CurtainOpeningEffect from '@/components/common/CurtainOpeningEffect';
+import ExtraOpeningEffects from '@/components/common/ExtraOpeningEffects';
 import { resolveFontFamily } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl, getImageFrameImgStyle } from '@/lib/studioUtils';
 import {
@@ -522,6 +523,22 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
                     color={canvas.envelopeCover?.curtainColor || 'red'}
                     guestName={previewGuestName}
                     subtitle={`${canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'} & ${canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}`}
+                    onOpen={() => {
+                      if (!isPlayingMusic && audioRef.current) {
+                        audioRef.current.play().then(() => setIsPlayingMusic(true)).catch(() => {});
+                      }
+                    }}
+                    onClose={onClose}
+                  />
+                ) : canvas.envelopeCover?.effectType === 'doors' ||
+                  canvas.envelopeCover?.effectType === 'fade' ||
+                  canvas.envelopeCover?.effectType === 'book' ? (
+                  <ExtraOpeningEffects
+                    key={`env-${replayKey}-${previewGuestName}`}
+                    effectType={canvas.envelopeCover.effectType}
+                    guestName={previewGuestName}
+                    groomName={canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'}
+                    brideName={canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}
                     onOpen={() => {
                       if (!isPlayingMusic && audioRef.current) {
                         audioRef.current.play().then(() => setIsPlayingMusic(true)).catch(() => {});

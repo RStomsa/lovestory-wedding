@@ -3806,6 +3806,9 @@ export default function StudioMobileBottomSheet() {
                         {[
                           { id: 'envelope', label: 'Phong bì 3D' },
                           { id: 'curtain', label: 'Rèm mở' },
+                          { id: 'doors', label: 'Cửa đôi Hỷ' },
+                          { id: 'fade', label: 'Màn sương tan' },
+                          { id: 'book', label: 'Lật trang' },
                         ].map((opt) => {
                           const active = (canvas.envelopeCover?.effectType || 'envelope') === opt.id;
                           return (
@@ -3816,7 +3819,7 @@ export default function StudioMobileBottomSheet() {
                                 setEnvelopeCover({
                                   ...canvas.envelopeCover,
                                   enabled: true,
-                                  effectType: opt.id as 'envelope' | 'curtain',
+                                  effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
                                   coverId: canvas.envelopeCover?.coverId || 'default',
                                 })
                               }
@@ -3831,6 +3834,53 @@ export default function StudioMobileBottomSheet() {
                           );
                         })}
                       </div>
+
+                      {(canvas.envelopeCover?.effectType || 'envelope') === 'envelope' && (
+                        <div className="space-y-1.5 pt-1">
+                          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 block">
+                            Mẫu bìa phong bì (8 mẫu)
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {[
+                              { id: 'default', name: 'Đỏ Ruby Cổ Điển', dot: '#8B1E2F' },
+                              { id: 'pink_clouds', name: 'Mây Hồng Lãng Mạn', dot: '#F4A2B8' },
+                              { id: 'green_envelope', name: 'Xanh Rêu Botanical', dot: '#2D4A3E' },
+                              { id: 'white_envelope', name: 'Trắng Ngọc Trai', dot: '#E5E7EB' },
+                              { id: 'rose_garden', name: 'Vườn Hồng Cổ Tích', dot: '#BE123C' },
+                              { id: 'red_garden', name: 'Đỏ Thẫm Sang Trọng', dot: '#7F1D1D' },
+                              { id: 'pastel_garden', name: 'Pastel Dịu Dàng', dot: '#FBCFE8' },
+                              { id: 'blue_garden', name: 'Xanh Biển Thanh Lịch', dot: '#1E3A8A' },
+                            ].map((preset) => {
+                              const active = (canvas.envelopeCover?.coverId || 'default') === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setEnvelopeCover({
+                                      ...canvas.envelopeCover,
+                                      enabled: true,
+                                      effectType: 'envelope',
+                                      coverId: preset.id,
+                                    })
+                                  }
+                                  className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-[11px] font-medium border text-left ${
+                                    active
+                                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-bold'
+                                      : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300'
+                                  }`}
+                                >
+                                  <span
+                                    className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
+                                    style={{ backgroundColor: preset.dot }}
+                                  />
+                                  <span className="truncate">{preset.name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
 
                       {canvas.envelopeCover?.effectType === 'curtain' && (
                         <div className="flex items-center gap-2 pt-1">
@@ -3908,6 +3958,9 @@ export default function StudioMobileBottomSheet() {
                         {[
                           { id: 'envelope', label: 'Phong bì 3D' },
                           { id: 'curtain', label: 'Rèm mở' },
+                          { id: 'doors', label: 'Cửa đôi Hỷ' },
+                          { id: 'fade', label: 'Màn sương tan' },
+                          { id: 'book', label: 'Lật trang' },
                         ].map((opt) => {
                           const active = (canvas.envelopeCover?.effectType || 'envelope') === opt.id;
                           return (
@@ -3918,7 +3971,7 @@ export default function StudioMobileBottomSheet() {
                                 setEnvelopeCover({
                                   ...canvas.envelopeCover,
                                   enabled: true,
-                                  effectType: opt.id as 'envelope' | 'curtain',
+                                  effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
                                   coverId: canvas.envelopeCover?.coverId || 'default',
                                 })
                               }
@@ -3933,6 +3986,53 @@ export default function StudioMobileBottomSheet() {
                           );
                         })}
                       </div>
+
+                      {(canvas.envelopeCover?.effectType || 'envelope') === 'envelope' && (
+                        <div className="space-y-1.5 pt-1">
+                          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 block">
+                            Mẫu bìa phong bì (8 mẫu)
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {[
+                              { id: 'default', name: 'Đỏ Ruby Cổ Điển', dot: '#8B1E2F' },
+                              { id: 'pink_clouds', name: 'Mây Hồng Lãng Mạn', dot: '#F4A2B8' },
+                              { id: 'green_envelope', name: 'Xanh Rêu Botanical', dot: '#2D4A3E' },
+                              { id: 'white_envelope', name: 'Trắng Ngọc Trai', dot: '#E5E7EB' },
+                              { id: 'rose_garden', name: 'Vườn Hồng Cổ Tích', dot: '#BE123C' },
+                              { id: 'red_garden', name: 'Đỏ Thẫm Sang Trọng', dot: '#7F1D1D' },
+                              { id: 'pastel_garden', name: 'Pastel Dịu Dàng', dot: '#FBCFE8' },
+                              { id: 'blue_garden', name: 'Xanh Biển Thanh Lịch', dot: '#1E3A8A' },
+                            ].map((preset) => {
+                              const active = (canvas.envelopeCover?.coverId || 'default') === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setEnvelopeCover({
+                                      ...canvas.envelopeCover,
+                                      enabled: true,
+                                      effectType: 'envelope',
+                                      coverId: preset.id,
+                                    })
+                                  }
+                                  className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-[11px] font-medium border text-left ${
+                                    active
+                                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-bold'
+                                      : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300'
+                                  }`}
+                                >
+                                  <span
+                                    className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
+                                    style={{ backgroundColor: preset.dot }}
+                                  />
+                                  <span className="truncate">{preset.name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
 
                       {canvas.envelopeCover?.effectType === 'curtain' && (
                         <div className="flex items-center gap-2 pt-1">

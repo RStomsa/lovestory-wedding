@@ -9,6 +9,7 @@ import StudioFallingOverlay from '@/components/editor/studio/StudioFallingOverla
 import StudioWidgetRenderer from '@/components/editor/studio/StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
 import CurtainOpeningEffect from '@/components/common/CurtainOpeningEffect';
+import ExtraOpeningEffects from '@/components/common/ExtraOpeningEffects';
 import { resolveFontFamily } from '@/lib/studioFonts';
 import { getImageFrameImgStyle } from '@/lib/studioUtils';
 import {
@@ -237,6 +238,16 @@ export default function StudioLivePreviewPage() {
           <CurtainOpeningEffect
             color={canvas.envelopeCover?.curtainColor || 'red'}
             subtitle={`${activeProfile?.groom?.shortName || activeProfile?.groom?.fullName || 'Chú Rể'} & ${activeProfile?.bride?.shortName || activeProfile?.bride?.fullName || 'Cô Dâu'}`}
+            onOpen={() => setEnvelopeDismissed(true)}
+            onClose={() => router.push('/editor/studio')}
+          />
+        ) : canvas.envelopeCover?.effectType === 'doors' ||
+          canvas.envelopeCover?.effectType === 'fade' ||
+          canvas.envelopeCover?.effectType === 'book' ? (
+          <ExtraOpeningEffects
+            effectType={canvas.envelopeCover.effectType}
+            groomName={activeProfile?.groom?.shortName || activeProfile?.groom?.fullName || 'Chú Rể'}
+            brideName={activeProfile?.bride?.shortName || activeProfile?.bride?.fullName || 'Cô Dâu'}
             onOpen={() => setEnvelopeDismissed(true)}
             onClose={() => router.push('/editor/studio')}
           />

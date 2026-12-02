@@ -1939,7 +1939,7 @@ export default function StudioLeftRail() {
                         backgroundColor: 'transparent',
                         borderWidth: 0,
                       };
-                      let continuousAnimation: any = undefined;
+                      const continuousAnimation: any = undefined;
 
                       const mainCeremony =
                         weddingProfile.ceremonies.find((c) => c.isMain) || weddingProfile.ceremonies[0];
@@ -2520,6 +2520,9 @@ export default function StudioLeftRail() {
                     {[
                       { id: 'envelope', label: 'Phong bì 3D' },
                       { id: 'curtain', label: 'Rèm mở' },
+                      { id: 'doors', label: 'Cửa đôi Hỷ' },
+                      { id: 'fade', label: 'Màn sương tan' },
+                      { id: 'book', label: 'Lật trang' },
                     ].map((opt) => {
                       const active = (canvas.envelopeCover?.effectType || 'envelope') === opt.id;
                       return (
@@ -2530,7 +2533,7 @@ export default function StudioLeftRail() {
                             setEnvelopeCover({
                               ...canvas.envelopeCover,
                               enabled: true,
-                              effectType: opt.id as 'envelope' | 'curtain',
+                              effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
                               coverId: canvas.envelopeCover?.coverId || 'default',
                             })
                           }

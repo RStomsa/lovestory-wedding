@@ -47,7 +47,7 @@ interface StudioState {
   setCanvasCoverImage: (coverImage: string) => void;
   templateBaselineTexts: Record<string, string>;
   setFallingEffect: (effect: FallingEffectConfig) => void;
-  setEnvelopeCover: (cover: { enabled: boolean; effectType?: 'envelope' | 'curtain'; curtainColor?: 'red' | 'blue' | 'pink'; coverId: string; rememberOpened?: boolean; autoOpen?: boolean }) => void;
+  setEnvelopeCover: (cover: { enabled: boolean; effectType?: 'envelope' | 'curtain' | 'doors' | 'fade' | 'book'; curtainColor?: 'red' | 'blue' | 'pink'; coverId: string; rememberOpened?: boolean; autoOpen?: boolean }) => void;
   
   // Push-Down & Spacing Engine
   autoPushDown: boolean;
@@ -1310,8 +1310,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
     let minX = Math.min(...targets.map((e) => e.x));
     let maxX = Math.max(...targets.map((e) => e.x + e.width));
-    let minY = Math.min(...targets.map((e) => e.y));
-    let maxY = Math.max(...targets.map((e) => e.y + e.height));
+    const minY = Math.min(...targets.map((e) => e.y));
+    const maxY = Math.max(...targets.map((e) => e.y + e.height));
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
 
@@ -1425,7 +1425,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     };
 
     let nextElements = [...elements];
-    let nextCanvas = { ...canvas };
+    const nextCanvas = { ...canvas };
 
     if (shouldPush) {
       const pushAmount = el.height + gap;
