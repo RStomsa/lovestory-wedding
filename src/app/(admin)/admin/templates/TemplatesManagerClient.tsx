@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { STUDIO_FONTS, loadCustomFontFile } from '@/lib/studioFonts';
 import Link from 'next/link';
 import {
   Plus,
@@ -57,6 +58,11 @@ export default function TemplatesManagerClient({
   initialTrashedTemplates = [],
   initialHarvestedTemplates = [],
 }: Props) {
+  useEffect(() => {
+    STUDIO_FONTS.forEach((f) => {
+      if (f.fileUrl) loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
+    });
+  }, []);
   // Tabs: Catalog, Trash, 188 Harvested templates, VIP Modern templates, Core Engines, Typography & Effects
   const [activeTab, setActiveTab] = useState<'catalog' | 'trash' | 'harvested' | 'minvite' | 'engines' | 'typography-effects'>('catalog');
 
