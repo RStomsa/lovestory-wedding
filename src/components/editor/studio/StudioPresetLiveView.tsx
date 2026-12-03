@@ -73,6 +73,10 @@ interface StudioPresetLiveViewProps {
   replayKey?: number;
 }
 
+import { STUDIO_FONTS, loadCustomFontFile } from '@/lib/studioFonts';
+
+let presetFontsPreloaded = false;
+
 export default function StudioPresetLiveView({
   canvas = {},
   elements,
@@ -81,6 +85,14 @@ export default function StudioPresetLiveView({
   guestName,
   replayKey = 0,
 }: StudioPresetLiveViewProps) {
+  React.useEffect(() => {
+    if (presetFontsPreloaded) return;
+    presetFontsPreloaded = true;
+    STUDIO_FONTS.forEach((f) => {
+      if (f.fileUrl) loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
+    });
+  }, []);
+
   const baseWidth = canvas.width || 500;
   const baseHeight = canvas.height || 5200;
   const scale = viewportWidth / baseWidth;
