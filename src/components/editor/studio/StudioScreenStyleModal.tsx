@@ -304,10 +304,17 @@ export default function StudioScreenStyleModal() {
   // Generate actual elements for curated blocks so users see a live miniature layout preview
   const curatedBlockPreviews = useMemo(
     () =>
-      availableBlocks.map((block) => ({
-        block,
-        elements: block.generateElements(startY, groom, bride, date, venue, paletteColor),
-      })),
+      availableBlocks.map((block) => {
+        try {
+          return {
+            block,
+            elements: block.generateElements(startY, groom, bride, date, venue, paletteColor) || [],
+          };
+        } catch (err) {
+          console.error('Failed to generate block preview:', block.id, err);
+          return { block, elements: [] };
+        }
+      }),
     [availableBlocks, startY, groom, bride, date, venue, paletteColor]
   );
 
