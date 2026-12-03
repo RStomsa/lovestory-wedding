@@ -232,7 +232,10 @@ export default function StudioLivePreviewPage() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-stone-900 flex flex-col items-center justify-start relative">
+    <div
+      className="min-h-screen w-full overflow-x-hidden flex flex-col items-center justify-start relative"
+      style={{ background: canvas.background || '#FAF7F2' }}
+    >
       {showEnvelope &&
         (canvas.envelopeCover?.effectType === 'curtain' ? (
           <CurtainOpeningEffect
