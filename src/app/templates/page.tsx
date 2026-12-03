@@ -562,6 +562,17 @@ function CatalogPhoneCard({
   const templateCode = tmpl.code || `Mẫu ${String(idx + 1).padStart(2, '0')}`;
   const templateSubtitle = tmpl.subtitle || tmpl.name.replace(/^Mẫu\s*\d+\s*[-—:]\s*/i, '');
 
+  useEffect(() => {
+    if (viewportRef.current) {
+      setViewportW(viewportRef.current.clientWidth || 258);
+    }
+    if (!livePreset) {
+      fetchStudioPresetCached(tmpl.slug || tmpl.id).then((preset) => {
+        if (preset) setLivePreset(preset);
+      });
+    }
+  }, [tmpl.slug, tmpl.id]);
+
   const handleMouseEnter = () => {
     setIsHovered(true);
     if (viewportRef.current) {
@@ -647,7 +658,7 @@ function CatalogPhoneCard({
             ref={viewportRef}
             className="w-full h-full overflow-hidden relative"
           >
-            {showLiveScroller && livePreset ? (
+            {livePreset ? (
               <StudioPresetLiveView
                 canvas={livePreset.config}
                 elements={livePreset.elements}
