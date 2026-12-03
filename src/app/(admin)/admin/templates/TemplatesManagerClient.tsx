@@ -1395,6 +1395,30 @@ export default function TemplatesManagerClient({
                       >
                         + Mở bán
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Xoá mẫu "${item.name}" khỏi thư viện?`)) return;
+                          try {
+                            await fetch('/api/admin/templates/trash', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                id: item.slug || item.id,
+                                slug: item.slug,
+                                name: item.name,
+                                source: 'harvested',
+                              }),
+                            });
+                          } catch {}
+                          window.location.reload();
+                        }}
+                        className="text-rose-600 hover:text-rose-700 hover:underline font-medium text-[11px]"
+                        title="Xoá mẫu này khỏi thư viện"
+                      >
+                        Xoá
+                      </button>
                     </div>
                   </div>
                 </div>
