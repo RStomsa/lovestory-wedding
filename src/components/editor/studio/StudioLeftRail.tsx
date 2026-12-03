@@ -2847,6 +2847,80 @@ export default function StudioLeftRail() {
 
             {/* Modal Body */}
             <div className="flex-1 overflow-y-auto py-4 space-y-6 pr-1">
+              {/* Section 0: Kiểu hiệu ứng mở thiệp */}
+              <div className="mb-5">
+                <h4 className="text-xs font-bold text-stone-700 dark:text-stone-300 mb-2.5 flex items-center gap-1.5">
+                  <span>✨</span> Kiểu hiệu ứng mở thiệp
+                </h4>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {[
+                    { id: 'envelope', label: 'Phong bì 3D' },
+                    { id: 'curtain', label: 'Rèm mở' },
+                    { id: 'doors', label: 'Cửa đôi Hỷ' },
+                    { id: 'fade', label: 'Màn sương tan' },
+                    { id: 'book', label: 'Lật trang' },
+                  ].map((opt) => {
+                    const active = (canvas.envelopeCover?.effectType || 'envelope') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setEnvelopeCover({
+                            ...canvas.envelopeCover,
+                            enabled: true,
+                            effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
+                            coverId: canvas.envelopeCover?.coverId || 'default',
+                          })
+                        }
+                        className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                            : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-rose-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {canvas.envelopeCover?.effectType === 'curtain' && (
+                  <div className="flex items-center gap-2 mt-2.5">
+                    <span className="text-xs text-stone-500">Màu rèm:</span>
+                    {[
+                      { id: 'red', label: 'Đỏ', dot: 'bg-red-600' },
+                      { id: 'pink', label: 'Hồng', dot: 'bg-pink-400' },
+                      { id: 'blue', label: 'Xanh', dot: 'bg-blue-600' },
+                    ].map((c) => {
+                      const active = (canvas.envelopeCover?.curtainColor || 'red') === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() =>
+                            setEnvelopeCover({
+                              ...canvas.envelopeCover,
+                              enabled: true,
+                              effectType: 'curtain',
+                              curtainColor: c.id as 'red' | 'blue' | 'pink',
+                              coverId: canvas.envelopeCover?.coverId || 'default',
+                            })
+                          }
+                          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer ${
+                            active
+                              ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
+                              : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300'
+                          }`}
+                        >
+                          <span className={`w-2.5 h-2.5 rounded-full ${c.dot}`} />
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Section 1: Chọn bìa có sẵn */}
               <div className="space-y-3">
                 <span className="text-xs font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
