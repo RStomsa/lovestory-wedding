@@ -383,6 +383,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
   const [isPublishingUser, setIsPublishingUser] = useState(false);
   const [publishSuccessData, setPublishSuccessData] = useState<{ slug: string; url: string; title: string } | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [publishRequiresLogin, setPublishRequiresLogin] = useState(false);
   const [publishRequiresUpgrade, setPublishRequiresUpgrade] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -449,6 +450,9 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
 
       const pubData = await pubRes.json();
       if (!pubRes.ok) {
+        if (pubRes.status === 401) {
+          setPublishRequiresLogin(true);
+        }
         if (pubData.requiresUpgrade) {
           setPublishRequiresUpgrade(true);
           throw new Error(pubData.error || 'Mẫu thiệp này yêu cầu nâng cấp gói');
@@ -1300,6 +1304,16 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                     <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
                     <div className="space-y-2 flex-1">
                       <span>{publishError}</span>
+                      {publishRequiresLogin && (
+                        <a
+                          href="/login?redirect=/editor/studio"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-colors"
+                        >
+                          <span>Đăng nhập ngay (mở tab mới)</span>
+                        </a>
+                      )}
                       {publishRequiresUpgrade && (
                         <button
                           type="button"
