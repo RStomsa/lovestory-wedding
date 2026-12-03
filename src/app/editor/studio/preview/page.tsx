@@ -10,7 +10,7 @@ import StudioWidgetRenderer from '@/components/editor/studio/StudioWidgetRendere
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
 import CurtainOpeningEffect from '@/components/common/CurtainOpeningEffect';
 import ExtraOpeningEffects from '@/components/common/ExtraOpeningEffects';
-import { resolveFontFamily } from '@/lib/studioFonts';
+import { resolveFontFamily, STUDIO_FONTS, loadCustomFontFile } from '@/lib/studioFonts';
 import { getImageFrameImgStyle } from '@/lib/studioUtils';
 import {
   resolveTextEffectStyling,
@@ -25,6 +25,11 @@ import {
 
 export default function StudioLivePreviewPage() {
   const router = useRouter();
+  useEffect(() => {
+    STUDIO_FONTS.forEach((f) => {
+      if (f.fileUrl) loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
+    });
+  }, []);
   const [canvasData, setCanvasData] = useState<{
     canvas: CanvasConfig;
     elements: CanvasElement[];

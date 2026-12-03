@@ -7,7 +7,7 @@ import { CanvasConfig, CanvasElement, WeddingProfileData } from './studioTypes';
 import StudioFallingOverlay from './StudioFallingOverlay';
 import StudioWidgetRenderer from './StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
-import { resolveFontFamily } from '@/lib/studioFonts';
+import { resolveFontFamily, STUDIO_FONTS, loadCustomFontFile } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl, getImageFrameImgStyle } from '@/lib/studioUtils';
 import {
   resolveTextEffectStyling,
