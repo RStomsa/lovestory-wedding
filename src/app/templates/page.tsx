@@ -64,12 +64,27 @@ const SORT_OPTIONS: { id: SortOption; label: string }[] = [
 ];
 
 export default function TemplatesCatalogPage() {
+  const [fontsReady, setFontsReady] = useState(false);
+
   useEffect(() => {
-    STUDIO_FONTS.forEach((f) => {
-      if (f.fileUrl) {
-        loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
+    let settled = false;
+    const done = () => {
+      if (!settled) {
+        settled = true;
+        setFontsReady(true);
       }
+    };
+    const fallbackTimer = setTimeout(done, 2500);
+    Promise.all([
+      ...STUDIO_FONTS.filter((f) => f.fileUrl).map((f) =>
+        loadCustomFontFile(f.name, f.fileUrl!).catch(() => false)
+      ),
+      typeof document !== 'undefined' && 'fonts' in document ? document.fonts.ready : Promise.resolve(),
+    ]).finally(() => {
+      clearTimeout(fallbackTimer);
+      done();
     });
+    return () => clearTimeout(fallbackTimer);
   }, []);
   const { user, openUpgradeModal } = useAuth();
   const isAdmin = user?.role === 'ADMIN' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
@@ -552,6 +567,28 @@ function CatalogPhoneCard({
 }) {
   const viewportRef = React.useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
+  const [fontsReady, setFontsReady] = useState(false);
+
+  useEffect(() => {
+    let settled = false;
+    const done = () => {
+      if (!settled) {
+        settled = true;
+        setFontsReady(true);
+      }
+    };
+    const timer = setTimeout(done, 2500);
+    if (typeof document !== 'undefined' && 'fonts' in document) {
+      document.fonts.ready.then(() => {
+        clearTimeout(timer);
+        done();
+      });
+    } else {
+      clearTimeout(timer);
+      done();
+    }
+    return () => clearTimeout(timer);
+  }, []);
   const [hasLongThumb, setHasLongThumb] = useState(false);
   const [viewportW, setViewportW] = useState(258);
   const [livePreset, setLivePreset] = useState<CachedStudioPreset | null>(() =>
@@ -658,7 +695,7 @@ function CatalogPhoneCard({
             ref={viewportRef}
             className="w-full h-full overflow-hidden relative"
           >
-            {livePreset ? (
+            {fontsReady && livePreset ? (
               <StudioPresetLiveView
                 canvas={livePreset.config}
                 elements={livePreset.elements}
@@ -666,27 +703,12 @@ function CatalogPhoneCard({
                 interactive={false}
               />
             ) : (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={tmpl.longThumbnail}
-                alt={tmpl.name}
-                loading="lazy"
-                decoding="async"
-                onLoad={(e) => {
-                  const img = e.currentTarget;
-                  if (img.naturalWidth > 0) {
-                    setHasLongThumb(img.naturalHeight / img.naturalWidth >= 2.5);
-                  }
-                }}
-                onError={(e) => {
-                  if (!e.currentTarget.src.endsWith('/assets/uploads/thumbnails/thiep-cuoi-165.png')) {
-                    e.currentTarget.src = '/assets/uploads/thumbnails/thiep-cuoi-165.png';
-                  }
-                }}
-                className={`w-full block ${
-                  hasLongThumb ? 'h-auto object-top' : 'h-full object-cover object-top'
-                }`}
-              />
+              <div className="w-full h-full bg-stone-100 dark:bg-stone-800 animate-pulse flex flex-col items-center justify-center p-6 gap-4">
+                <div className="w-2/3 h-4 rounded-full bg-stone-200 dark:bg-stone-700" />
+                <div className="w-1/2 h-3 rounded-full bg-stone-200 dark:bg-stone-700" />
+                <div className="w-full flex-1 rounded-2xl bg-stone-200/80 dark:bg-stone-700/80 my-2" />
+                <div className="w-3/4 h-3 rounded-full bg-stone-200 dark:bg-stone-700" />
+              </div>
             )}
           </div>
 
