@@ -23,6 +23,7 @@ import StudioPresetLiveView, {
 } from '@/components/editor/studio/StudioPresetLiveView';
 import UserDropdown from '@/components/auth/UserDropdown';
 import { useAuth } from '@/context/AuthContext';
+import { STUDIO_FONTS, loadCustomFontFile } from '@/lib/studioFonts';
 
 type CategoryFilter = 'all' | 'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary';
 type StyleFilter = 'all' | 'envelope' | 'traditional' | 'minimalist' | 'korean_pastel' | 'editorial';
@@ -63,6 +64,13 @@ const SORT_OPTIONS: { id: SortOption; label: string }[] = [
 ];
 
 export default function TemplatesCatalogPage() {
+  useEffect(() => {
+    STUDIO_FONTS.forEach((f) => {
+      if (f.fileUrl) {
+        loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
+      }
+    });
+  }, []);
   const { user, openUpgradeModal } = useAuth();
   const isAdmin = user?.role === 'ADMIN' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
 
