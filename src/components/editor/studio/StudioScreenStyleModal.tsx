@@ -1,6 +1,39 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+
+class ScreenStyleErrorBoundary extends React.Component<
+  { children: React.ReactNode; onClose: () => void },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode; onClose: () => void }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Lỗi hiển thị bảng đổi màn' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white dark:bg-stone-900 rounded-2xl p-6 max-w-sm w-full text-center space-y-3 shadow-2xl border border-stone-200 dark:border-stone-800">
+            <p className="text-sm font-bold text-rose-600">Không thể tải mẫu đổi màn</p>
+            <p className="text-xs text-stone-500 break-words">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={this.props.onClose}
+              className="px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold"
+            >
+              Đóng lại
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import {
   X,
   Sparkles,
@@ -410,6 +443,7 @@ export default function StudioScreenStyleModal() {
   };
 
   return (
+    <ScreenStyleErrorBoundary onClose={() => setActiveScreenPickerIndex(null)}>
     <div className="fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5 animate-in fade-in duration-200">
       <div className="relative w-full max-w-4xl max-h-[92vh] bg-white dark:bg-stone-900 rounded-3xl shadow-2xl border border-stone-200 dark:border-stone-800 flex flex-col overflow-hidden">
         {/* Header */}
@@ -870,5 +904,6 @@ export default function StudioScreenStyleModal() {
         </div>
       )}
     </div>
+    </ScreenStyleErrorBoundary>
   );
 }
