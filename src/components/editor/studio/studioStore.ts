@@ -66,6 +66,7 @@ interface StudioState {
   updateElementsBatch: (updates: { id: string; updates: Partial<CanvasElement> }[], recordHistory?: boolean) => void;
   alignSelectedElements: (alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void;
   pushSelectedElements: (dy: number) => void;
+  compactEmptySpaces: (maxAllowedGap?: number) => void;
   addElement: (el: Omit<CanvasElement, 'id' | 'zIndex'>) => void;
   updateElement: (id: string, updates: Partial<CanvasElement>, recordHistory?: boolean) => void;
   removeElement: (id: string) => void;
@@ -1464,6 +1465,40 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       canvas: nextCanvas,
       selectedId: newId,
       selectedIds: [newId],
+      hasUnsavedChanges: true,
+    });
+  },
+
+  compactEmptySpaces: (maxAllowedGap = 100) => {
+    const { elements, past, canvas } = get();
+    if (elements.length === 0) return;
+    const sorted = [...elements].sort((a, b) => a.y - b.y);
+    let maxBottom = 0;
+    let totalShift = 0;
+    const shiftById = new Map<string, number>();
+
+    for (const el of sorted) {
+      const currentY = el.y - totalShift;
+      if (maxBottom > 0 && currentY - maxBottom > maxAllowedGap) {
+        const extraGap = currentY - maxBottom - 40;
+        totalShift += extraGap;
+      }
+      const nextY = Math.max(0, el.y - totalShift);
+      shiftById.set(el.id, nextY);
+      maxBottom = Math.max(maxBottom, nextY + (el.height || 0));
+    }
+
+    const nextElements = elements.map((el) => ({
+      ...el,
+      y: shiftById.get(el.id) ?? el.y,
+    }));
+    const nextHeight = Math.max(850, Math.round(maxBottom + 80));
+
+    set({
+      past: [...past, elements],
+      future: [],
+      elements: nextElements,
+      canvas: { ...canvas, height: nextHeight },
       hasUnsavedChanges: true,
     });
   },

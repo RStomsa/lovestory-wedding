@@ -23,6 +23,7 @@ import {
 } from '@/lib/studioElementRenderHelpers';
 import {
   Copy,
+  ArrowUpFromLine,
   Trash2,
   MoreHorizontal,
   ZoomIn,
@@ -84,6 +85,7 @@ export default function StudioCanvas() {
     setElementsLocked,
     addElement,
     pushElementsBelow,
+    compactEmptySpaces,
     updateElement,
     removeElement,
     duplicateElement,
@@ -2676,6 +2678,14 @@ export default function StudioCanvas() {
         </button>
         <div className="w-3.5 h-[1px] bg-stone-200 dark:bg-stone-700 my-0.5" />
         {/* Toggle Multi-Select Mode Button */}
+        <button
+          onClick={() => compactEmptySpaces(100)}
+          className="p-1.5 rounded-full transition-all hover:bg-rose-50 dark:hover:bg-rose-950/40 text-stone-600 dark:text-stone-300 hover:text-rose-600"
+          title="Xoá đoạn trống (tự động dồn các khối phía dưới lên gọn gàng)"
+        >
+          <ArrowUpFromLine className="w-4 h-4" />
+        </button>
+        <div className="w-3.5 h-[1px] bg-stone-200 dark:bg-stone-700 my-0.5" />
         <button
           onClick={() => toggleMultiSelectMode()}
           className={`p-1.5 rounded-full transition-all ${
