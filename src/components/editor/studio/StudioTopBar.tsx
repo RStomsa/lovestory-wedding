@@ -47,7 +47,7 @@ interface StudioTopBarProps {
 }
 
 export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
-  const { user, openUpgradeModal } = useAuth();
+  const { user, isAuthenticated, openAuthModal, openUpgradeModal } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
 
   const {
@@ -557,6 +557,15 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
 
         {/* Right: Undo/Redo, AI, Xem, •••, Lưu/Xuất bản */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {mode === 'user' && !isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-[11px] font-bold transition-colors shrink-0"
+            >
+              Đăng nhập
+            </button>
+          )}
           {/* Undo / Redo */}
           <div className="flex items-center gap-0.5">
             <button
@@ -1305,14 +1314,13 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                     <div className="space-y-2 flex-1">
                       <span>{publishError}</span>
                       {publishRequiresLogin && (
-                        <a
-                          href="/login?redirect=/editor/studio"
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => openAuthModal('login')}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-colors"
                         >
-                          <span>Đăng nhập ngay (mở tab mới)</span>
-                        </a>
+                          <span>Đăng nhập ngay</span>
+                        </button>
                       )}
                       {publishRequiresUpgrade && (
                         <button
