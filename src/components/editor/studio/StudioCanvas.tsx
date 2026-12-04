@@ -2069,7 +2069,7 @@ export default function StudioCanvas() {
             return (
               <div
                 data-export-ignore="true"
-                className="absolute z-50 flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-xl rounded-full px-2 py-1 gap-1 text-stone-700 dark:text-stone-200"
+                className="absolute z-[90] flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-xl rounded-full px-2 py-1 gap-1 text-stone-700 dark:text-stone-200"
                 style={{
                   left: `${Math.max(8, Math.min(canvas.width - 280, selectedEl.x + selectedEl.width / 2 - 135))}px`,
                   top: `${selectedEl.y > 60 ? selectedEl.y - 52 : selectedEl.y + selectedEl.height + 48}px`,
@@ -2094,6 +2094,43 @@ export default function StudioCanvas() {
                     <Move className="w-3.5 h-3.5" />
                     <span>{moveArmedId === selectedEl.id ? 'Đang di chuyển' : 'Di chuyển'}</span>
                   </button>
+                )}
+
+                {/* Quick Font Size - / + for Text Elements */}
+                {selectedEl.type === 'text' && !selectedEl.isLocked && (
+                  <div className="flex items-center gap-0.5 px-1 border-r border-stone-200 dark:border-stone-700 mr-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateElement(
+                          selectedEl.id,
+                          { fontSize: Math.max(8, (selectedEl.fontSize || 16) - 2) },
+                          true
+                        )
+                      }
+                      className="px-1.5 py-0.5 rounded hover:bg-stone-100 dark:hover:bg-stone-800 text-[11px] font-bold"
+                      title="Giảm cỡ chữ (-2px)"
+                    >
+                      A-
+                    </button>
+                    <span className="text-[10px] font-mono text-stone-500 min-w-[20px] text-center">
+                      {selectedEl.fontSize || 16}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateElement(
+                          selectedEl.id,
+                          { fontSize: Math.min(120, (selectedEl.fontSize || 16) + 2) },
+                          true
+                        )
+                      }
+                      className="px-1.5 py-0.5 rounded hover:bg-stone-100 dark:hover:bg-stone-800 text-[11px] font-bold"
+                      title="Tăng cỡ chữ (+2px)"
+                    >
+                      A+
+                    </button>
+                  </div>
                 )}
 
                 {/* Lock / Unlock Individual Item Toggle */}
