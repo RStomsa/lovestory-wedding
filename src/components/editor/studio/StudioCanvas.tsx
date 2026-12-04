@@ -2069,9 +2069,9 @@ export default function StudioCanvas() {
             return (
               <div
                 data-export-ignore="true"
-                className="absolute z-[90] flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-xl rounded-full px-2 py-1 gap-1 text-stone-700 dark:text-stone-200"
+                className="absolute z-[90] max-w-[calc(100%-16px)] overflow-x-auto no-scrollbar flex items-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-xl rounded-full px-2 py-1 gap-1 text-stone-700 dark:text-stone-200"
                 style={{
-                  left: `${Math.max(8, Math.min(canvas.width - 280, selectedEl.x + selectedEl.width / 2 - 135))}px`,
+                  left: `${Math.max(8, Math.min(canvas.width - 360, selectedEl.x + selectedEl.width / 2 - 180))}px`,
                   top: `${selectedEl.y > 60 ? selectedEl.y - 52 : selectedEl.y + selectedEl.height + 48}px`,
                 }}
                 onClick={(e) => e.stopPropagation()}
@@ -2132,6 +2132,24 @@ export default function StudioCanvas() {
                     </button>
                   </div>
                 )}
+
+                {/* Step Z-Index +1 / -1 Layer */}
+                <button
+                  type="button"
+                  onClick={() => updateElement(selectedEl.id, { zIndex: (selectedEl.zIndex || 1) + 1 }, true)}
+                  className="px-1.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 text-[10px] font-bold shrink-0"
+                  title="Đưa lên 1 lớp"
+                >
+                  +1 lớp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateElement(selectedEl.id, { zIndex: Math.max(0, (selectedEl.zIndex || 1) - 1) }, true)}
+                  className="px-1.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 text-[10px] font-bold shrink-0"
+                  title="Đưa xuống 1 lớp"
+                >
+                  -1 lớp
+                </button>
 
                 {/* Lock / Unlock Individual Item Toggle */}
                 <button
