@@ -292,6 +292,27 @@ export default function StudioScreenStyleModal() {
   const [aiPrompt, setAiPrompt] = useState('');
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
   const [aiVariants, setAiVariants] = useState<AiScreenDesignVariant[]>([]);
+  const isAdminMode = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const [pinnedAiBlocks, setPinnedAiBlocks] = useState<Array<{ screenIndex: number; variant: AiScreenDesignVariant }>>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('lovestory_pinned_screen_blocks');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const handlePinAiVariant = (variant: AiScreenDesignVariant) => {
+    setPinnedAiBlocks((prev) => {
+      if (prev.some((p) => p.screenIndex === screenIdx && p.variant.id === variant.id)) return prev;
+      const next = [...prev, { screenIndex: screenIdx, variant }];
+      try {
+        localStorage.setItem('lovestory_pinned_screen_blocks', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [syncCanvasBg, setSyncCanvasBg] = useState(false);
@@ -601,6 +622,21 @@ export default function StudioScreenStyleModal() {
                                   {variant.styleName}
                                 </span>
                                 <div className="flex items-center gap-1 shrink-0">
+                                  {isAdminMode && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handlePinAiVariant(variant);
+                                      }}
+                                      className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition-colors cursor-pointer"
+                                      title="Ghim mẫu AI này vào danh sách mẫu tĩnh"
+                                    >
+                                      {pinnedAiBlocks.some((p) => p.screenIndex === screenIdx && p.variant.id === variant.id)
+                                        ? 'Đã ghim'
+                                        : 'Ghim mẫu'}
+                                    </button>
+                                  )}
                                   <span
                                     className="w-3 h-3 rounded-full border border-stone-300"
                                     style={{ backgroundColor: variant.palette.bg }}
