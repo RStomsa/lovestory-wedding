@@ -1354,7 +1354,7 @@ export default function TemplatesManagerClient({
                     {/* Hover Actions Overlay */}
                     <div className="absolute inset-0 bg-stone-900/40 backdrop-blur-2xs opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-3.5 z-20">
                       <Link
-                        href={`/editor/studio?template=${encodeURIComponent(item.slug)}`}
+                        href={`/admin/studio?template=${encodeURIComponent(item.slug)}`}
                         target="_blank"
                         className="w-full py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 font-medium text-xs text-center flex items-center justify-center gap-1.5 shadow-md transition-colors"
                       >
@@ -1386,7 +1386,7 @@ export default function TemplatesManagerClient({
 
                     <div className="flex items-center justify-between pt-1 border-t border-stone-100 text-[11px]">
                       <Link
-                        href={`/editor/studio?template=${encodeURIComponent(item.slug)}`}
+                        href={`/admin/studio?template=${encodeURIComponent(item.slug)}`}
                         target="_blank"
                         className="text-stone-600 hover:text-stone-900 font-medium flex items-center gap-1 text-[11px] transition-colors"
                       >
@@ -1530,7 +1530,7 @@ export default function TemplatesManagerClient({
                     {/* Hover Overlay Action Buttons */}
                     <div className="absolute inset-0 bg-stone-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-2 p-3 backdrop-blur-[2px]">
                       <Link
-                        href={`/editor/studio?template=${encodeURIComponent(item.slug)}`}
+                        href={`/admin/studio?template=${encodeURIComponent(item.slug)}`}
                         target="_blank"
                         className="w-full py-2 px-3 rounded-xl bg-white text-stone-900 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md hover:bg-stone-100 transition-colors"
                       >
