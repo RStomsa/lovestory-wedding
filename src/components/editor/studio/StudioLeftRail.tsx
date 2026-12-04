@@ -111,6 +111,54 @@ export default function StudioLeftRail() {
   // Collapsible sub-panel drawer state
   const [isDrawerOpen, setIsDrawerOpen] = useState(true);
   const [isEnvelopeModalOpen, setIsEnvelopeModalOpen] = useState(false);
+  const [savedBackgrounds, setSavedBackgrounds] = useState<
+    Array<{
+      id: string;
+      name: string;
+      background: string;
+      backgroundImage?: string;
+      backgroundImageMode?: string;
+      backgroundImageOpacity?: number;
+      backgroundOverlayOpacity?: number;
+      backgroundOverlayColor?: string;
+    }>
+  >(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('lovestory_saved_backgrounds');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const handleSaveCurrentBackground = () => {
+    const name = window.prompt('Đặt tên cho mẫu nền thiệp này:', `Nền thiệp #${savedBackgrounds.length + 1}`);
+    if (!name || !name.trim()) return;
+    const item = {
+      id: `bg-${Date.now()}`,
+      name: name.trim(),
+      background: canvas.background,
+      backgroundImage: canvas.backgroundImage,
+      backgroundImageMode: canvas.backgroundImageMode,
+      backgroundImageOpacity: canvas.backgroundImageOpacity,
+      backgroundOverlayOpacity: canvas.backgroundOverlayOpacity,
+      backgroundOverlayColor: canvas.backgroundOverlayColor,
+    };
+    const next = [item, ...savedBackgrounds];
+    setSavedBackgrounds(next);
+    try {
+      localStorage.setItem('lovestory_saved_backgrounds', JSON.stringify(next));
+    } catch {}
+  };
+
+  const handleDeleteSavedBackground = (id: string) => {
+    const next = savedBackgrounds.filter((b) => b.id !== id);
+    setSavedBackgrounds(next);
+    try {
+      localStorage.setItem('lovestory_saved_backgrounds', JSON.stringify(next));
+    } catch {}
+  };
 
   // Background sub-tabs: Màu nền | Hình nền
   const [bgSubTab, setBgSubTab] = useState<'color' | 'image'>('color');
@@ -1636,7 +1684,7 @@ export default function StudioLeftRail() {
                     : {}),
                 }}
               />
-              <div className="overflow-hidden">
+              <div className="overflow-hidden flex-1">
                 <span className="text-[10px] text-stone-400 block font-medium">Nền đang dùng</span>
                 <h4 className="font-bold text-stone-800 dark:text-stone-100 text-xs">
                   {canvas.backgroundImage
@@ -1652,6 +1700,102 @@ export default function StudioLeftRail() {
                     ? 'Đa sắc dải màu'
                     : canvas.background}
                 </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSaveCurrentBackground}
+                className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 shadow-xs transition-colors cursor-pointer"
+                title="Lưu nền thiệp hiện tại để dùng lại"
+              >
+                Lưu nền
+              </button>
+            </div>
+
+            {/* Nền đã lưu */}
+            {savedBackgrounds.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block">
+                  Nền thiệp đã lưu ({savedBackgrounds.length})
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {savedBackgrounds.map((bg) => (
+                    <div
+                      key={bg.id}
+                      className="group relative rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden bg-white dark:bg-stone-900"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCanvasBackground(bg.background);
+                          if (bg.backgroundImage) {
+                            setCanvasBackgroundImage(bg.backgroundImage, {
+                              mode: (bg.backgroundImageMode as any) || 'cover',
+                              opacity: bg.backgroundImageOpacity ?? 1,
+                              overlayColor: bg.backgroundOverlayColor || '#000000',
+                              overlayOpacity: bg.backgroundOverlayOpacity ?? 0,
+                            });
+                          } else {
+                            setCanvasBackgroundImage(undefined);
+                          }
+                        }}
+                        className="w-full text-left cursor-pointer"
+                      >
+                        <div
+                          className="w-full h-12 bg-cover bg-center"
+                          style={{
+                            background: bg.background,
+                            ...(bg.backgroundImage
+                              ? { backgroundImage: `url("${resolveStudioAssetUrl(bg.backgroundImage)}")` }
+                              : {}),
+                          }}
+                        />
+                        <span className="block px-1.5 py-1 text-[10px] font-semibold text-stone-700 dark:text-stone-200 truncate">
+                          {bg.name}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSavedBackground(bg.id)}
+                        className="absolute top-1 right-1 w-4 h-4 rounded-full bg-black/60 text-white text-[10px] hidden group-hover:flex items-center justify-center cursor-pointer"
+                        title="Xoá nền đã lưu"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Thiết kế nền Gradient nhanh */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block">
+                Thiết kế nền Gradient
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { name: 'Kem Hoàng Gia', css: 'linear-gradient(180deg, #FAF7F2 0%, #EFE5D5 100%)' },
+                  { name: 'Hồng Phấn', css: 'linear-gradient(180deg, #FFF5F7 0%, #FDE2E8 100%)' },
+                  { name: 'Ngọc Lục Bảo', css: 'linear-gradient(180deg, #132A23 0%, #24473B 100%)' },
+                  { name: 'Đỏ Ruby Nhung', css: 'linear-gradient(180deg, #5C101B 0%, #8B1E2F 100%)' },
+                  { name: 'Trắng Sứ', css: 'linear-gradient(180deg, #FFFFFF 0%, #F3F4F6 100%)' },
+                  { name: 'Xanh Pastel', css: 'linear-gradient(180deg, #F0F7FF 0%, #DCEBFF 100%)' },
+                ].map((g) => (
+                  <button
+                    key={g.name}
+                    type="button"
+                    onClick={() => {
+                      setCanvasBackgroundImage(undefined);
+                      setCanvasBackground(g.css);
+                    }}
+                    className="rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden text-left hover:border-rose-400 transition-colors cursor-pointer"
+                  >
+                    <div className="w-full h-8" style={{ background: g.css }} />
+                    <span className="block px-1.5 py-1 text-[10px] font-medium text-stone-700 dark:text-stone-300 truncate">
+                      {g.name}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
 
