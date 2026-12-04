@@ -930,7 +930,11 @@ export default function StudioCanvas() {
               onChange={(e) => {
                 updateElement(el.id, { text: e.target.value });
               }}
-              className="w-full h-full bg-white/90 dark:bg-stone-900/90 resize-none outline-none ring-2 ring-blue-500 rounded-lg p-1.5 shadow-md"
+              className={`w-full h-full resize-none outline-none ring-2 ring-blue-500 rounded-lg p-1.5 shadow-md ${
+                /^(#fff(fff)?|white|rgb\(255,\s*255,\s*255\))$/i.test((el.color || '').trim())
+                  ? 'bg-stone-900/85'
+                  : 'bg-white/90 dark:bg-stone-900/90'
+              }`}
               style={{
                 fontFamily: resolveFontFamily(el.fontFamily),
                 fontSize: `${el.fontSize || 16}px`,
