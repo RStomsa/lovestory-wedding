@@ -1513,8 +1513,8 @@ export default function StudioCanvas() {
                     // Preserve group/multi selection without allowing accidental drag while any member is locked
                     return;
                   }
-                  if (requireMoveButton && moveArmedId !== el.id) {
-                    // Select only; require explicit "Di chuyển" button before dragging
+                  if (isTouchFriendly && requireMoveButton && moveArmedId !== el.id) {
+                    // Select only on touch; require explicit "Di chuyển" button before dragging
                     return;
                   }
 
@@ -1717,7 +1717,7 @@ export default function StudioCanvas() {
               ref={moveableRef}
               target={moveableTarget}
               container={typeof document !== 'undefined' ? (document.getElementById('studio-main-canvas') as HTMLElement | null) : null}
-              draggable={!requireMoveButton || moveArmedId === selectedId}
+              draggable={!isTouchFriendly || !requireMoveButton || moveArmedId === selectedId}
               resizable={true}
               rotatable={true}
               pinchable={['rotatable', 'resizable']}

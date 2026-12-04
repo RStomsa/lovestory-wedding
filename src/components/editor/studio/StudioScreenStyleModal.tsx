@@ -308,9 +308,7 @@ export default function StudioScreenStyleModal() {
     setPreviewCompareCurrent(false);
   }, [activeScreenPickerIndex]);
 
-  if (activeScreenPickerIndex === null) return null;
-
-  const screenIdx = activeScreenPickerIndex;
+  const screenIdx = activeScreenPickerIndex ?? 0;
   const screenTitle = FOLD_LABELS[screenIdx] || `Màn ${screenIdx + 1}`;
   const startY = screenIdx * 850;
   const endY = startY + 850;
@@ -350,6 +348,8 @@ export default function StudioScreenStyleModal() {
       }),
     [availableBlocks, startY, groom, bride, date, venue, paletteColor]
   );
+
+  if (activeScreenPickerIndex === null) return null;
 
   const openAiVariantPreview = (variant: AiScreenDesignVariant) => {
     setPreviewUseAiBg(true);
