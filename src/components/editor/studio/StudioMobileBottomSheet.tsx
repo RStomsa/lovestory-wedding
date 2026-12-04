@@ -1721,7 +1721,8 @@ export default function StudioMobileBottomSheet() {
                             const link = document.createElement('link');
                             link.id = linkId;
                             link.rel = 'stylesheet';
-                            link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(font.googleFont)}:wght@400;600;700&display=swap`;
+                            const familyParam = font.googleFont.includes(':') ? font.googleFont : `${font.googleFont}:wght@400;600;700`;
+                            link.href = `https://fonts.googleapis.com/css2?family=${familyParam}&display=swap`;
                             document.head.appendChild(link);
                           }
                         }

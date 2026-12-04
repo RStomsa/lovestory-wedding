@@ -66,7 +66,8 @@ export default function StudioMobileTextModal() {
             const link = document.createElement('link');
             link.id = linkId;
             link.rel = 'stylesheet';
-            link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(foundFont.googleFont)}:wght@400;600;700&display=swap`;
+            const familyParam = foundFont.googleFont.includes(':') ? foundFont.googleFont : `${foundFont.googleFont}:wght@400;600;700`;
+            link.href = `https://fonts.googleapis.com/css2?family=${familyParam}&display=swap`;
             document.head.appendChild(link);
           }
         }
@@ -102,7 +103,8 @@ export default function StudioMobileTextModal() {
           const link = document.createElement('link');
           link.id = linkId;
           link.rel = 'stylesheet';
-          link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(foundFont.googleFont)}:wght@400;600;700&display=swap`;
+          const familyParam = foundFont.googleFont.includes(':') ? foundFont.googleFont : `${foundFont.googleFont}:wght@400;600;700`;
+          link.href = `https://fonts.googleapis.com/css2?family=${familyParam}&display=swap`;
           document.head.appendChild(link);
         }
       }
