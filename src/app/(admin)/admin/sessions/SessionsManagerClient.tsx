@@ -354,7 +354,7 @@ export default function SessionsManagerClient({ initialSessions }: Props) {
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
+            onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'expired')}
             className="px-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200 text-xs text-stone-700 focus:bg-white focus:outline-none focus:border-stone-900"
           >
             <option value="all">Tất cả phiên</option>

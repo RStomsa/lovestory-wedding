@@ -437,7 +437,7 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
 
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
+            onChange={(e) => setSortBy(e.target.value as 'newest' | 'views_desc' | 'title_asc')}
             className="px-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200 text-xs text-stone-700 focus:bg-white focus:outline-none focus:border-stone-900"
           >
             <option value="newest">Mới cập nhật</option>

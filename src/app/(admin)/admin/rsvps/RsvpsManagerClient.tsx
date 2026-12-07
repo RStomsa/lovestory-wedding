@@ -219,7 +219,7 @@ export default function RsvpsManagerClient({ initialRsvps, sites }: Props) {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setStatusFilter(f.id as any)}
+                onClick={() => setStatusFilter(f.id as 'all' | 'attending' | 'declined')}
                 className={`px-3 py-1 rounded-lg font-medium transition-all ${
                   statusFilter === f.id
                     ? 'bg-white text-stone-900 shadow-2xs font-semibold'

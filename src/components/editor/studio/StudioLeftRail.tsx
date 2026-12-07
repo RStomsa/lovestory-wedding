@@ -43,6 +43,7 @@ import harvestedTemplates from '@/data/harvested_templates/index.json';
 import minviteTemplates from '@/data/minvite_templates.json';
 import { resolveFontFamily } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
+import { captureStudioCanvasImage } from '@/lib/studioCapture';
 import { WEDDING_TEXT_TEMPLATES } from '@/data/weddingTextTemplates';
 import { WEDDING_SHAPES_CATALOG, WeddingShapeItem } from '@/data/shapesCatalog';
 import initialComponentBlocks from '@/data/componentBlocks.json';
@@ -158,6 +159,45 @@ export default function StudioLeftRail() {
     try {
       localStorage.setItem('lovestory_saved_backgrounds', JSON.stringify(next));
     } catch {}
+  };
+
+  const handleCaptureCanvasAsBackground = async () => {
+    const name = window.prompt('Đặt tên cho nền ghép ảnh này:', `Nền ghép #${savedBackgrounds.length + 1}`);
+    if (!name || !name.trim()) return;
+    try {
+      const canvasNode = document.getElementById('studio-main-canvas');
+      if (!canvasNode) {
+        alert('Không tìm thấy khung canvas.');
+        return;
+      }
+      const dataUrl = await captureStudioCanvasImage({
+        node: canvasNode,
+        canvasWidth: canvas.width,
+        canvasHeight: canvas.height,
+        quality: 0.9,
+      });
+      if (!dataUrl) {
+        alert('Không thể chụp nền từ canvas.');
+        return;
+      }
+      const item = {
+        id: `bg-${Date.now()}`,
+        name: name.trim(),
+        background: canvas.background,
+        backgroundImage: dataUrl,
+        backgroundImageMode: 'cover',
+        backgroundImageOpacity: 1,
+        backgroundOverlayOpacity: 0,
+        backgroundOverlayColor: '#000000',
+      };
+      const next = [item, ...savedBackgrounds];
+      setSavedBackgrounds(next);
+      try {
+        localStorage.setItem('lovestory_saved_backgrounds', JSON.stringify(next));
+      } catch {}
+    } catch {
+      alert('Có lỗi khi chụp canvas làm nền.');
+    }
   };
 
   // Background sub-tabs: Màu nền | Hình nền
@@ -1701,14 +1741,24 @@ export default function StudioLeftRail() {
                     : canvas.background}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleSaveCurrentBackground}
-                className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 shadow-xs transition-colors cursor-pointer"
-                title="Lưu nền thiệp hiện tại để dùng lại"
-              >
-                Lưu nền
-              </button>
+              <div className="flex flex-col gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleSaveCurrentBackground}
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold shadow-xs transition-colors cursor-pointer"
+                  title="Lưu nền thiệp hiện tại để dùng lại"
+                >
+                  Lưu nền
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCaptureCanvasAsBackground}
+                  className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-900 text-white text-[10px] font-bold shadow-xs transition-colors cursor-pointer"
+                  title="Chụp toàn bộ ảnh đã ghép trên canvas để lưu thành 1 nền thiệp"
+                >
+                  Lưu ghép ảnh
+                </button>
+              </div>
             </div>
 
             {/* Nền đã lưu */}
@@ -1726,17 +1776,18 @@ export default function StudioLeftRail() {
                       <button
                         type="button"
                         onClick={() => {
-                          setCanvasBackground(bg.background);
-                          if (bg.backgroundImage) {
-                            setCanvasBackgroundImage(bg.backgroundImage, {
-                              mode: (bg.backgroundImageMode as any) || 'cover',
-                              opacity: bg.backgroundImageOpacity ?? 1,
-                              overlayColor: bg.backgroundOverlayColor || '#000000',
-                              overlayOpacity: bg.backgroundOverlayOpacity ?? 0,
-                            });
-                          } else {
-                            setCanvasBackgroundImage(undefined);
-                          }
+                          useStudioStore.setState((s) => ({
+                            canvas: {
+                              ...s.canvas,
+                              background: bg.background,
+                              backgroundImage: bg.backgroundImage,
+                              backgroundImageMode: (bg.backgroundImageMode as any) || 'cover',
+                              backgroundImageOpacity: bg.backgroundImageOpacity ?? 1,
+                              backgroundOverlayColor: bg.backgroundOverlayColor || '#000000',
+                              backgroundOverlayOpacity: bg.backgroundOverlayOpacity ?? 0,
+                            },
+                            hasUnsavedChanges: true,
+                          }));
                         }}
                         className="w-full text-left cursor-pointer"
                       >
@@ -1785,8 +1836,10 @@ export default function StudioLeftRail() {
                     key={g.name}
                     type="button"
                     onClick={() => {
-                      setCanvasBackgroundImage(undefined);
-                      setCanvasBackground(g.css);
+                      useStudioStore.setState((s) => ({
+                        canvas: { ...s.canvas, background: g.css, backgroundImage: undefined },
+                        hasUnsavedChanges: true,
+                      }));
                     }}
                     className="rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden text-left hover:border-rose-400 transition-colors cursor-pointer"
                   >

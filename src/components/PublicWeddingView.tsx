@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
 import { defaultWeddingData } from '@/data/defaultWedding';
+import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import TemplateRenderer from '@/components/TemplateRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
 import StudioPublicSiteViewer from '@/components/editor/studio/StudioPublicSiteViewer';
@@ -117,6 +118,28 @@ export default async function PublicWeddingView({
   const showEnvelope = search.envelope === '1' || search.envelope === 'true' || Boolean(search.to);
 
   if (!account && slug === 'chu-re-va-co-dau') {
+    if (STUDIO_TEMPLATE_PRESETS.length > 0) {
+      const randomPreset =
+        STUDIO_TEMPLATE_PRESETS[Math.floor(Math.random() * STUDIO_TEMPLATE_PRESETS.length)];
+      return (
+        <StudioPublicSiteViewer
+          canvas={{
+            width: 500,
+            height: 5000,
+            background: '#ffffff',
+            title: randomPreset.name,
+            status: 'published',
+            ...randomPreset.config,
+          }}
+          elements={randomPreset.elements}
+          guestName={guestName}
+          guestRole={role}
+          showEnvelope={showEnvelope}
+          siteTitle={randomPreset.name || 'Thiệp Cưới Mẫu Demo'}
+          slug="chu-re-va-co-dau"
+        />
+      );
+    }
     return (
       <>
         {showEnvelope && (

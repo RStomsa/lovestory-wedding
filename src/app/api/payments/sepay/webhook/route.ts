@@ -12,14 +12,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    // 1. Check API Key / Authorization if provided
+    // 1. Verify API Key / Authorization (fail-closed)
     const authHeader = request.headers.get('authorization') || request.headers.get('x-api-key');
-    if (PAYMENT_CONFIG.sepayApiKey && authHeader) {
-      const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-      if (token !== PAYMENT_CONFIG.sepayApiKey) {
-        console.warn('⚠️ SePay webhook unauthorized token mismatch:', token);
-        // Note: In case user has not configured secret in SePay, we log warning
+    if (PAYMENT_CONFIG.sepayApiKey) {
+      const token = (authHeader || '').replace(/^(Bearer|Apikey)\s+/i, '').trim();
+      if (!token || token !== PAYMENT_CONFIG.sepayApiKey) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
+    } else if (process.env.NODE_ENV === 'production') {
+      return NextResponse.json({ error: 'SePay API key not configured' }, { status: 500 });
     }
 
     const txnId = String(body.id || body.referenceCode || `TXN_${Date.now()}`);

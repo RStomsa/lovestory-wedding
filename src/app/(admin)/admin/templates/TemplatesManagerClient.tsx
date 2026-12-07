@@ -45,11 +45,37 @@ interface DbTemplateData {
   purchases: { id: string }[];
 }
 
+interface LooseTemplateItem {
+  slug: string;
+  id: string;
+  title: string;
+  name?: string;
+  category: string;
+  categoryLabel?: string;
+  tier?: string;
+  planRequired?: number;
+  description?: string;
+  subtitle?: string;
+  templateId?: string;
+  primaryColor?: string;
+  sections?: string[];
+  thumbnail?: string;
+  longThumbnail?: string;
+  coverImage?: string;
+  previewImage?: string;
+  images?: string[];
+  imagesCount?: number;
+  audios?: string[];
+  colors?: string[];
+  palette?: string[];
+  tags?: string[];
+}
+
 interface Props {
   initialDbTemplates: DbTemplateData[];
   initialCatalogTemplates: CatalogTemplate[];
   initialTrashedTemplates?: CatalogTemplate[];
-  initialHarvestedTemplates?: any[];
+  initialHarvestedTemplates?: LooseTemplateItem[];
 }
 
 export default function TemplatesManagerClient({
@@ -78,7 +104,7 @@ export default function TemplatesManagerClient({
   const [searchTrashed, setSearchTrashed] = useState('');
 
   // State for Harvested Templates
-  const [harvestedTemplates] = useState<any[]>(initialHarvestedTemplates);
+  const [harvestedTemplates] = useState<LooseTemplateItem[]>(initialHarvestedTemplates);
   const [searchHarvested, setSearchHarvested] = useState('');
   const [harvestedFilter, setHarvestedFilter] = useState<'all' | 'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary'>('all');
   const [harvestedVisibleCount, setHarvestedVisibleCount] = useState<number>(25);
@@ -238,7 +264,7 @@ export default function TemplatesManagerClient({
   }, [harvestedTemplates, harvestedFilter, searchHarvested]);
 
   // Handle Promote Harvested Template to Publish Modal
-  const handlePromoteHarvested = (item: any) => {
+  const handlePromoteHarvested = (item: LooseTemplateItem) => {
     const cleanTitle = item.title
       ? item.title.replace(/-\s*Thiệp online LoveStory.*$/i, '').replace(/-\s*CineLove.*$/i, '').trim()
       : `Mẫu Thiệp ${item.slug}`;
@@ -271,7 +297,7 @@ export default function TemplatesManagerClient({
 
   // Filtering VIP Modern Templates (69 templates)
   const filteredMinvite = useMemo(() => {
-    return (minviteTemplates as any[]).filter((item) => {
+    return (minviteTemplates as LooseTemplateItem[]).filter((item) => {
       const matchCat =
         minviteFilter === 'all'
           ? true
@@ -290,14 +316,14 @@ export default function TemplatesManagerClient({
   }, [minviteFilter, searchMinvite]);
 
   // Handle Promote VIP Modern Template to Publish Modal
-  const handlePublishMinvite = (item: any) => {
+  const handlePublishMinvite = (item: LooseTemplateItem) => {
     setFormName(item.title);
     setFormSlug(item.slug);
     setFormCategory(item.category === 'wedding' ? 'wedding' : item.category === 'birthday' ? 'birthday' : 'event');
     setFormTier(item.planRequired === 1 ? 'PREMIUM' : 'FREE');
     setFormPrice(item.planRequired === 1 ? 200000 : 0);
     setFormBadge(item.planRequired === 1 ? 'VIP' : 'MIỄN PHÍ');
-    setFormThumbnail(item.coverImage || item.thumbnail);
+    setFormThumbnail(item.coverImage || item.thumbnail || '');
     setFormDescription(item.description || `Mẫu thiệp cưới cao cấp ${item.title} - LoveStory VIP.`);
     setShowCreateModal(true);
   };
@@ -601,7 +627,7 @@ export default function TemplatesManagerClient({
                 category: editFormCategory,
                 tier: editFormTier,
                 price: editFormTier === 'FREE' ? 0 : editFormPrice,
-                badge: editFormBadge.trim() as any,
+                badge: (editFormBadge.trim() || undefined) as CatalogTemplate['badge'],
                 longThumbnail: editFormThumbnail.trim(),
                 description: editFormDescription.trim(),
               }
@@ -1286,7 +1312,7 @@ export default function TemplatesManagerClient({
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setHarvestedFilter(cat.id as any)}
+                  onClick={() => setHarvestedFilter(cat.id as 'all' | 'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary')}
                   className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                     harvestedFilter === cat.id
                       ? 'bg-stone-900 text-white shadow-xs'
@@ -1500,7 +1526,7 @@ export default function TemplatesManagerClient({
 
           {/* Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {filteredMinvite.slice(0, minviteVisibleCount).map((item: any, idx: number) => {
+            {filteredMinvite.slice(0, minviteVisibleCount).map((item: LooseTemplateItem, idx: number) => {
               const thumbUrl = item.coverImage || item.thumbnail;
               return (
                 <div
@@ -1931,7 +1957,7 @@ export default function TemplatesManagerClient({
                   </label>
                   <select
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as any)}
+                    onChange={(e) => setFormCategory(e.target.value as 'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                   >
                     <option value="wedding">Thiệp cưới (Wedding)</option>
@@ -1948,7 +1974,7 @@ export default function TemplatesManagerClient({
                   </label>
                   <select
                     value={formBaseEngine}
-                    onChange={(e) => setFormBaseEngine(e.target.value as any)}
+                    onChange={(e) => setFormBaseEngine(e.target.value as typeof formBaseEngine)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 font-mono transition-colors"
                   >
                     <option value="burgundy">burgundy — Scrollytelling Điện Ảnh Sang Trọng</option>
@@ -2156,7 +2182,7 @@ export default function TemplatesManagerClient({
                   </label>
                   <select
                     value={editFormCategory}
-                    onChange={(e) => setEditFormCategory(e.target.value as any)}
+                    onChange={(e) => setEditFormCategory(e.target.value as 'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                   >
                     <option value="wedding">Thiệp cưới (Wedding)</option>
@@ -2174,7 +2200,7 @@ export default function TemplatesManagerClient({
                   <select
                     value={editFormTier}
                     onChange={(e) => {
-                      const t = e.target.value as any;
+                      const t = e.target.value as 'FREE' | 'BASIC' | 'PREMIUM';
                       setEditFormTier(t);
                       if (t === 'FREE') setEditFormPrice(0);
                       else if (t === 'BASIC') setEditFormPrice(50000);

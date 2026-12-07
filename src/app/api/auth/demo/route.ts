@@ -3,6 +3,10 @@ import prisma from '@/lib/prisma';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
 
 export async function POST(request: NextRequest) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Demo login is disabled in production' }, { status: 403 });
+  }
+
   try {
     const { role } = await request.json();
 

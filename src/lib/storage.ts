@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export interface UploadResult {
   url: string;
@@ -116,6 +117,61 @@ export async function uploadAsset(
     filename,
     size: buffer.length,
     storageType: 'local',
+    contentType,
+  };
+}
+
+export interface PresignedUploadResult {
+  uploadUrl: string;
+  publicUrl: string;
+  key: string;
+  filename: string;
+  contentType: string;
+}
+
+/**
+ * Generate a Presigned PUT URL for direct browser-to-R2 upload.
+ * Bypasses Vercel's 4.5MB serverless request body limit.
+ */
+export async function createPresignedUploadUrl(
+  originalName: string,
+  subfolder: 'fonts' | 'graphics' | 'music' | 'photos' | 'videos' | 'thumbnails' = 'graphics',
+  expiresInSeconds = 300
+): Promise<PresignedUploadResult> {
+  const r2Bucket = process.env.R2_BUCKET_NAME;
+  const r2PublicDomain = process.env.R2_PUBLIC_URL || process.env.NEXT_PUBLIC_R2_URL;
+  const s3 = getS3Client();
+
+  if (!r2Bucket || !s3) {
+    throw new Error('Cloudflare R2 chưa được cấu hình (thiếu R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET_NAME).');
+  }
+
+  const ext = path.extname(originalName).toLowerCase();
+  const cleanBase = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const filename = `${cleanBase}_${Date.now().toString(36)}${ext}`;
+  const contentType = MIME_MAP[ext] || 'application/octet-stream';
+  const key = `${subfolder}/${filename}`;
+
+  const command = new PutObjectCommand({
+    Bucket: r2Bucket,
+    Key: key,
+    ContentType: contentType,
+  });
+
+  const uploadUrl = await getSignedUrl(
+    s3 as unknown as Parameters<typeof getSignedUrl>[0],
+    command as unknown as Parameters<typeof getSignedUrl>[1],
+    { expiresIn: expiresInSeconds }
+  );
+  const publicUrl = r2PublicDomain
+    ? `${r2PublicDomain.replace(/\/+$/, '')}/${key}`
+    : `https://${r2Bucket}.${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${key}`;
+
+  return {
+    uploadUrl,
+    publicUrl,
+    key,
+    filename,
     contentType,
   };
 }

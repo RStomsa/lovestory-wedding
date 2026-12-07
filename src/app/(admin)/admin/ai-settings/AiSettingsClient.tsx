@@ -127,9 +127,11 @@ export default function AiSettingsClient({
 
   // Tự động kiểm tra kết nối thực tế khi mở trang nếu đã gắn API Key
   useEffect(() => {
-    if (initialHasKey) {
+    if (!initialHasKey) return;
+    const timer = setTimeout(() => {
       void runLiveConnectionCheck({ modelOverride: initialModel || 'gemini-3.8-flash', showBanner: false });
-    }
+    }, 0);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

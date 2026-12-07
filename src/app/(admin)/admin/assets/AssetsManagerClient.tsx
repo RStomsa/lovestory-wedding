@@ -92,8 +92,8 @@ export default function AssetsManagerClient({
       }
       setMessage({ text: 'Tải tệp phông chữ lên thành công!', type: 'success' });
       setTimeout(() => setMessage(null), 3000);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi tải phông chữ', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi tải phông chữ', type: 'error' });
     } finally {
       setIsUploadingFont(false);
     }
@@ -134,8 +134,8 @@ export default function AssetsManagerClient({
       setNewFontDesc('');
       setMessage({ text: data.message, type: 'success' });
       setTimeout(() => setMessage(null), 3500);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi thêm phông chữ', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi thêm phông chữ', type: 'error' });
     } finally {
       setIsSubmittingFont(false);
     }
@@ -155,8 +155,8 @@ export default function AssetsManagerClient({
       setFonts((prev) => prev.filter((f) => f.id !== id));
       setMessage({ text: `Đã xóa phông chữ "${name}" thành công`, type: 'success' });
       setTimeout(() => setMessage(null), 3000);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi xóa phông chữ', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi xóa phông chữ', type: 'error' });
     }
   };
 
@@ -224,8 +224,8 @@ export default function AssetsManagerClient({
       setNewFolderDesc('');
       setMessage({ text: data.message, type: 'success' });
       setTimeout(() => setMessage(null), 3500);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi tạo thư mục', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi tạo thư mục', type: 'error' });
     } finally {
       setIsCreatingFolder(false);
     }
@@ -243,8 +243,8 @@ export default function AssetsManagerClient({
       if (currentFolder === folder.name) setCurrentFolder(null);
       setMessage({ text: data.message, type: 'success' });
       setTimeout(() => setMessage(null), 3500);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi xóa thư mục', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi xóa thư mục', type: 'error' });
     }
   };
 
@@ -276,8 +276,8 @@ export default function AssetsManagerClient({
       }
       setMessage({ text: 'Tải tệp ảnh thành công!', type: 'success' });
       setTimeout(() => setMessage(null), 3000);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi tải ảnh lên', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi tải ảnh lên', type: 'error' });
     } finally {
       setIsUploadingGfx(false);
     }
@@ -329,8 +329,8 @@ export default function AssetsManagerClient({
       setNewGfxSrc('');
       setMessage({ text: data.message, type: 'success' });
       setTimeout(() => setMessage(null), 3500);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi thêm đồ họa', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi thêm đồ họa', type: 'error' });
     } finally {
       setIsSubmittingGfx(false);
     }
@@ -350,8 +350,8 @@ export default function AssetsManagerClient({
       setGraphics((prev) => prev.filter((g) => g.id !== id));
       setMessage({ text: `Đã xóa đồ họa "${name}" thành công`, type: 'success' });
       setTimeout(() => setMessage(null), 3000);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi xóa đồ họa', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi xóa đồ họa', type: 'error' });
     }
   };
 
@@ -404,8 +404,8 @@ export default function AssetsManagerClient({
       }
       setMessage({ text: 'Tải tệp MP3 lên thành công!', type: 'success' });
       setTimeout(() => setMessage(null), 3000);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi tải âm thanh', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi tải âm thanh', type: 'error' });
     } finally {
       setIsUploadingMusic(false);
     }
@@ -443,8 +443,8 @@ export default function AssetsManagerClient({
       setNewMusicUrl('');
       setMessage({ text: data.message, type: 'success' });
       setTimeout(() => setMessage(null), 3500);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi thêm bài hát', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi thêm bài hát', type: 'error' });
     } finally {
       setIsSubmittingMusic(false);
     }
@@ -468,8 +468,8 @@ export default function AssetsManagerClient({
       }
       setMessage({ text: `Đã xóa bài hát "${title}" thành công`, type: 'success' });
       setTimeout(() => setMessage(null), 3000);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Lỗi khi xóa bài hát', type: 'error' });
+    } catch (err: unknown) {
+      setMessage({ text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi xóa bài hát', type: 'error' });
     }
   };
 
@@ -615,7 +615,7 @@ export default function AssetsManagerClient({
               ].map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => setFontCategoryFilter(c.id as any)}
+                  onClick={() => setFontCategoryFilter(c.id as 'all' | 'script' | 'serif' | 'sans')}
                   className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all ${
                     fontCategoryFilter === c.id
                       ? 'bg-stone-800 text-stone-700 border border-stone-900/30'
@@ -1253,7 +1253,7 @@ export default function AssetsManagerClient({
                 <label className="text-xs text-stone-700 block mb-1 font-semibold">Phân Loại Phông Chữ *</label>
                 <select
                   value={newFontCategory}
-                  onChange={(e) => setNewFontCategory(e.target.value as any)}
+                  onChange={(e) => setNewFontCategory(e.target.value as 'script' | 'serif' | 'sans')}
                   className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                 >
                   <option value="script">Viết tay &amp; Thư pháp (Script)</option>
@@ -1386,7 +1386,7 @@ export default function AssetsManagerClient({
                 <label className="text-xs text-stone-700 block mb-1 font-semibold">Danh Mục Hiển Thị *</label>
                 <select
                   value={newGfxCategory}
-                  onChange={(e) => setNewGfxCategory(e.target.value as any)}
+                  onChange={(e) => setNewGfxCategory(e.target.value as GraphicSticker['category'])}
                   className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                 >
                   <option value="Yếu tố đám cưới">Yếu tố đám cưới</option>
