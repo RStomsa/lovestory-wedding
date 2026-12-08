@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth/session';
 import { defaultWeddingData } from '@/data/defaultWedding';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { getCustomStudioPresetsAsync } from '@/lib/studioPresetsService';
@@ -11,7 +12,12 @@ import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
 import StudioPublicSiteViewer from '@/components/editor/studio/StudioPublicSiteViewer';
 import { getStudioTemplateAsync } from '@/lib/harvestedTemplateConverter';
 import { buildScopedDbSlug, getAccountHandle } from '@/lib/siteUrl';
-import { Heart, ArrowRight } from 'lucide-react';
+import type {
+  CanvasConfig,
+  CanvasElement,
+  WeddingProfileData,
+} from '@/components/editor/studio/studioTypes';
+import { Heart, ArrowRight, Lock, Archive } from 'lucide-react';
 
 export interface PublicWeddingSearch {
   guest?: string;
@@ -19,6 +25,11 @@ export interface PublicWeddingSearch {
   to?: string;
   khach?: string;
   envelope?: string;
+}
+
+function pickDemoPreset<T>(items: readonly T[]): T {
+  const idx = new Date().getUTCSeconds() % items.length;
+  return items[idx];
 }
 
 const getSiteByRouteParams = cache(async (slug: string, account?: string) => {
@@ -73,7 +84,7 @@ export async function buildPublicWeddingMetadata(params: {
     title = `Thiệp Cưới Chú Rể & Cô Dâu`;
   } else {
     const site = await getSiteByRouteParams(slug, account);
-    if (site) {
+    if (site && site.status === 'ACTIVE') {
       title = site.title;
       try {
         const data = JSON.parse(site.publishedSnapshot || site.draftData);
@@ -85,7 +96,9 @@ export async function buildPublicWeddingMetadata(params: {
         } else if (data.coverImage) {
           coverImage = data.coverImage;
         } else if (Array.isArray(data.elements)) {
-          const firstImg = data.elements.find((e: { type?: string; src?: string }) => e.type === 'image' && e.src);
+          const firstImg = data.elements.find(
+            (e: { type?: string; src?: string }) => e.type === 'image' && e.src
+          );
           if (firstImg?.src) coverImage = firstImg.src;
         }
       } catch {}
@@ -119,38 +132,43 @@ export default async function PublicWeddingView({
   const showEnvelope = search.envelope === '1' || search.envelope === 'true' || Boolean(search.to);
 
   if (!account && slug === 'chu-re-va-co-dau') {
+    let pickedAdminPreset: Awaited<ReturnType<typeof getCustomStudioPresetsAsync>>[number] | null =
+      null;
     try {
       const adminPresets = await getCustomStudioPresetsAsync();
       if (adminPresets.length > 0) {
-        const picked = adminPresets[Math.floor(Math.random() * adminPresets.length)];
-        if (Array.isArray(picked.elements) && picked.elements.length > 0) {
-          return (
-            <StudioPublicSiteViewer
-              canvas={{
-                width: 500,
-                height: 5000,
-                background: '#ffffff',
-                title: picked.name,
-                status: 'published',
-                ...picked.config,
-              }}
-              elements={picked.elements}
-              guestName={guestName}
-              guestRole={role}
-              showEnvelope={showEnvelope}
-              siteTitle={picked.name || 'Thiệp Cưới Mẫu Demo'}
-              slug="chu-re-va-co-dau"
-            />
-          );
+        const candidate = pickDemoPreset(adminPresets);
+        if (Array.isArray(candidate.elements) && candidate.elements.length > 0) {
+          pickedAdminPreset = candidate;
         }
       }
     } catch {
       // Fallback to static presets if DB query fails
     }
 
+    if (pickedAdminPreset) {
+      return (
+        <StudioPublicSiteViewer
+          canvas={{
+            width: 500,
+            height: 5000,
+            background: '#ffffff',
+            title: pickedAdminPreset.name,
+            status: 'published',
+            ...pickedAdminPreset.config,
+          }}
+          elements={pickedAdminPreset.elements}
+          guestName={guestName}
+          guestRole={role}
+          showEnvelope={showEnvelope}
+          siteTitle={pickedAdminPreset.name || 'Thiệp Cưới Mẫu Demo'}
+          slug="chu-re-va-co-dau"
+        />
+      );
+    }
+
     if (STUDIO_TEMPLATE_PRESETS.length > 0) {
-      const randomPreset =
-        STUDIO_TEMPLATE_PRESETS[Math.floor(Math.random() * STUDIO_TEMPLATE_PRESETS.length)];
+      const randomPreset = pickDemoPreset(STUDIO_TEMPLATE_PRESETS);
       return (
         <StudioPublicSiteViewer
           canvas={{
@@ -179,7 +197,13 @@ export default async function PublicWeddingView({
             brideName={defaultWeddingData.bride.shortName}
           />
         )}
-        <Suspense fallback={<div className="min-h-screen bg-stone-900 flex items-center justify-center text-white">Đang tải thiệp cưới...</div>}>
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-stone-900 flex items-center justify-center text-white">
+              Đang tải thiệp cưới...
+            </div>
+          }
+        >
           <TemplateRenderer data={defaultWeddingData} guestName={guestName} guestRole={role} />
         </Suspense>
       </>
@@ -213,7 +237,13 @@ export default async function PublicWeddingView({
             brideName={data165.bride.shortName}
           />
         )}
-        <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center text-[#8C7355]">Đang tải thiệp cưới...</div>}>
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center text-[#8C7355]">
+              Đang tải thiệp cưới...
+            </div>
+          }
+        >
           <TemplateRenderer data={data165} guestName={guestName} guestRole={role} />
         </Suspense>
       </>
@@ -230,8 +260,18 @@ export default async function PublicWeddingView({
             brideName={defaultWeddingData.bride.shortName}
           />
         )}
-        <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center text-[#8C7355]">Đang tải thiệp cưới...</div>}>
-          <TemplateRenderer data={{ ...defaultWeddingData, templateId: 'our-love-begins' }} guestName={guestName} guestRole={role} />
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center text-[#8C7355]">
+              Đang tải thiệp cưới...
+            </div>
+          }
+        >
+          <TemplateRenderer
+            data={{ ...defaultWeddingData, templateId: 'our-love-begins' }}
+            guestName={guestName}
+            guestRole={role}
+          />
         </Suspense>
       </>
     );
@@ -247,8 +287,18 @@ export default async function PublicWeddingView({
             brideName={defaultWeddingData.bride.shortName}
           />
         )}
-        <Suspense fallback={<div className="min-h-screen bg-[#590d22] flex items-center justify-center text-rose-200">Đang tải thiệp cưới...</div>}>
-          <TemplateRenderer data={{ ...defaultWeddingData, templateId: 'our-love-story-rose' }} guestName={guestName} guestRole={role} />
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-[#590d22] flex items-center justify-center text-rose-200">
+              Đang tải thiệp cưới...
+            </div>
+          }
+        >
+          <TemplateRenderer
+            data={{ ...defaultWeddingData, templateId: 'our-love-story-rose' }}
+            guestName={guestName}
+            guestRole={role}
+          />
         </Suspense>
       </>
     );
@@ -283,16 +333,105 @@ export default async function PublicWeddingView({
     notFound();
   }
 
+  // 1. Protect DRAFT sites: only site owner or ADMIN can preview unpublished drafts
+  if (site.status === 'DRAFT') {
+    const viewer = await getCurrentUser();
+    const canPreviewDraft =
+      Boolean(viewer) && (viewer?.id === site.ownerId || viewer?.role === 'ADMIN');
+
+    if (!canPreviewDraft) {
+      return (
+        <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col items-center justify-center p-6 text-center font-sans">
+          <div className="max-w-md w-full bg-stone-900/80 border border-stone-800 p-8 rounded-3xl shadow-2xl backdrop-blur-md space-y-5">
+            <div className="w-16 h-16 rounded-full bg-stone-800/80 border border-stone-700 text-stone-300 flex items-center justify-center mx-auto">
+              <Lock className="w-7 h-7" />
+            </div>
+            <div className="space-y-2">
+              <span className="text-[11px] uppercase tracking-wider text-stone-300 font-bold px-2.5 py-0.5 rounded-full bg-stone-800 border border-stone-700">
+                Bản Nháp Chưa Xuất Bản
+              </span>
+              <h1 className="text-2xl font-serif font-bold text-white pt-1">{site.title}</h1>
+              <p className="text-xs text-stone-400 leading-relaxed">
+                Thiệp cưới này đang được cặp đôi hoàn thiện và chưa mở công khai. Nếu bạn là chủ sở hữu thiệp, vui lòng đăng nhập để xem trước hoặc bấm xuất bản.
+              </p>
+            </div>
+            <div className="pt-2 flex flex-col gap-2">
+              <Link
+                href="/login"
+                className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-all shadow-md flex items-center justify-center gap-1.5"
+              >
+                <span>Đăng Nhập Tài Khoản Cặp Đôi</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                href="/"
+                className="w-full py-2 text-stone-500 hover:text-stone-300 text-xs transition-colors"
+              >
+                Về Trang Chủ LoveStory
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+  }
+
+  // 2. Protect ARCHIVED sites without overwriting ARCHIVED status back to EXPIRED_BACKUP
+  if (site.status === 'ARCHIVED') {
+    return (
+      <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col items-center justify-center p-6 text-center font-sans">
+        <div className="max-w-md w-full bg-stone-900/80 border border-stone-800 p-8 rounded-3xl shadow-2xl backdrop-blur-md space-y-5">
+          <div className="w-16 h-16 rounded-full bg-stone-800/80 border border-stone-700 text-stone-300 flex items-center justify-center mx-auto">
+            <Archive className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <span className="text-[11px] uppercase tracking-wider text-stone-400 font-bold px-2.5 py-0.5 rounded-full bg-stone-800 border border-stone-700">
+              Đã Đóng Lưu Trữ (Archived)
+            </span>
+            <h1 className="text-2xl font-serif font-bold text-white pt-1">{site.title}</h1>
+            <p className="text-xs text-stone-400 leading-relaxed">
+              Thiệp cưới đã kết thúc thời hạn hiển thị công khai và chuyển vào kho lưu trữ hệ thống LoveStory.
+            </p>
+          </div>
+          <div className="pt-2 flex flex-col gap-2">
+            <Link
+              href="/login"
+              className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-all shadow-md flex items-center justify-center gap-1.5"
+            >
+              <span>Đăng Nhập Khôi Phục & Gia Hạn</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/"
+              className="w-full py-2 text-stone-500 hover:text-stone-300 text-xs transition-colors"
+            >
+              Về Trang Chủ LoveStory
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. Check view limit & active expiration for ACTIVE / EXPIRED_BACKUP sites
   const now = new Date();
   const isViewLimitReached = site.maxViews > 0 && site.viewCount >= site.maxViews;
   const isActiveExpired = site.activeExpiresAt ? now > site.activeExpiresAt : false;
-  const isExpired = site.status === 'EXPIRED_BACKUP' || isViewLimitReached || isActiveExpired;
+  const isExpired =
+    site.status === 'EXPIRED_BACKUP' ||
+    (site.status === 'ACTIVE' && (isViewLimitReached || isActiveExpired));
 
   if (isExpired) {
-    if (site.status !== 'EXPIRED_BACKUP') {
+    const effectiveBackupExpiry =
+      site.backupExpiresAt ?? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    if (site.status === 'ACTIVE') {
       await prisma.site.update({
         where: { id: site.id },
-        data: { status: 'EXPIRED_BACKUP' },
+        data: {
+          status: 'EXPIRED_BACKUP',
+          backupExpiresAt: effectiveBackupExpiry,
+        },
       });
     }
 
@@ -318,14 +457,12 @@ export default async function PublicWeddingView({
               <span>Lượt xem đã ghi nhận:</span>
               <span className="font-bold text-stone-200">{site.viewCount} lượt</span>
             </div>
-            {site.backupExpiresAt && (
-              <div className="flex items-center justify-between text-[11px]">
-                <span>Hạn lưu trữ backup trong DB:</span>
-                <span className="font-semibold text-amber-400">
-                  {new Date(site.backupExpiresAt).toLocaleDateString('vi-VN')}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center justify-between text-[11px]">
+              <span>Hạn lưu trữ backup trong DB:</span>
+              <span className="font-semibold text-amber-400">
+                {new Date(effectiveBackupExpiry).toLocaleDateString('vi-VN')}
+              </span>
+            </div>
           </div>
 
           <div className="pt-2 flex flex-col gap-2">
@@ -336,7 +473,10 @@ export default async function PublicWeddingView({
               <span>Dành Cho Cặp Đôi (Đăng Nhập Gia Hạn)</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
-            <Link href="/" className="w-full py-2 text-stone-500 hover:text-stone-300 text-xs transition-colors">
+            <Link
+              href="/"
+              className="w-full py-2 text-stone-500 hover:text-stone-300 text-xs transition-colors"
+            >
               Về Trang Chủ LoveStory
             </Link>
           </div>
@@ -345,20 +485,36 @@ export default async function PublicWeddingView({
     );
   }
 
-  await prisma.site.update({
-    where: { id: site.id },
-    data: {
-      viewCount: { increment: 1 },
-      ...(site.maxViews > 0 && site.viewCount + 1 >= site.maxViews ? { status: 'EXPIRED_BACKUP' } : {}),
-    },
-  });
+  // Only count views on published ACTIVE sites (never on owner DRAFT previews)
+  if (site.status === 'ACTIVE') {
+    const reachesLimitAfterThisView = site.maxViews > 0 && site.viewCount + 1 >= site.maxViews;
+    await prisma.site.update({
+      where: { id: site.id },
+      data: {
+        viewCount: { increment: 1 },
+        ...(reachesLimitAfterThisView
+          ? {
+              status: 'EXPIRED_BACKUP',
+              backupExpiresAt:
+                site.backupExpiresAt ?? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+            }
+          : {}),
+      },
+    });
+  }
 
   let isStudioDesign = false;
-  let studioData: { canvas?: any; elements?: any[]; weddingProfile?: any } | null = null;
+  let studioData: {
+    canvas?: Partial<CanvasConfig>;
+    elements?: CanvasElement[];
+    weddingProfile?: WeddingProfileData;
+  } | null = null;
   let parsedData = defaultWeddingData;
 
   try {
-    const raw = JSON.parse(site.publishedSnapshot || site.draftData || '{}');
+    const rawSource =
+      site.status === 'DRAFT' ? site.draftData : site.publishedSnapshot || site.draftData || '{}';
+    const raw = JSON.parse(rawSource);
     if (raw && (Array.isArray(raw.elements) || raw.canvas)) {
       isStudioDesign = true;
       studioData = raw;
@@ -379,9 +535,18 @@ export default async function PublicWeddingView({
   }
 
   if (isStudioDesign && studioData?.elements) {
+    const mergedCanvas: CanvasConfig = {
+      width: 500,
+      height: 5000,
+      background: '#ffffff',
+      title: site.title,
+      status: site.status === 'DRAFT' ? 'draft' : 'published',
+      ...studioData.canvas,
+    };
+
     return (
       <StudioPublicSiteViewer
-        canvas={studioData.canvas || { width: 500, height: 5000, background: '#ffffff', title: site.title }}
+        canvas={mergedCanvas}
         elements={studioData.elements}
         weddingProfile={studioData.weddingProfile}
         guestName={guestName}
@@ -402,7 +567,13 @@ export default async function PublicWeddingView({
           brideName={parsedData.bride.shortName || parsedData.bride.name}
         />
       )}
-      <Suspense fallback={<div className="min-h-screen bg-stone-900 flex items-center justify-center text-white">Đang tải thiệp cưới...</div>}>
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-stone-900 flex items-center justify-center text-white">
+            Đang tải thiệp cưới...
+          </div>
+        }
+      >
         <TemplateRenderer data={parsedData} guestName={guestName} guestRole={role} />
       </Suspense>
     </>

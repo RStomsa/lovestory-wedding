@@ -11,8 +11,10 @@ import {
   Crown,
   Filter,
   ChevronRight,
+  ChevronDown,
   RotateCcw,
   Gift,
+  FileText,
 } from 'lucide-react';
 import { CATALOG_TEMPLATES, CatalogTemplate } from '@/data/templatesCatalog';
 import TemplatePreviewModal from '@/components/templates/TemplatePreviewModal';
@@ -59,8 +61,31 @@ const TIER_OPTIONS: { id: TierFilter; label: string }[] = [
 const SORT_OPTIONS: { id: SortOption; label: string }[] = [
   { id: 'recommended', label: 'Đề xuất nổi bật' },
   { id: 'views', label: 'Xem nhiều nhất' },
-  { id: 'likes', label: 'Yêu thích nhất' },
+  { id: 'likes', label: 'Được chọn nhiều' },
   { id: 'newest', label: 'Mới cập nhật' },
+];
+
+const CATALOG_FAQS = [
+  {
+    question: 'LoveStory có những gói sử dụng thiệp cưới online nào?',
+    answer:
+      'LoveStory cung cấp Gói Miễn Phí (0đ — tối đa 300 lượt xem, lưu trữ công khai 30 ngày kèm 30 ngày Backup an toàn), Gói Chuẩn 1 Năm (50.000đ — 365 ngày không giới hạn lượt xem), Gói VIP Trọn Đời (200.000đ — lưu trữ vĩnh viễn và mở khóa toàn bộ kho mẫu VIP), hoặc Mua lẻ từng mẫu VIP trọn đời chỉ 30.000đ.',
+  },
+  {
+    question: 'Tôi có thể tự đổi màu nền, vân giấy, nhạc và ảnh cưới trên mẫu không?',
+    answer:
+      'Có. Khác với các nền tảng form cố định, LoveStory Studio cho phép kéo-thả tự do, đổi 42 màu nền trơn, 15 dải màu gradient, 60 hình nền vân giấy/vải nhung cao cấp, thay nhạc nền, phông chữ nghệ thuật và xóa phông ảnh bằng AI ngay trên trình duyệt.',
+  },
+  {
+    question: 'Làm sao để xem thử cảm giác mở thiệp thật trên điện thoại?',
+    answer:
+      'Bạn chỉ cần chạm hoặc bấm vào bất kỳ mẫu thiệp nào trên kho mẫu để mở hộp Xem Nhanh, sau đó dùng camera điện thoại quét mã QR hiển thị sẵn hoặc bấm Xem Demo thực tế để trải nghiệm hiệu ứng mở phong bì và nhạc nền.',
+  },
+  {
+    question: 'Khách mời nhận link thiệp có cần tải ứng dụng không?',
+    answer:
+      'Hoàn toàn không. Khách mời mở trực tiếp thiệp qua liên kết trên Zalo, Messenger, SMS hoặc trình duyệt điện thoại, có thể gửi lời chúc lưu bút, xác nhận tham dự (RSVP), xem bản đồ chỉ đường và quét mã VietQR mừng cưới ngay lập tức.',
+  },
 ];
 
 export default function TemplatesCatalogPage() {
@@ -98,6 +123,7 @@ export default function TemplatesCatalogPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<CatalogTemplate | null>(null);
   const [likedMap, setLikedMap] = useState<Record<string, boolean>>({});
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   // Fetch dynamic templates (including admin newly published templates)
   useEffect(() => {
@@ -231,8 +257,63 @@ export default function TemplatesCatalogPage() {
     setSearchQuery('');
   };
 
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://lovestory.vn' },
+      { '@type': 'ListItem', position: 2, name: 'Kho Mẫu Thiệp Online', item: 'https://lovestory.vn/templates' },
+    ],
+  };
+
+  const itemListJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    numberOfItems: filteredTemplates.length,
+    itemListElement: filteredTemplates.map((t, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: {
+        '@type': 'CreativeWork',
+        name: t.name,
+        description: t.description,
+        url: `/mau-thiep/${encodeURIComponent(t.slug || t.id)}`,
+        image: t.longThumbnail,
+        creator: { '@type': 'Organization', name: 'LoveStory' },
+        offers: {
+          '@type': 'Offer',
+          price: t.tier === 'PREMIUM' ? String(t.price || 30000) : '0',
+          priceCurrency: 'VND',
+          availability: 'https://schema.org/InStock',
+        },
+      },
+    })),
+  };
+
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: CATALOG_FAQS.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+    })),
+  };
+
   return (
     <div className="min-h-screen bg-[#faf8f5] dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans overflow-x-hidden w-full max-w-full">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       {/* Header */}
       <header className="border-b border-stone-200/80 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md sticky top-0 z-30 transition-colors overflow-hidden">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
@@ -539,6 +620,49 @@ export default function TemplatesCatalogPage() {
             </div>
           </div>
         </section>
+
+        {/* SEO FAQ Section */}
+        <section className="max-w-3xl mx-auto pt-8 pb-4 space-y-6">
+          <div className="text-center space-y-2">
+            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 dark:text-white">
+              Câu Hỏi Thường Gặp
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400">
+              Giải đáp chi tiết về tính năng thiết kế, cách xem thử trên điện thoại và chính sách lưu trữ minh bạch tại LoveStory.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {CATALOG_FAQS.map((faq, i) => {
+              const isOpen = openFaqIdx === i;
+              return (
+                <div
+                  key={faq.question}
+                  className="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 overflow-hidden transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIdx(isOpen ? null : i)}
+                    aria-expanded={isOpen}
+                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left font-semibold text-xs sm:text-sm text-stone-900 dark:text-stone-100 hover:text-rose-600 transition-colors cursor-pointer"
+                  >
+                    <span>{faq.question}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 text-stone-400 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-rose-600' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-5 pb-4 text-xs sm:text-sm text-stone-600 dark:text-stone-400 leading-relaxed border-t border-stone-100 dark:border-stone-800/80 pt-3">
+                      {faq.answer}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </main>
 
       {/* Interactive Mobile Simulator Modal */}
@@ -590,25 +714,37 @@ function CatalogPhoneCard({
     return () => clearTimeout(timer);
   }, []);
   const [hasLongThumb, setHasLongThumb] = useState(false);
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const [isTouchPanning, setIsTouchPanning] = useState(false);
+  const touchResetTimerRef = React.useRef<number | null>(null);
   const [viewportW, setViewportW] = useState(258);
   const [livePreset, setLivePreset] = useState<CachedStudioPreset | null>(() =>
     getCachedStudioPresetSync(tmpl.slug || tmpl.id) ?? null
   );
 
+  const detailHref = `/mau-thiep/${encodeURIComponent(tmpl.slug || tmpl.id)}`;
   const likeCount = tmpl.likes + (isLiked ? 1 : 0);
   const templateCode = tmpl.code || `Mẫu ${String(idx + 1).padStart(2, '0')}`;
   const templateSubtitle = tmpl.subtitle || tmpl.name.replace(/^Mẫu\s*\d+\s*[-—:]\s*/i, '');
 
   useEffect(() => {
+    return () => {
+      if (touchResetTimerRef.current) {
+        window.clearTimeout(touchResetTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (viewportRef.current) {
       setViewportW(viewportRef.current.clientWidth || 258);
     }
-    if (!livePreset) {
+    if ((thumbFailed || !tmpl.longThumbnail) && !livePreset) {
       fetchStudioPresetCached(tmpl.slug || tmpl.id).then((preset) => {
         if (preset) setLivePreset(preset);
       });
     }
-  }, [tmpl.slug, tmpl.id]);
+  }, [tmpl.slug, tmpl.id, tmpl.longThumbnail, thumbFailed, livePreset]);
 
   const handleMouseEnter = () => {
     setIsHovered(true);
@@ -629,17 +765,38 @@ function CatalogPhoneCard({
     }
   };
 
-  // Smooth full-card vertical auto-scroll while hovered (without blur veil or will-change VRAM bloat)
+  const handleTouchStartPan = () => {
+    if (!hasLongThumb) return;
+    setIsTouchPanning(true);
+    if (touchResetTimerRef.current) {
+      window.clearTimeout(touchResetTimerRef.current);
+    }
+    touchResetTimerRef.current = window.setTimeout(() => {
+      setIsTouchPanning(false);
+    }, 8200);
+  };
+
+  // Fallback rAF vertical auto-scroll ONLY when longThumbnail isn't a tall image (throttled ~33 FPS & pauses on document.hidden)
   useEffect(() => {
     const container = viewportRef.current;
-    if (!isHovered || !container) return;
+    if (!isHovered || hasLongThumb || !container) return;
 
     let rafId = 0;
     let lastTs = performance.now();
     let currentPos = container.scrollTop;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastTs = now;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const elapsed = now - lastTs;
+      if (elapsed < 30) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = Math.min(0.06, elapsed / 1000);
       lastTs = now;
       const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
       if (maxScroll > 16) {
@@ -685,32 +842,73 @@ function CatalogPhoneCard({
           <div className="w-1 h-1 rounded-full bg-blue-950/80" />
         </div>
 
-        {/* Inner Smartphone Screen (9:16 aspect ratio) */}
+        {/* Inner Smartphone Screen (9:16 aspect ratio, crawlable SEO link that opens Quick Preview Modal on click) */}
         <div
-          onClick={onOpenPreview}
-          className="relative aspect-[9/16] w-full rounded-[2.1rem] overflow-hidden bg-stone-100 dark:bg-stone-900 cursor-pointer shadow-inner"
+          onTouchStart={handleTouchStartPan}
+          className="relative aspect-[9/16] w-full rounded-[2.1rem] overflow-hidden bg-stone-100 dark:bg-stone-900 shadow-inner"
         >
-          {/* Scrollable Card Viewport */}
-          <div
-            ref={viewportRef}
-            className="w-full h-full overflow-hidden relative"
+          <Link
+            href={detailHref}
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenPreview();
+            }}
+            aria-label={`Xem nhanh mẫu ${tmpl.name}`}
+            className="block w-full h-full cursor-pointer"
           >
-            {fontsReady && livePreset ? (
-              <StudioPresetLiveView
-                canvas={livePreset.config}
-                elements={livePreset.elements}
-                viewportWidth={viewportW}
-                interactive={false}
-              />
-            ) : (
-              <div className="w-full h-full bg-stone-100 dark:bg-stone-800 animate-pulse flex flex-col items-center justify-center p-6 gap-4">
-                <div className="w-2/3 h-4 rounded-full bg-stone-200 dark:bg-stone-700" />
-                <div className="w-1/2 h-3 rounded-full bg-stone-200 dark:bg-stone-700" />
-                <div className="w-full flex-1 rounded-2xl bg-stone-200/80 dark:bg-stone-700/80 my-2" />
-                <div className="w-3/4 h-3 rounded-full bg-stone-200 dark:bg-stone-700" />
-              </div>
-            )}
-          </div>
+            {/* Scrollable Card Viewport — Pure CSS object-position pan on longThumbnail (NO will-change: transform) */}
+            <div
+              ref={viewportRef}
+              className="w-full h-full overflow-hidden relative"
+            >
+              {tmpl.longThumbnail && !thumbFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={tmpl.longThumbnail}
+                  alt={tmpl.name}
+                  loading={idx < 8 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalHeight > img.naturalWidth * 1.35) {
+                      setHasLongThumb(true);
+                    } else if (!livePreset) {
+                      fetchStudioPresetCached(tmpl.slug || tmpl.id).then((preset) => {
+                        if (preset) setLivePreset(preset);
+                      });
+                    }
+                  }}
+                  onError={() => setThumbFailed(true)}
+                  className={`w-full h-full object-cover ${
+                    isTouchPanning
+                      ? 'object-bottom transition-[object-position] duration-[8000ms] ease-in-out'
+                      : hasLongThumb
+                      ? 'object-top transition-[object-position] duration-[11000ms] ease-in-out group-hover:object-bottom'
+                      : isHovered && livePreset
+                      ? 'hidden'
+                      : 'object-top'
+                  }`}
+                />
+              ) : null}
+
+              {(!tmpl.longThumbnail || thumbFailed || (!hasLongThumb && isHovered)) &&
+                (fontsReady && livePreset ? (
+                  <StudioPresetLiveView
+                    canvas={livePreset.config}
+                    elements={livePreset.elements}
+                    viewportWidth={viewportW}
+                    interactive={false}
+                  />
+                ) : !tmpl.longThumbnail || thumbFailed ? (
+                  <div className="w-full h-full bg-stone-100 dark:bg-stone-800 animate-pulse flex flex-col items-center justify-center p-6 gap-4">
+                    <div className="w-2/3 h-4 rounded-full bg-stone-200 dark:bg-stone-700" />
+                    <div className="w-1/2 h-3 rounded-full bg-stone-200 dark:bg-stone-700" />
+                    <div className="w-full flex-1 rounded-2xl bg-stone-200/80 dark:bg-stone-700/80 my-2" />
+                    <div className="w-3/4 h-3 rounded-full bg-stone-200 dark:bg-stone-700" />
+                  </div>
+                ) : null)}
+            </div>
+          </Link>
 
           {/* Floating Status / Draft & Live Scroll Pill */}
           <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 items-start pointer-events-none">
@@ -719,7 +917,7 @@ function CatalogPhoneCard({
                 Bản nháp
               </span>
             )}
-            {isHovered && (hasLongThumb || showLiveScroller) && (
+            {(isHovered || isTouchPanning) && (hasLongThumb || showLiveScroller) && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-950/75 text-white text-[9px] font-semibold backdrop-blur-xs shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 Đang cuộn toàn thiệp
@@ -735,7 +933,7 @@ function CatalogPhoneCard({
               onToggleLike();
             }}
             title="Yêu thích mẫu này"
-            className="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-black/45 hover:bg-black/75 backdrop-blur-md text-white flex items-center justify-center transition-all active:scale-90"
+            className="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-black/45 hover:bg-black/75 backdrop-blur-md text-white flex items-center justify-center transition-all active:scale-90 cursor-pointer"
           >
             <Heart
               className={`w-3.5 h-3.5 transition-colors ${
@@ -744,24 +942,24 @@ function CatalogPhoneCard({
             />
           </button>
 
-          {/* Clean Bottom Gradient Action Dock (never obscures or blurs the scrolling card above) */}
-          <div className="absolute inset-x-0 bottom-0 pt-10 pb-3 px-3 bg-gradient-to-t from-stone-950/95 via-stone-950/75 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center gap-2 z-20 pointer-events-none group-hover:pointer-events-auto">
+          {/* Clean Bottom Gradient Action Dock */}
+          <div className="absolute inset-x-0 bottom-0 pt-10 pb-3 px-2.5 bg-gradient-to-t from-stone-950/95 via-stone-950/75 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center gap-1.5 z-20 pointer-events-none group-hover:pointer-events-auto">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenPreview();
               }}
-              className="flex-1 py-2 px-2.5 rounded-xl bg-white hover:bg-stone-100 text-rose-950 font-bold text-[11px] shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
+              className="flex-1 py-2 px-2 rounded-xl bg-white hover:bg-stone-100 text-rose-950 font-bold text-[11px] shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-              <span>Xem trực tiếp</span>
+              <span>Xem nhanh</span>
             </button>
 
             <Link
               href={`/editor/studio?template=${encodeURIComponent(tmpl.slug || tmpl.id)}`}
               onClick={(e) => e.stopPropagation()}
-              className="flex-1 py-2 px-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
+              className="flex-1 py-2 px-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
             >
               <span>Dùng mẫu</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -773,13 +971,13 @@ function CatalogPhoneCard({
       {/* Underneath Phone Information */}
       <div className="w-full max-w-[285px] mt-3.5 px-1 space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <h3
-            onClick={onOpenPreview}
-            className="font-serif font-bold text-base text-stone-900 dark:text-stone-100 truncate hover:text-rose-600 cursor-pointer tracking-wide"
-            title={tmpl.name}
+          <Link
+            href={detailHref}
+            className="font-serif font-bold text-base text-stone-900 dark:text-stone-100 truncate hover:text-rose-600 transition-colors tracking-wide"
+            title={`Xem chi tiết ${tmpl.name}`}
           >
             {templateCode}
-          </h3>
+          </Link>
           <div>
             {tmpl.tier === 'PREMIUM' ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#7a1b2e] text-rose-100 font-bold text-[10px] shadow-xs tracking-wider">
@@ -813,6 +1011,13 @@ function CatalogPhoneCard({
               : 'Sự kiện'}
           </span>
           <div className="flex items-center gap-2.5">
+            <Link
+              href={detailHref}
+              className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline font-semibold"
+            >
+              <FileText className="w-3 h-3" />
+              <span>Chi tiết</span>
+            </Link>
             <span className="flex items-center gap-1">
               <Heart className={`w-3 h-3 ${isLiked ? 'text-rose-500 fill-rose-500' : ''}`} />
               {likeCount}

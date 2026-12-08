@@ -23,6 +23,14 @@ import {
   CanvasBackgroundLayer,
 } from '@/lib/studioElementRenderHelpers';
 
+function jsonParseSafe(str: string) {
+  try {
+    return JSON.parse(str);
+  } catch {
+    return null;
+  }
+}
+
 export default function StudioLivePreviewPage() {
   const router = useRouter();
   useEffect(() => {
@@ -56,14 +64,6 @@ export default function StudioLivePreviewPage() {
       }
     }
   }, []);
-
-  const jsonParseSafe = (str: string) => {
-    try {
-      return JSON.parse(str);
-    } catch {
-      return null;
-    }
-  };
 
   // Music initialization
   useEffect(() => {

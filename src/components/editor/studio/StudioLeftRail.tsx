@@ -37,8 +37,7 @@ import { SidebarTab } from './studioTypes';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { GRAPHICS_CATALOG, GraphicSticker } from '@/data/graphicsCatalog';
 import weddingMusicCatalog from '@/data/weddingMusicCatalog.json';
-import StudioColorPalette from './StudioColorPalette';
-import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
+import StudioBackgroundPicker from './StudioBackgroundPicker';
 import harvestedTemplates from '@/data/harvested_templates/index.json';
 import minviteTemplates from '@/data/minvite_templates.json';
 import { resolveFontFamily } from '@/lib/studioFonts';
@@ -91,7 +90,6 @@ export default function StudioLeftRail() {
     autoPushDown,
     setAutoPushDown,
     pushElementsBelow,
-    setCanvasBackground,
     setFallingEffect,
     setEnvelopeCover,
     elements,
@@ -186,7 +184,7 @@ export default function StudioLeftRail() {
         background: canvas.background,
         backgroundImage: dataUrl,
         backgroundImageMode: 'cover',
-        backgroundImageOpacity: 1,
+        backgroundImageOpacity: 100,
         backgroundOverlayOpacity: 0,
         backgroundOverlayColor: '#000000',
       };
@@ -199,9 +197,6 @@ export default function StudioLeftRail() {
       alert('Có lỗi khi chụp canvas làm nền.');
     }
   };
-
-  // Background sub-tabs: Màu nền | Hình nền
-  const [bgSubTab, setBgSubTab] = useState<'color' | 'image'>('color');
 
   // Text Template Category Filter
   const [textTemplateCategory, setTextTemplateCategory] = useState<string>('all');
@@ -1705,65 +1700,38 @@ export default function StudioLeftRail() {
         )}
 
         {/* =========================================================================
-            BACKGROUND / MÀU NỀN (EXACT MATCH TO SCREENSHOT 0)
+            BACKGROUND / NỀN (2 TABS: MÀU NỀN & HÌNH NỀN)
         ========================================================================= */}
         {activeTab === 'background' && (
           <div className="space-y-4">
-            <div>
+            <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-stone-900 dark:text-white">Nền</h3>
-            </div>
-
-            {/* Current Active Background Card (Screenshot 0) */}
-            <div className="p-3 bg-stone-50 dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 flex items-center gap-3">
-              <div
-                className="w-12 h-12 rounded-xl border border-stone-300 dark:border-stone-600 shadow-inner flex-shrink-0 bg-cover bg-center"
-                style={{
-                  background: canvas.background,
-                  ...(canvas.backgroundImage
-                    ? { backgroundImage: `url("${resolveStudioAssetUrl(canvas.backgroundImage)}")`, backgroundSize: 'cover' }
-                    : {}),
-                }}
-              />
-              <div className="overflow-hidden flex-1">
-                <span className="text-[10px] text-stone-400 block font-medium">Nền đang dùng</span>
-                <h4 className="font-bold text-stone-800 dark:text-stone-100 text-xs">
-                  {canvas.backgroundImage
-                    ? 'Ảnh nền toàn thiệp'
-                    : canvas.background.includes('gradient')
-                    ? 'Hiệu ứng Gradient'
-                    : 'Màu trơn'}
-                </h4>
-                <p className="font-mono text-[11px] text-stone-500 uppercase truncate">
-                  {canvas.backgroundImage
-                    ? canvas.backgroundImageMode || 'cover'
-                    : canvas.background.includes('gradient')
-                    ? 'Đa sắc dải màu'
-                    : canvas.background}
-                </p>
-              </div>
-              <div className="flex flex-col gap-1 shrink-0">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={handleSaveCurrentBackground}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold shadow-xs transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10px] font-bold transition-colors cursor-pointer"
                   title="Lưu nền thiệp hiện tại để dùng lại"
                 >
-                  Lưu nền
+                  + Lưu nền
                 </button>
                 <button
                   type="button"
                   onClick={handleCaptureCanvasAsBackground}
-                  className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-900 text-white text-[10px] font-bold shadow-xs transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 text-stone-700 dark:text-stone-200 text-[10px] font-bold transition-colors cursor-pointer"
                   title="Chụp toàn bộ ảnh đã ghép trên canvas để lưu thành 1 nền thiệp"
                 >
-                  Lưu ghép ảnh
+                  Chụp nền
                 </button>
               </div>
             </div>
 
+            {/* Unified 2-tab Background Picker: Màu nền (solid + 15 gradients) & Hình nền (Chọn ảnh của tôi + 60 Hình nền có sẵn) */}
+            <StudioBackgroundPicker variant="desktop" />
+
             {/* Nền đã lưu */}
             {savedBackgrounds.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-2 pt-2 border-t border-stone-200 dark:border-stone-800">
                 <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block">
                   Nền thiệp đã lưu ({savedBackgrounds.length})
                 </span>
@@ -1782,7 +1750,7 @@ export default function StudioLeftRail() {
                               background: bg.background,
                               backgroundImage: bg.backgroundImage,
                               backgroundImageMode: (bg.backgroundImageMode as any) || 'cover',
-                              backgroundImageOpacity: bg.backgroundImageOpacity ?? 1,
+                              backgroundImageOpacity: bg.backgroundImageOpacity ?? 100,
                               backgroundOverlayColor: bg.backgroundOverlayColor || '#000000',
                               backgroundOverlayOpacity: bg.backgroundOverlayOpacity ?? 0,
                             },
@@ -1813,187 +1781,6 @@ export default function StudioLeftRail() {
                         ×
                       </button>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Thiết kế nền Gradient nhanh */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block">
-                Thiết kế nền Gradient
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { name: 'Kem Hoàng Gia', css: 'linear-gradient(180deg, #FAF7F2 0%, #EFE5D5 100%)' },
-                  { name: 'Hồng Phấn', css: 'linear-gradient(180deg, #FFF5F7 0%, #FDE2E8 100%)' },
-                  { name: 'Ngọc Lục Bảo', css: 'linear-gradient(180deg, #132A23 0%, #24473B 100%)' },
-                  { name: 'Đỏ Ruby Nhung', css: 'linear-gradient(180deg, #5C101B 0%, #8B1E2F 100%)' },
-                  { name: 'Trắng Sứ', css: 'linear-gradient(180deg, #FFFFFF 0%, #F3F4F6 100%)' },
-                  { name: 'Xanh Pastel', css: 'linear-gradient(180deg, #F0F7FF 0%, #DCEBFF 100%)' },
-                ].map((g) => (
-                  <button
-                    key={g.name}
-                    type="button"
-                    onClick={() => {
-                      useStudioStore.setState((s) => ({
-                        canvas: { ...s.canvas, background: g.css, backgroundImage: undefined },
-                        hasUnsavedChanges: true,
-                      }));
-                    }}
-                    className="rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden text-left hover:border-rose-400 transition-colors cursor-pointer"
-                  >
-                    <div className="w-full h-8" style={{ background: g.css }} />
-                    <span className="block px-1.5 py-1 text-[10px] font-medium text-stone-700 dark:text-stone-300 truncate">
-                      {g.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Sub-tabs: Màu nền | Hình nền */}
-            <div className="flex border-b border-stone-200 dark:border-stone-700 text-xs font-semibold">
-              <button
-                onClick={() => setBgSubTab('color')}
-                className={`pb-2 px-3 border-b-2 transition-colors ${
-                  bgSubTab === 'color'
-                    ? 'border-stone-900 dark:border-white text-stone-900 dark:text-white'
-                    : 'border-transparent text-stone-400 hover:text-stone-600'
-                }`}
-              >
-                Màu nền
-              </button>
-              <button
-                onClick={() => setBgSubTab('image')}
-                className={`pb-2 px-3 border-b-2 transition-colors ${
-                  bgSubTab === 'image'
-                    ? 'border-stone-900 dark:border-white text-stone-900 dark:text-white'
-                    : 'border-transparent text-stone-400 hover:text-stone-600'
-                }`}
-              >
-                Hình nền
-              </button>
-            </div>
-
-            {bgSubTab === 'color' ? (
-              <>
-                {/* Đồng bộ màu: Màu trên thiệp & Màu vừa dùng */}
-                <StudioColorPalette
-                  currentColor={canvas.background}
-                  onChange={(hex) => setCanvasBackground(hex)}
-                  elements={elements}
-                  canvasBackground={canvas.background}
-                  label="Màu nền thiệp"
-                />
-
-                {/* Section: Màu trơn with "Màu tùy chỉnh" button */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200">Màu trơn</span>
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-blue-400 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-[11px] font-medium cursor-pointer transition-colors shadow-2xs">
-                      <span className="w-2.5 h-2.5 rounded-full border border-blue-400" />
-                      <span>Màu tùy chỉnh</span>
-                      <input
-                        type="color"
-                        value={canvas.background.startsWith('#') ? canvas.background : '#F8F8F7'}
-                        onChange={(e) => setCanvasBackground(e.target.value)}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-
-                  {/* 42-color swatch grid (7 rows x 6 cols) - Exact match to Screenshot 0 */}
-                  <div className="grid grid-cols-6 gap-1.5">
-                    {[
-                      'transparent', '#000000', '#4A4A4A', '#7D7D7D', '#D0D0D0', '#FFFFFF',
-                      '#8B261F', '#722F91', '#1E70BA', '#0E8575', '#2B8A3E', '#D96B00',
-                      '#E03131', '#9C36B5', '#1971C2', '#0CA678', '#37B24D', '#F59F00',
-                      '#FFB3BA', '#D7C4EB', '#74C0FC', '#8CE99A', '#A9E34B', '#FFD8A8',
-                      '#FFD1DC', '#C5E2F6', '#B2D8B2', '#C3A6C9', '#FFF3BF', '#FFC4A4',
-                      '#FFE8E8', '#D8D4F2', '#B9F5D0', '#E5C3ED', '#FFF9DB', '#F8E5D0',
-                      '#FFF5F5', '#EBE6F8', '#D3F9D8', '#F3D9FA', '#FFFFE0', '#F8F8F7',
-                    ].map((color, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setCanvasBackground(color === 'transparent' ? '#F8F8F7' : color)}
-                        className={`aspect-square rounded-lg border transition-transform hover:scale-110 active:scale-95 shadow-2xs ${
-                          color === 'transparent' ? 'bg-[linear-gradient(45deg,#ccc_25%,transparent_25%),linear-gradient(-45deg,#ccc_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#ccc_75%),linear-gradient(-45deg,transparent_75%,#ccc_75%)] bg-[size:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0px]' : ''
-                        } ${canvas.background.toLowerCase() === color.toLowerCase() ? 'ring-2 ring-blue-500 border-white' : 'border-stone-200 dark:border-stone-700'}`}
-                        style={color !== 'transparent' ? { backgroundColor: color } : {}}
-                        title={color}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Section: Gradient with "Gradient tùy chỉnh" */}
-                <div className="space-y-2.5 pt-2 border-t border-stone-200 dark:border-stone-800">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200">Gradient</span>
-                    <button
-                      onClick={() => setCanvasBackground('linear-gradient(135deg, #FF6B6B 0%, #FFA07A 100%)')}
-                      className="inline-flex items-center gap-1.5 text-stone-500 hover:text-stone-800 text-[11px] font-medium"
-                    >
-                      <Palette className="w-3 h-3" />
-                      <span>Gradient tùy chỉnh</span>
-                    </button>
-                  </div>
-
-                  {/* 12 Gradient presets in 2x6 grid - Screenshot 1 */}
-                  <div className="grid grid-cols-6 gap-1.5">
-                    {[
-                      'linear-gradient(135deg, #FF6B4A 0%, #FE8C00 100%)',
-                      'linear-gradient(135deg, #6A11CB 0%, #2575FC 100%)',
-                      'linear-gradient(135deg, #38A2D7 0%, #56CCF2 100%)',
-                      'linear-gradient(135deg, #11998E 0%, #38EF7D 100%)',
-                      'linear-gradient(135deg, #A8FF78 0%, #78FFD6 100%)',
-                      'linear-gradient(135deg, #F857A6 0%, #FF5858 100%)',
-                      'linear-gradient(135deg, #7F00FF 0%, #E100FF 100%)',
-                      'linear-gradient(135deg, #E91E63 0%, #C2185B 100%)',
-                      'linear-gradient(135deg, #0082C8 0%, #667DB6 100%)',
-                      'linear-gradient(135deg, #F2994A 0%, #F2C94C 100%)',
-                      'linear-gradient(135deg, #2193B0 0%, #6DD5ED 100%)',
-                      'linear-gradient(135deg, #B993D6 0%, #8CA6DB 100%)',
-                    ].map((grad, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setCanvasBackground(grad)}
-                        className="aspect-square rounded-lg border border-stone-200 dark:border-stone-700 transition-transform hover:scale-110 active:scale-95 shadow-2xs"
-                        style={{ background: grad }}
-                        title={`Gradient ${i + 1}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </>
-            ) : (
-              /* Subtab: Ảnh nền & Họa tiết giấy texture */
-              <div className="space-y-3">
-                <CanvasBackgroundImageControls />
-
-                <span className="text-xs font-bold text-stone-800 dark:text-stone-200 block pt-1">
-                  Họa tiết giấy cao cấp
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { name: 'Giấy Ivory Sang Trọng', color: '#F8F8F7' },
-                    { name: 'Giấy Kraft Mộc', color: '#F4ECE1' },
-                    { name: 'Lụa Hồng Phấn', color: '#FFF5F5' },
-                    { name: 'Tím Hoa Cà Nhẹ', color: '#F8F4FA' },
-                    { name: 'Xanh Bạc Hà Dịu', color: '#F2FAF5' },
-                    { name: 'Trắng Sứ Tinh Khôi', color: '#FFFFFF' },
-                  ].map((tex, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setCanvasBackground(tex.color)}
-                      className="p-3 rounded-2xl border border-stone-200 dark:border-stone-700 hover:border-rose-500 transition-all flex flex-col items-center justify-center text-center shadow-xs"
-                      style={{ backgroundColor: tex.color }}
-                    >
-                      <span className="text-xs font-semibold text-stone-800 dark:text-stone-900">
-                        {tex.name}
-                      </span>
-                    </button>
                   ))}
                 </div>
               </div>

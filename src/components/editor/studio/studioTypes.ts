@@ -221,7 +221,7 @@ export interface CanvasConfig {
   height: number;
   background: string;
   backgroundImage?: string;
-  backgroundImageMode?: 'cover' | 'repeat' | 'fixed';
+  backgroundImageMode?: 'tile' | 'cover' | 'repeat' | 'fixed';
   backgroundImageOpacity?: number; // 0..100, default 100
   backgroundOverlayOpacity?: number; // 0..85, default 0
   backgroundOverlayColor?: string;

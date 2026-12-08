@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { buildScopedDbSlug, getAccountHandle, getPublicSitePath } from '@/lib/siteUrl';
+import { computeSiteLifecycleForPlan } from '@/lib/payments/fulfillment';
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,13 +19,19 @@ export async function POST(request: NextRequest) {
     const accountHandle = getAccountHandle(user);
     let site = await prisma.site.findUnique({
       where: { slug },
-      include: { template: true, owner: { select: { id: true, name: true, email: true } } },
+      include: {
+        template: true,
+        owner: { select: { id: true, name: true, email: true, plan: true, planExpiresAt: true } },
+      },
     });
 
     if (!site && !slug.includes('--')) {
       site = await prisma.site.findUnique({
         where: { slug: buildScopedDbSlug(accountHandle, slug) },
-        include: { template: true, owner: { select: { id: true, name: true, email: true } } },
+        include: {
+          template: true,
+          owner: { select: { id: true, name: true, email: true, plan: true, planExpiresAt: true } },
+        },
       });
     }
 
@@ -37,11 +44,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if user has permission to publish with this template
-    if (site.template.tier === 'VIP' && user.role !== 'ADMIN' && user.plan !== 'LIFETIME_VIP_200K') {
+    if (
+      site.template.tier === 'VIP' &&
+      user.role !== 'ADMIN' &&
+      site.owner.plan !== 'LIFETIME_VIP_200K'
+    ) {
       const purchase = await prisma.userPurchasedTemplate.findUnique({
         where: {
           userId_templateId: {
-            userId: user.id,
+            userId: site.ownerId,
             templateId: site.templateId,
           },
         },
@@ -62,12 +73,24 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
+    const lifecycle = computeSiteLifecycleForPlan(site.owner.plan, site.owner.planExpiresAt, now);
+
+    // If first-time publish (was DRAFT), start active/backup period from publish timestamp
+    const shouldResetExpiry = site.status === 'DRAFT' || !site.publishedAt;
+
     const updated = await prisma.site.update({
       where: { id: site.id },
       data: {
         status: 'ACTIVE',
         publishedSnapshot: site.draftData,
         publishedAt: now,
+        maxViews: lifecycle.maxViews,
+        ...(shouldResetExpiry
+          ? {
+              activeExpiresAt: lifecycle.activeExpiresAt,
+              backupExpiresAt: lifecycle.backupExpiresAt,
+            }
+          : {}),
       },
     });
 
@@ -78,6 +101,9 @@ export async function POST(request: NextRequest) {
         id: updated.id,
         slug: updated.slug,
         status: updated.status,
+        maxViews: updated.maxViews,
+        activeExpiresAt: updated.activeExpiresAt,
+        backupExpiresAt: updated.backupExpiresAt,
         url: getPublicSitePath(updated.slug, site.owner),
       },
     });

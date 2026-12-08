@@ -13,36 +13,38 @@ export async function POST(_request: NextRequest) {
 
     const now = new Date();
 
-    // 1. Check FREE sites that reached view limit (>= 300) or expired active period (30 days)
-    const activeFreeSites = await prisma.site.findMany({
+    // 1. Check all ACTIVE sites that reached view limit (maxViews > 0 && viewCount >= maxViews) or expired active period
+    const activeSites = await prisma.site.findMany({
       where: {
         status: 'ACTIVE',
-        owner: {
-          plan: 'FREE',
-        },
       },
       select: {
         id: true,
         viewCount: true,
         maxViews: true,
         activeExpiresAt: true,
-        title: true,
+        backupExpiresAt: true,
       },
     });
 
     let sweptToBackup = 0;
-    const backupExpiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // +30 days backup in DB
+    const defaultBackupExpiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    for (const site of activeFreeSites) {
-      const isOverViews = site.viewCount >= 300;
-      const isPastActive = site.activeExpiresAt && new Date(site.activeExpiresAt) <= now;
+    for (const site of activeSites) {
+      const isOverViews = site.maxViews > 0 && site.viewCount >= site.maxViews;
+      const isPastActive = Boolean(site.activeExpiresAt && new Date(site.activeExpiresAt) <= now);
 
       if (isOverViews || isPastActive) {
+        const effectiveBackupExpiry =
+          site.backupExpiresAt && new Date(site.backupExpiresAt) > now
+            ? site.backupExpiresAt
+            : defaultBackupExpiry;
+
         await prisma.site.update({
           where: { id: site.id },
           data: {
             status: 'EXPIRED_BACKUP',
-            backupExpiresAt: backupExpiry,
+            backupExpiresAt: effectiveBackupExpiry,
           },
         });
         sweptToBackup++;
@@ -50,26 +52,19 @@ export async function POST(_request: NextRequest) {
     }
 
     // 2. Check sites currently in EXPIRED_BACKUP whose backup period (+30 days) has passed
-    const backupSites = await prisma.site.findMany({
+    const expiredBackupResult = await prisma.site.updateMany({
       where: {
         status: 'EXPIRED_BACKUP',
         backupExpiresAt: {
           lte: now,
         },
       },
-      select: { id: true },
+      data: {
+        status: 'ARCHIVED',
+      },
     });
 
-    let sweptToArchive = 0;
-    for (const site of backupSites) {
-      await prisma.site.update({
-        where: { id: site.id },
-        data: {
-          status: 'ARCHIVED',
-        },
-      });
-      sweptToArchive++;
-    }
+    const sweptToArchive = expiredBackupResult.count;
 
     return NextResponse.json({
       success: true,

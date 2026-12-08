@@ -47,6 +47,10 @@ prisma/*.db
 admin_rendered.html
 sitemap_urls.txt
 client_secret*.json
+.lint-stats.js
+eslint-report.json
+lint-full.txt
+lint-results.json
 
 # typescript
 *.tsbuildinfo

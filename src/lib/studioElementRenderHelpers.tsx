@@ -11,16 +11,17 @@ import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 import { resolveFontFamily } from '@/lib/studioFonts';
 
 export const BACKGROUND_IMAGE_MODES: Array<{
-  value: 'cover' | 'repeat' | 'fixed';
+  value: 'tile' | 'cover' | 'repeat' | 'fixed';
   label: string;
 }> = [
+  { value: 'tile', label: 'Khớp vân giấy' },
   { value: 'cover', label: 'Phủ kín cả thiệp' },
   { value: 'fixed', label: 'Cố định khi cuộn' },
   { value: 'repeat', label: 'Lặp hoa văn' },
 ];
 
 /**
- * Renders the full-card background image layer (cover, repeating tile, or sticky-viewport fixed)
+ * Renders the full-card background image layer (tile 100%-width repeat-y, cover, repeating tile, or sticky-viewport fixed)
  * plus optional readability tint overlay across Editor, Preview Modal, New Tab, and Public Viewer.
  */
 export function CanvasBackgroundLayer({ canvas }: { canvas?: Partial<CanvasConfig> }) {
@@ -29,12 +30,24 @@ export function CanvasBackgroundLayer({ canvas }: { canvas?: Partial<CanvasConfi
   if (!resolvedUrl) return null;
 
   const mode = canvas.backgroundImageMode || 'cover';
-  const imgOpacity = Math.max(0.05, Math.min(1, (canvas.backgroundImageOpacity ?? 100) / 100));
+  const rawOpacity = canvas.backgroundImageOpacity ?? 100;
+  const imgOpacity = Math.max(
+    0.05,
+    Math.min(1, rawOpacity > 0 && rawOpacity <= 1 ? rawOpacity : rawOpacity / 100)
+  );
   const overlayOpacity = Math.max(0, Math.min(0.85, (canvas.backgroundOverlayOpacity ?? 0) / 100));
   const overlayColor = canvas.backgroundOverlayColor || '#FAF7F2';
 
   const bgStyle: React.CSSProperties =
-    mode === 'repeat'
+    mode === 'tile'
+      ? {
+          backgroundImage: `url("${resolvedUrl}")`,
+          backgroundRepeat: 'repeat-y',
+          backgroundSize: '100% auto',
+          backgroundPosition: 'top center',
+          opacity: imgOpacity,
+        }
+      : mode === 'repeat'
       ? {
           backgroundImage: `url("${resolvedUrl}")`,
           backgroundRepeat: 'repeat',

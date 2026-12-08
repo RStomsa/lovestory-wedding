@@ -50,7 +50,7 @@ import { GRAPHICS_CATALOG } from '@/data/graphicsCatalog';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 import StudioColorPalette from './StudioColorPalette';
-import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
+import StudioBackgroundPicker from './StudioBackgroundPicker';
 import { ALBUM_LAYOUT_OPTIONS, ALBUM_PHOTO_EFFECT_OPTIONS } from './StudioAlbumGallery';
 import { WEDDING_SAMPLE_IMAGES } from '@/lib/studioUtils';
 import { VIDEO_STYLE_OPTIONS } from './StudioVideoPlayer';
@@ -583,12 +583,6 @@ export default function StudioMobileBottomSheet() {
     '#D97706', '#059669', '#10B981', '#047857', '#0284C7', '#4F46E5',
   ];
 
-  const BACKGROUND_COLORS = [
-    '#FAF7F2', '#FDFBF7', '#F5EFE6', '#EADBCE', '#E8DFD8', '#FFFFFF',
-    '#FFF1F2', '#FEE2E2', '#FEF2F2', '#FFF7ED', '#FEFCE8', '#F0FDF4',
-    '#F8FAFC', '#F1F5F9', '#E2E8F0', '#1C1917', '#18181B', '#0F172A',
-  ];
-
   const FALLING_EFFECT_OPTIONS: { id: any; name: string; icon: string }[] = [
     { id: 'petals', name: 'Hoa đào', icon: '🌸' },
     { id: 'rose-petals', name: 'Hoa hồng', icon: '🌹' },
@@ -984,6 +978,8 @@ export default function StudioMobileBottomSheet() {
           className={`relative pointer-events-auto w-full bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 flex flex-col ${
             activeMobileSheet === 'quick-setup' || activeMobileSheet === 'templates' || isAddSheet
               ? 'max-h-[85vh]'
+              : activeMobileSheet === 'background'
+              ? 'max-h-[60vh]'
               : 'max-h-[54vh]'
           } overflow-hidden safe-area-bottom select-none`}
         >
@@ -991,31 +987,47 @@ export default function StudioMobileBottomSheet() {
           <div className="w-10 h-1 bg-stone-300 dark:bg-stone-700 rounded-full mx-auto my-2 shrink-0" />
 
           {/* Sheet Header */}
-          <div className="flex items-center justify-between px-4 pb-2.5 border-b border-stone-100 dark:border-stone-800 shrink-0">
-            <h3 className="font-bold text-sm text-stone-900 dark:text-white capitalize">
-              {activeMobileSheet === 'quick-setup' && '⚡ Thay Nhanh Thiệp Cưới (1-Chạm)'}
-              {activeMobileSheet === 'templates' && '🎨 Kho Mẫu Thiệp Cưới LoveStory'}
-              {activeMobileSheet === 'crop' && 'Căn chỉnh ảnh trong khung'}
-              {activeMobileSheet === 'edit-text' && 'Chỉnh sửa nội dung chữ'}
-              {activeMobileSheet === 'font' && 'Chọn phông chữ đám cưới'}
-              {activeMobileSheet === 'fontSize' && 'Cỡ chữ & Kiểu dáng'}
-              {activeMobileSheet === 'color' && 'Bảng màu sắc'}
-              {activeMobileSheet === 'photos' && 'Thay ảnh thiệp cưới'}
-              {activeMobileSheet === 'widgetConfig' && `Cài đặt: ${getWidgetTitle(selectedEl?.widgetType)}`}
-              {activeMobileSheet === 'filter' && 'Bộ lọc màu & Ánh sáng'}
-              {activeMobileSheet === 'effects' && 'Hiệu ứng rơi trên thiệp'}
-              {activeMobileSheet === 'background' && 'Chọn màu nền thiệp'}
-              {activeMobileSheet === 'layers' && 'Sắp xếp thứ tự lớp'}
-              {activeMobileSheet === 'anim' && 'Hiệu ứng chuyển động'}
-              {isAddSheet && 'Thêm phần tử vào thiệp'}
-            </h3>
-            <button
-              onClick={close}
-              className="p-1 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          {activeMobileSheet === 'background' ? (
+            <div className="grid grid-cols-[36px_1fr_36px] items-center px-3 pb-2 shrink-0">
+              <span />
+              <h3 className="font-bold text-[15px] text-center text-stone-900 dark:text-white">
+                Nền
+              </h3>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Hoàn tất chọn nền"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-90 transition-all cursor-pointer"
+              >
+                <Check className="w-5 h-5 stroke-[2.2]" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between px-4 pb-2.5 border-b border-stone-100 dark:border-stone-800 shrink-0">
+              <h3 className="font-bold text-sm text-stone-900 dark:text-white capitalize">
+                {activeMobileSheet === 'quick-setup' && '⚡ Thay Nhanh Thiệp Cưới (1-Chạm)'}
+                {activeMobileSheet === 'templates' && '🎨 Kho Mẫu Thiệp Cưới LoveStory'}
+                {activeMobileSheet === 'crop' && 'Căn chỉnh ảnh trong khung'}
+                {activeMobileSheet === 'edit-text' && 'Chỉnh sửa nội dung chữ'}
+                {activeMobileSheet === 'font' && 'Chọn phông chữ đám cưới'}
+                {activeMobileSheet === 'fontSize' && 'Cỡ chữ & Kiểu dáng'}
+                {activeMobileSheet === 'color' && 'Bảng màu sắc'}
+                {activeMobileSheet === 'photos' && 'Thay ảnh thiệp cưới'}
+                {activeMobileSheet === 'widgetConfig' && `Cài đặt: ${getWidgetTitle(selectedEl?.widgetType)}`}
+                {activeMobileSheet === 'filter' && 'Bộ lọc màu & Ánh sáng'}
+                {activeMobileSheet === 'effects' && 'Hiệu ứng rơi trên thiệp'}
+                {activeMobileSheet === 'layers' && 'Sắp xếp thứ tự lớp'}
+                {activeMobileSheet === 'anim' && 'Hiệu ứng chuyển động'}
+                {isAddSheet && 'Thêm phần tử vào thiệp'}
+              </h3>
+              <button
+                onClick={close}
+                className="p-1 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {/* Sheet Body with Scroll */}
           <div
@@ -4115,33 +4127,10 @@ export default function StudioMobileBottomSheet() {
             )}
 
             {/* =========================================================================
-                8. BACKGROUND SHEET
+                8. BACKGROUND SHEET (2 TABS: MÀU NỀN & HÌNH NỀN)
             ========================================================================= */}
             {activeMobileSheet === 'background' && (
-              <div className="space-y-3">
-                <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-                  Màu nền thiệp cưới
-                </span>
-                <div className="grid grid-cols-6 gap-2.5">
-                  {BACKGROUND_COLORS.map((hex) => {
-                    const isCurrent = canvas.background === hex;
-                    return (
-                      <button
-                        key={hex}
-                        onClick={() => setCanvasBackground(hex)}
-                        className={`aspect-square rounded-2xl border-2 transition-transform active:scale-90 flex items-center justify-center shadow-xs ${
-                          isCurrent ? 'border-rose-500 scale-110 shadow-md ring-2 ring-rose-300' : 'border-stone-200 dark:border-stone-700'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      >
-                        {isCurrent && <Check className="w-3.5 h-3.5 text-stone-800 drop-shadow-md" />}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <CanvasBackgroundImageControls />
-              </div>
+              <StudioBackgroundPicker variant="mobile" />
             )}
 
             {/* =========================================================================

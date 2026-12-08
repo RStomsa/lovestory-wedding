@@ -234,7 +234,7 @@ export default function StudioMobileBottomBar() {
             className="flex-shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium text-xs hover:bg-stone-200 active:scale-95 transition-all"
           >
             <PaintBucket className="w-3.5 h-3.5 text-teal-500" />
-            <span>Màu nền</span>
+            <span>Nền</span>
           </button>
 
           {/* Live Guest Preview */}

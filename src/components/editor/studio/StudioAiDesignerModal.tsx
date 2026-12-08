@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   Sparkles,
   Wand2,
@@ -699,12 +700,12 @@ export default function StudioAiDesignerModal({
                   <>
                     Đang chạy chế độ nội bộ Studio Engine Pro —{' '}
                     {isAdmin ? (
-                      <a
+                      <Link
                         href="/admin/ai-settings"
                         className="font-semibold text-rose-700 hover:underline"
                       >
                         gắn Gemini API Key trong Quản trị AI
-                      </a>
+                      </Link>
                     ) : (
                       'chưa cấu hình Gemini API Key'
                     )}

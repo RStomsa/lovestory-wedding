@@ -8,28 +8,47 @@ export async function POST(
   try {
     const { slug } = await params;
     const body = await request.json();
-    const { guestName, phone, attending, partySize, eventTarget } = body;
+    const rawGuestName = typeof body.guestName === 'string' ? body.guestName.trim() : '';
+    const rawPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const rawEventTarget = typeof body.eventTarget === 'string' ? body.eventTarget.trim() : '';
 
-    if (!guestName) {
+    if (!rawGuestName) {
       return NextResponse.json({ error: 'Vui lòng nhập tên khách mời' }, { status: 400 });
+    }
+
+    if (rawGuestName.length > 120 || rawPhone.length > 30 || rawEventTarget.length > 120) {
+      return NextResponse.json({ error: 'Thông tin khách mời vượt quá độ dài cho phép' }, { status: 400 });
     }
 
     const site = await prisma.site.findUnique({
       where: { slug },
+      select: { id: true, status: true },
     });
 
     if (!site) {
       return NextResponse.json({ error: 'Không tìm thấy thiệp cưới' }, { status: 404 });
     }
 
+    if (site.status === 'ARCHIVED') {
+      return NextResponse.json(
+        { error: 'Thiệp cưới này đã đóng xác nhận tham dự' },
+        { status: 403 }
+      );
+    }
+
+    const parsedParty = Number(body.partySize);
+    const safePartySize = Number.isFinite(parsedParty)
+      ? Math.min(50, Math.max(1, Math.round(parsedParty)))
+      : 1;
+
     const rsvp = await prisma.rsvpResponse.create({
       data: {
         siteId: site.id,
-        guestName: guestName.trim(),
-        phone: phone?.trim() || null,
-        attending: Boolean(attending),
-        partySize: Number(partySize) || 1,
-        eventTarget: eventTarget || null,
+        guestName: rawGuestName,
+        phone: rawPhone || null,
+        attending: Boolean(body.attending),
+        partySize: safePartySize,
+        eventTarget: rawEventTarget || null,
       },
     });
 

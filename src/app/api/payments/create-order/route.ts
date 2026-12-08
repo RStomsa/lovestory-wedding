@@ -15,6 +15,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (process.env.NODE_ENV === 'production' && !PAYMENT_CONFIG.hasConfiguredBank) {
+      return NextResponse.json(
+        { error: 'Hệ thống thanh toán VietQR đang cập nhật thông tin tài khoản nhận. Vui lòng thử lại sau.' },
+        { status: 503 }
+      );
+    }
+
     const body = await request.json();
     const { type, targetItemId } = body;
 
@@ -40,8 +47,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Loại gói không hợp lệ' }, { status: 400 });
     }
 
-    // Generate unique transfer code (without spaces or special chars for Vietnamese banks)
-    const randomSuffix = crypto.randomBytes(2).toString('hex').toUpperCase(); // 4 chars
+    // Generate unique transfer code (8 hex chars = 4.29B combinations, bank-description safe)
+    const randomSuffix = crypto.randomBytes(4).toString('hex').toUpperCase();
     const orderCode = `${codePrefix}_${randomSuffix}`;
 
     // Create order in DB

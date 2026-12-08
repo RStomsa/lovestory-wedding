@@ -1,6 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+
+function createOrnamentId(): string {
+  return `fo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
 import {
   ArrowLeft,
   Check,
@@ -140,7 +144,7 @@ export default function StandaloneWidgetEditor({
     ];
     const preset = offsets[freeOrnaments.length % offsets.length];
     const newItem: FreeOrnamentItem = {
-      id: `fo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: createOrnamentId(),
       src: src.trim(),
       x: preset.x,
       y: preset.y,

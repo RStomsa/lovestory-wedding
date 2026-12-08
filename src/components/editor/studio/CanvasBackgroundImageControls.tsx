@@ -10,7 +10,7 @@ interface SavedBackgroundItem {
   id: string;
   name: string;
   url: string;
-  mode?: 'cover' | 'fixed' | 'repeat';
+  mode?: 'tile' | 'cover' | 'fixed' | 'repeat';
   opacity?: number;
   createdAt: number;
 }
@@ -485,7 +485,7 @@ export default function CanvasBackgroundImageControls() {
 
       {canvas.backgroundImage && (
         <div className="space-y-2.5 pt-2 border-t border-stone-200/80 dark:border-stone-700">
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-2 gap-1">
             {BACKGROUND_IMAGE_MODES.map((m) => (
               <button
                 key={m.value}

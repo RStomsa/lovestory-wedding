@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
+import { buildScopedDbSlug, getAccountHandle } from '@/lib/siteUrl';
 
 export async function POST(
-  request: NextRequest,
+  _request: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
   try {
@@ -17,9 +18,15 @@ export async function POST(
       return NextResponse.json({ error: 'Thiếu đường dẫn thiệp cưới' }, { status: 400 });
     }
 
-    const site = await prisma.site.findUnique({
+    let site = await prisma.site.findUnique({
       where: { slug },
     });
+
+    if (!site && !slug.includes('--')) {
+      site = await prisma.site.findUnique({
+        where: { slug: buildScopedDbSlug(getAccountHandle(user), slug) },
+      });
+    }
 
     if (!site) {
       return NextResponse.json({ error: 'Không tìm thấy thiệp cưới' }, { status: 404 });

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
+import { buildScopedDbSlug, getAccountHandle } from '@/lib/siteUrl';
 
 export async function DELETE(
-  request: NextRequest,
+  _request: NextRequest,
   context: { params: Promise<{ slug: string; id: string }> }
 ) {
   try {
@@ -14,10 +15,17 @@ export async function DELETE(
 
     const { slug, id } = await context.params;
 
-    const site = await prisma.site.findUnique({
+    let site = await prisma.site.findUnique({
       where: { slug },
       select: { id: true, ownerId: true },
     });
+
+    if (!site && !slug.includes('--')) {
+      site = await prisma.site.findUnique({
+        where: { slug: buildScopedDbSlug(getAccountHandle(user), slug) },
+        select: { id: true, ownerId: true },
+      });
+    }
 
     if (!site) {
       return NextResponse.json({ error: 'Không tìm thấy thiệp cưới' }, { status: 404 });
@@ -27,9 +35,20 @@ export async function DELETE(
       return NextResponse.json({ error: 'Không có quyền xóa lời chúc này' }, { status: 403 });
     }
 
-    await prisma.wishMessage.delete({
-      where: { id },
+    // Strict siteId scoping prevents cross-site IDOR wish deletion
+    const deleted = await prisma.wishMessage.deleteMany({
+      where: {
+        id,
+        siteId: site.id,
+      },
     });
+
+    if (deleted.count === 0) {
+      return NextResponse.json(
+        { error: 'Không tìm thấy lời chúc thuộc thiệp cưới này' },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json({ success: true, message: 'Đã xóa lời chúc thành công' });
   } catch (error) {

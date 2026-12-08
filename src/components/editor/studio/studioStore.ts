@@ -32,7 +32,7 @@ interface StudioState {
   setCanvasBackgroundImage: (
     updates: {
       backgroundImage?: string;
-      backgroundImageMode?: 'cover' | 'repeat' | 'fixed';
+      backgroundImageMode?: CanvasConfig['backgroundImageMode'];
       backgroundImageOpacity?: number;
       backgroundOverlayOpacity?: number;
       backgroundOverlayColor?: string;
@@ -40,7 +40,7 @@ interface StudioState {
   ) => void;
   promoteImageToCardBackground: (
     elementId: string,
-    options?: { removeOriginal?: boolean; mode?: 'cover' | 'repeat' | 'fixed' }
+    options?: { removeOriginal?: boolean; mode?: CanvasConfig['backgroundImageMode'] }
   ) => void;
   setCanvasTitle: (title: string) => void;
   setCanvasDescription: (description: string) => void;
@@ -1036,7 +1036,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setCanvasBackground: (bg) =>
     set((state) => ({
-      canvas: { ...state.canvas, background: bg },
+      canvas: {
+        ...state.canvas,
+        background: bg,
+        backgroundImage: undefined,
+      },
       hasUnsavedChanges: true,
     })),
 
@@ -1879,7 +1883,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     set({ realtimeStatus: 'syncing' });
 
     try {
-      await fetch('/api/realtime/sync', {
+      const res = await fetch('/api/realtime/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1899,6 +1903,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           timestamp: Date.now(),
         }),
       });
+
+      if (!res.ok) {
+        set({ realtimeStatus: 'offline' });
+        return;
+      }
 
       set({
         realtimeStatus: 'connected',

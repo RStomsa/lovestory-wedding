@@ -153,17 +153,7 @@ export default function EnvelopeOpeningEffect({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose, isOpen]);
 
-  // Auto-open timer if enabled
-  React.useEffect(() => {
-    if (autoOpen && !isOpen && !isAnimating) {
-      const timer = setTimeout(() => {
-        handleOpenEnvelope();
-      }, 1600);
-      return () => clearTimeout(timer);
-    }
-  }, [autoOpen, isOpen, isAnimating]);
-
-  const handleOpenEnvelope = () => {
+  const handleOpenEnvelope = React.useCallback(() => {
     if (isOpen || isAnimating) return;
     setIsAnimating(true);
 
@@ -186,7 +176,17 @@ export default function EnvelopeOpeningEffect({
     setTimeout(() => {
       setIsDismissed(true);
     }, 1100);
-  };
+  }, [isOpen, isAnimating, onOpen]);
+
+  // Auto-open timer if enabled
+  React.useEffect(() => {
+    if (autoOpen && !isOpen && !isAnimating) {
+      const timer = setTimeout(() => {
+        handleOpenEnvelope();
+      }, 1600);
+      return () => clearTimeout(timer);
+    }
+  }, [autoOpen, isOpen, isAnimating, handleOpenEnvelope]);
 
   if (isDismissed) return null;
 

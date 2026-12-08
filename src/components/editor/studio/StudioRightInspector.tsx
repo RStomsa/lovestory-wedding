@@ -1,6 +1,14 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+
+function makeInspectorBlockSyncMeta() {
+  return {
+    blockId: `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    clientId: `client_${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: Date.now(),
+  };
+}
 import Image from 'next/image';
 import {
   Trash2,
@@ -424,7 +432,7 @@ export default function StudioRightInspector() {
 
     setIsSavingBlock(true);
     try {
-      const blockId = `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const { blockId, clientId, timestamp } = makeInspectorBlockSyncMeta();
       const categoryLabels: Record<string, string> = {
         header: 'Tiêu Đề & Tên',
         invitation: 'Lời Mời & Cảm Ơn',
@@ -455,12 +463,12 @@ export default function StudioRightInspector() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           source: typeof window !== 'undefined' && Boolean((window as any).__TAURI__) ? 'desktop' : 'web',
-          clientId: `client_${Math.random().toString(36).slice(2, 8)}`,
+          clientId,
           entityType: 'block',
           action: 'create',
           id: blockId,
           data: newBlock,
-          timestamp: Date.now(),
+          timestamp,
         }),
       });
 

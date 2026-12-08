@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
+import { computeSiteLifecycleForPlan } from '@/lib/payments/fulfillment';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,8 +20,7 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await prisma.user.findUnique({
-      where: { email: email.trim().toLowerCase() },
-      include: { sites: true },
+      where: { email: String(email).trim().toLowerCase() },
     });
 
     if (!user) {
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       amount = 50000;
       orderType = 'PLAN_ANNUAL_50K';
     } else if (plan === 'LIFETIME_VIP_200K') {
-      planExpiresAt = null; // Trọn đời
+      planExpiresAt = null;
       amount = 200000;
       orderType = 'PLAN_LIFETIME_VIP_200K';
     } else if (plan === 'FREE') {
@@ -51,57 +51,85 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Gói dịch vụ không hợp lệ' }, { status: 400 });
     }
 
-    // 1. Update User Plan
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        plan,
-        planExpiresAt,
-      },
+    const lifecycle = computeSiteLifecycleForPlan(plan, planExpiresAt, now);
+
+    const updatedUser = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          plan,
+          planExpiresAt,
+        },
+      });
+
+      if (plan === 'ANNUAL_50K' || plan === 'LIFETIME_VIP_200K') {
+        await tx.site.updateMany({
+          where: {
+            ownerId: user.id,
+            status: { in: ['ACTIVE', 'EXPIRED_BACKUP'] },
+          },
+          data: {
+            status: 'ACTIVE',
+            maxViews: lifecycle.maxViews,
+            activeExpiresAt: lifecycle.activeExpiresAt,
+            backupExpiresAt: lifecycle.backupExpiresAt,
+          },
+        });
+        await tx.site.updateMany({
+          where: {
+            ownerId: user.id,
+            status: 'DRAFT',
+          },
+          data: {
+            maxViews: lifecycle.maxViews,
+            activeExpiresAt: lifecycle.activeExpiresAt,
+            backupExpiresAt: lifecycle.backupExpiresAt,
+          },
+        });
+      } else {
+        await tx.site.updateMany({
+          where: { ownerId: user.id },
+          data: {
+            maxViews: lifecycle.maxViews,
+            activeExpiresAt: lifecycle.activeExpiresAt,
+            backupExpiresAt: lifecycle.backupExpiresAt,
+          },
+        });
+      }
+
+      if (amount > 0) {
+        const orderCode = `ADMIN_UPGRADE_${Date.now().toString(36).toUpperCase()}`;
+        const newOrder = await tx.order.create({
+          data: {
+            userId: user.id,
+            code: orderCode,
+            type: orderType,
+            amount,
+            status: 'PAID',
+            paymentMethod: 'ADMIN_MANUAL',
+            paidAt: now,
+          },
+        });
+
+        await tx.transaction.create({
+          data: {
+            orderId: newOrder.id,
+            provider: 'admin_console',
+            providerTxnId: `MANUAL_${admin.id}_${newOrder.id}`,
+            amount,
+            transferContent: `Admin ${admin.name} nâng cấp ${plan} cho ${user.email}. Ghi chú: ${note || 'Nâng cấp thủ công'}`,
+            rawPayload: JSON.stringify({
+              adminId: admin.id,
+              adminEmail: admin.email,
+              note: note || '',
+              date: now.toISOString(),
+            }),
+          },
+        });
+      }
+
+      return updated;
     });
-
-    // 2. Unlock all user sites
-    if (plan === 'ANNUAL_50K' || plan === 'LIFETIME_VIP_200K') {
-      await prisma.site.updateMany({
-        where: { ownerId: user.id },
-        data: {
-          maxViews: -1, // Unlimited views
-          status: 'ACTIVE',
-        },
-      });
-    }
-
-    // 3. Create Audit Order and Transaction if paid package
-    if (amount > 0) {
-      const orderCode = `ADMIN_UPGRADE_${Date.now().toString(36).toUpperCase()}`;
-      const newOrder = await prisma.order.create({
-        data: {
-          userId: user.id,
-          code: orderCode,
-          type: orderType,
-          amount,
-          status: 'PAID',
-          paymentMethod: 'ADMIN_MANUAL',
-          paidAt: now,
-        },
-      });
-
-      await prisma.transaction.create({
-        data: {
-          orderId: newOrder.id,
-          provider: 'admin_console',
-          providerTxnId: `MANUAL_${admin.id}_${Date.now()}`,
-          amount,
-          transferContent: `Admin ${admin.name} nâng cấp ${plan} cho ${user.email}. Ghi chú: ${note || 'Nâng cấp thủ công'}`,
-          rawPayload: JSON.stringify({
-            adminId: admin.id,
-            adminEmail: admin.email,
-            note: note || '',
-            date: now.toISOString(),
-          }),
-        },
-      });
-    }
 
     return NextResponse.json({
       success: true,

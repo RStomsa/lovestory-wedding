@@ -320,12 +320,38 @@ export function deleteCustomTemplate(id: string): boolean {
 
 /**
  * Cloud-first DB + local fallback: get all active catalog templates (custom + built-in)
+ * Enriched with 100% real aggregated DB metrics (views, usageCount, likes) — Zero-Mock Policy.
  */
 export async function getAllCatalogTemplatesAsync(): Promise<CatalogTemplate[]> {
   try {
-    const dbRows = await prisma.template.findMany({
-      orderBy: { updatedAt: 'desc' },
-    });
+    const [dbRows, siteStats, purchaseStats] = await Promise.all([
+      prisma.template.findMany({
+        orderBy: { updatedAt: 'desc' },
+      }),
+      prisma.site.groupBy({
+        by: ['templateId'],
+        _count: { id: true },
+        _sum: { viewCount: true },
+      }),
+      prisma.userPurchasedTemplate.groupBy({
+        by: ['templateId'],
+        _count: { id: true },
+      }),
+    ]);
+
+    const viewsByKey = new Map<string, number>();
+    const usageByKey = new Map<string, number>();
+    const purchasesByKey = new Map<string, number>();
+
+    for (const st of siteStats) {
+      const k = st.templateId.toLowerCase();
+      viewsByKey.set(k, (viewsByKey.get(k) || 0) + (st._sum.viewCount || 0));
+      usageByKey.set(k, (usageByKey.get(k) || 0) + (st._count.id || 0));
+    }
+    for (const pt of purchaseStats) {
+      const k = pt.templateId.toLowerCase();
+      purchasesByKey.set(k, (purchasesByKey.get(k) || 0) + (pt._count.id || 0));
+    }
 
     const dbCustomRows = dbRows.filter((r) => (r.isCustom || r.presetData) && !r.isTrashed);
     const dbTrashedRows = dbRows.filter((r) => r.isTrashed);
@@ -366,11 +392,60 @@ export async function getAllCatalogTemplatesAsync(): Promise<CatalogTemplate[]> 
       return true;
     });
 
-    return [...activeCustom, ...remainingBuiltIn];
+    const merged = [...activeCustom, ...remainingBuiltIn];
+
+    return merged.map((tmpl) => {
+      const keys = Array.from(
+        new Set(
+          [tmpl.id, tmpl.slug, tmpl.baseTemplateId]
+            .filter(Boolean)
+            .map((k) => String(k).toLowerCase())
+        )
+      );
+      let realViews = 0;
+      let realUsage = 0;
+      let realPurchases = 0;
+      for (const k of keys) {
+        realViews += viewsByKey.get(k) || 0;
+        realUsage += usageByKey.get(k) || 0;
+        realPurchases += purchasesByKey.get(k) || 0;
+      }
+      return {
+        ...tmpl,
+        views: realViews,
+        usageCount: realUsage,
+        likes: realUsage + realPurchases,
+      };
+    });
   } catch (err) {
     console.warn('DB getAllCatalogTemplatesAsync fallback to local JSON:', err);
-    return getAllCatalogTemplates();
+    return getAllCatalogTemplates().map((tmpl) => ({
+      ...tmpl,
+      views: 0,
+      likes: 0,
+      usageCount: 0,
+    }));
   }
+}
+
+/**
+ * Find a single active published catalog template by slug or id (case-insensitive).
+ */
+export async function getCatalogTemplateBySlugAsync(
+  slugOrId: string
+): Promise<CatalogTemplate | null> {
+  const norm = decodeURIComponent(slugOrId || '').trim().toLowerCase();
+  if (!norm) return null;
+  const all = await getAllCatalogTemplatesAsync();
+  return (
+    all.find(
+      (t) =>
+        t.isPublished !== false &&
+        (t.slug?.toLowerCase() === norm ||
+          t.id.toLowerCase() === norm ||
+          t.baseTemplateId?.toLowerCase() === norm)
+    ) || null
+  );
 }
 
 export async function getTrashedTemplatesAsync(): Promise<CatalogTemplate[]> {

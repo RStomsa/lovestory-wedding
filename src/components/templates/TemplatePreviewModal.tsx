@@ -18,6 +18,9 @@ import {
   VolumeX,
   Music,
   RotateCcw,
+  ExternalLink,
+  FileText,
+  Smartphone,
 } from 'lucide-react';
 import { CatalogTemplate } from '@/data/templatesCatalog';
 import { useAuth } from '@/context/AuthContext';
@@ -26,6 +29,7 @@ import StudioPresetLiveView, {
   CachedStudioPreset,
   fetchStudioPresetCached,
 } from '@/components/editor/studio/StudioPresetLiveView';
+import QrCodeSvg from '@/components/common/QrCodeSvg';
 
 interface Props {
   template: CatalogTemplate | null;
@@ -42,10 +46,16 @@ export default function TemplatePreviewModal({
 }: Props) {
   const { canUseTemplate, openUpgradeModal } = useAuth();
   const [isPlayingMusic, setIsPlayingMusic] = useState(false);
-  const [isAutoScrolling, setIsAutoScrolling] = useState(false);
+  const [isAutoScrolling, setIsAutoScrolling] = useState(true);
+  const [isPointerPaused, setIsPointerPaused] = useState(false);
   const [livePreset, setLivePreset] = useState<CachedStudioPreset | null>(null);
   const [isLoadingPreset, setIsLoadingPreset] = useState(false);
   const [currentSection, setCurrentSection] = useState(0);
+  const [originUrl] = useState<string>(() =>
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://lovestory.vn'
+  );
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -68,7 +78,11 @@ export default function TemplatePreviewModal({
       if (cancelled) return;
       setIsLoadingPreset(true);
       setCurrentSection(0);
-      setIsAutoScrolling(false);
+      setIsAutoScrolling(true);
+      setIsPointerPaused(false);
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
     });
 
     fetchStudioPresetCached(template.slug || template.id)
@@ -106,34 +120,60 @@ export default function TemplatePreviewModal({
     };
   }, [template, livePreset?.config?.audioUrl]);
 
-  // Smooth auto-scroll inside phone frame when toggled
+  // Smooth auto-scroll inside phone frame (~33 FPS throttle, pauses on hover/touch & document.hidden per Rule #4)
   useEffect(() => {
     const container = scrollContainerRef.current;
-    if (!isAutoScrolling || !container) return;
+    if (!isAutoScrolling || isPointerPaused || !container) return;
 
     let rafId = 0;
     let lastTs = performance.now();
 
     const step = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastTs = now;
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+      const elapsed = now - lastTs;
+      if (elapsed < 30) {
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+      const dt = Math.min(0.06, elapsed / 1000);
       lastTs = now;
       const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
-      if (maxScroll > 0 && container.scrollTop < maxScroll - 2) {
-        container.scrollTop = Math.min(maxScroll, container.scrollTop + 125 * dt);
-        rafId = requestAnimationFrame(step);
-      } else {
-        setIsAutoScrolling(false);
+      if (maxScroll > 16) {
+        if (container.scrollTop < maxScroll - 2) {
+          container.scrollTop = Math.min(maxScroll, container.scrollTop + 105 * dt);
+        } else {
+          container.scrollTop = 0;
+        }
       }
+      rafId = requestAnimationFrame(step);
     };
 
     rafId = requestAnimationFrame(step);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [isAutoScrolling]);
+  }, [isAutoScrolling, isPointerPaused, livePreset]);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!template) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [template, onClose]);
 
   if (!template) return null;
 
+  const slugOrId = template.slug || template.id;
+  const demoPath = `/${encodeURIComponent(slugOrId)}?envelope=1`;
+  const detailPath = `/mau-thiep/${encodeURIComponent(slugOrId)}`;
+  const fullDemoQrUrl = `${originUrl}${demoPath}`;
   const isUnlocked = canUseTemplate(template.id, template.tier);
   const PHONE_INNER_WIDTH = 300;
   const baseWidth = livePreset?.config?.width || 500;
@@ -233,7 +273,12 @@ export default function TemplatePreviewModal({
           <div className="flex-1 overflow-y-auto p-2 sm:p-6 flex flex-col md:flex-row gap-4 sm:gap-6 items-center">
             {/* Left Column: Phone Frame with Full Live Interactive Wedding Card */}
             <div className="flex-1 flex justify-center items-center w-full">
-              <div className="w-full max-w-[340px] sm:w-[320px] h-[580px] sm:h-[600px] rounded-[36px] sm:rounded-[42px] overflow-hidden border-[6px] sm:border-[10px] border-stone-800 bg-stone-950 shadow-2xl relative ring-1 ring-white/10 flex flex-col mx-auto">
+              <div
+                onMouseEnter={() => setIsPointerPaused(true)}
+                onMouseLeave={() => setIsPointerPaused(false)}
+                onTouchStart={() => setIsPointerPaused(true)}
+                className="w-full max-w-[340px] sm:w-[320px] h-[580px] sm:h-[610px] rounded-[36px] sm:rounded-[42px] overflow-hidden border-[6px] sm:border-[10px] border-stone-800 bg-stone-950 shadow-2xl relative ring-1 ring-white/10 flex flex-col mx-auto"
+              >
                 {/* Dynamic Island / Notch */}
                 <div className="absolute top-2 left-1/2 -translate-x-1/2 w-28 h-4 rounded-full bg-stone-900 z-30 pointer-events-none" />
 
@@ -341,25 +386,29 @@ export default function TemplatePreviewModal({
               </div>
             </div>
 
-            {/* Right Column: Template Info, Stats & CTA Actions */}
-            <div className="w-full md:w-80 flex flex-col justify-between space-y-4 text-left pt-1">
-              <div className="space-y-4">
+            {/* Right Column: Template Info, Features, QR Code & CTA Actions */}
+            <div className="w-full md:w-[360px] flex flex-col justify-between space-y-4 text-left pt-1">
+              <div className="space-y-3.5">
                 {/* Badges */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {template.tier === 'PREMIUM' ? (
                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold">
-                      <Crown className="w-3.5 h-3.5" /> Mẫu VIP
+                      <Crown className="w-3.5 h-3.5" /> Mẫu VIP (Mua lẻ 30k / VIP 200k)
                     </span>
                   ) : template.tier === 'BASIC' ? (
                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-bold">
-                      <Sparkles className="w-3.5 h-3.5" /> Mẫu Basic
+                      <Sparkles className="w-3.5 h-3.5" /> Mẫu Basic (Miễn phí 30 ngày)
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
                       <Sparkles className="w-3.5 h-3.5" /> Mẫu Miễn phí
                     </span>
                   )}
-                  <span className="text-xs text-stone-500 font-medium">Thiệp online LoveStory</span>
+                  {template.styleLabel && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-300 border border-stone-700 text-[11px] font-medium">
+                      {template.styleLabel}
+                    </span>
+                  )}
                 </div>
 
                 {/* Title & Description */}
@@ -367,63 +416,110 @@ export default function TemplatePreviewModal({
                   <h2 className="text-xl sm:text-2xl font-serif font-bold text-white leading-tight">
                     {template.name}
                   </h2>
-                  <p className="text-xs text-stone-400 mt-2 leading-relaxed">
+                  <p className="text-xs text-stone-400 mt-1.5 leading-relaxed">
                     {template.description}
                   </p>
                 </div>
 
                 {/* Stats */}
-                <div className="flex items-center gap-4 py-3 border-y border-stone-800 text-xs text-stone-400">
-                  <button
-                    type="button"
-                    onClick={onToggleLike}
-                    className={`flex items-center gap-1.5 transition-colors ${
-                      isLiked ? 'text-rose-500 font-bold' : 'hover:text-rose-400'
-                    }`}
-                  >
-                    <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500' : ''}`} />
-                    <span>{(template.likes + (isLiked ? 1 : 0)).toLocaleString('vi-VN')}</span>
-                  </button>
-                  <div className="flex items-center gap-1.5">
-                    <Eye className="w-4 h-4 text-stone-500" />
-                    <span>{template.views.toLocaleString('vi-VN')} lượt xem</span>
+                <div className="flex items-center justify-between gap-3 py-2.5 border-y border-stone-800 text-xs text-stone-400">
+                  <div className="flex items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={onToggleLike}
+                      className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        isLiked ? 'text-rose-500 font-bold' : 'hover:text-rose-400'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500' : ''}`} />
+                      <span>{(template.likes + (isLiked ? 1 : 0)).toLocaleString('vi-VN')}</span>
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <Eye className="w-4 h-4 text-stone-500" />
+                      <span>{template.views.toLocaleString('vi-VN')} lượt xem</span>
+                    </div>
                   </div>
+                  <Link
+                    href={detailPath}
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1 text-rose-400 hover:text-rose-300 font-semibold"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Trang chi tiết</span>
+                  </Link>
                 </div>
 
-                {/* Key Features */}
-                <div className="space-y-2 text-xs text-stone-300">
-                  <div className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Tự động cuộn &amp; hiệu ứng scrollytelling điện ảnh</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Đĩa than phát nhạc &amp; hiệu ứng cánh hoa bay</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Hỗ trợ kéo thả dấu sáp hoàng gia &amp; nhãn dán</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Đồng hồ đếm ngược, hộp mừng cưới &amp; RSVP</span>
+                {/* 8 Key Features (2-Column Compact Grid) */}
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 block mb-2">
+                    Tính năng tích hợp sẵn
+                  </span>
+                  <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11.5px] text-stone-300">
+                    {[
+                      'Kéo-thả tự do Studio',
+                      '60+ nền vân giấy & nhung',
+                      'Mở phong bì 3D & nhạc nền',
+                      'Album ảnh cưới sắc nét',
+                      'Bản đồ chỉ đường GPS',
+                      'Hộp mừng cưới VietQR',
+                      'Xác nhận tham dự RSVP',
+                      'Sổ lưu bút lời chúc',
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="truncate">{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Scan QR on Mobile Box (Desktop & Tablet) */}
+                <div className="hidden sm:flex items-center gap-3 p-2.5 rounded-2xl bg-stone-950/70 border border-stone-800">
+                  <QrCodeSvg
+                    value={fullDemoQrUrl}
+                    size={84}
+                    className="w-20 h-20 rounded-xl bg-white p-1.5 shrink-0"
+                  />
+                  <div className="space-y-1 min-w-0">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      <span>Quét mã xem trên điện thoại</span>
+                    </span>
+                    <p className="text-[11px] text-stone-400 leading-snug">
+                      Mở camera điện thoại quét QR để trải nghiệm hiệu ứng mở phong bì &amp; nhạc nền thực tế.
+                    </p>
                   </div>
                 </div>
               </div>
 
               {/* Bottom Actions */}
-              <div className="space-y-2.5 pt-2 border-t border-stone-800/80">
-                <Link
-                  href={`/editor/studio?template=${encodeURIComponent(template.slug || template.id)}`}
-                  className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 via-pink-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-bold text-xs shadow-lg shadow-rose-600/25 flex items-center justify-center gap-2 transition-transform active:scale-98"
-                >
-                  <Palette className="w-4 h-4" />
-                  <span>Soạn Thiệp Bằng Studio Trực Quan</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
+              <div className="space-y-2 pt-2 border-t border-stone-800/80">
+                <p className="text-[11px] text-center text-stone-400">
+                  Miễn phí trải nghiệm 30 ngày (300 lượt xem) • Đổi mẫu thoải mái
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href={`/editor/studio?template=${encodeURIComponent(slugOrId)}`}
+                    className="py-3 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-bold text-xs shadow-lg shadow-rose-600/25 flex items-center justify-center gap-1.5 transition-transform active:scale-98 whitespace-nowrap"
+                  >
+                    <Palette className="w-3.5 h-3.5 shrink-0" />
+                    <span>Tạo thiệp ngay</span>
+                  </Link>
+
+                  <a
+                    href={demoPath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-3 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <span>Xem Demo thật</span>
+                  </a>
+                </div>
 
                 {template.tier === 'PREMIUM' && !isUnlocked && (
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex gap-2 pt-0.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -435,7 +531,7 @@ export default function TemplatePreviewModal({
                           templatePrice: template.price,
                         });
                       }}
-                      className="flex-1 py-2 px-3 rounded-xl bg-purple-600/20 hover:bg-purple-600 border border-purple-500/40 text-purple-300 hover:text-white font-semibold text-[11px] flex items-center justify-center gap-1 transition-all"
+                      className="flex-1 py-2 px-3 rounded-xl bg-purple-600/20 hover:bg-purple-600 border border-purple-500/40 text-purple-300 hover:text-white font-semibold text-[11px] flex items-center justify-center gap-1 transition-all cursor-pointer"
                     >
                       <span>Mua Lẻ (30k)</span>
                     </button>
@@ -448,7 +544,7 @@ export default function TemplatePreviewModal({
                           defaultType: 'PLAN_LIFETIME_VIP_200K',
                         });
                       }}
-                      className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-[11px] flex items-center justify-center gap-1 shadow-md shadow-amber-500/20 transition-all"
+                      className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-[11px] flex items-center justify-center gap-1 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                     >
                       <Crown className="w-3.5 h-3.5" />
                       <span>Mở VIP (200k)</span>

@@ -1,6 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+
+function makeFallbackTemplateSlug(): string {
+  return `mau-thiep-${Date.now().toString(36)}`;
+}
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -163,7 +167,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
       setTplSlug(currentTemplateSlug);
     } else {
       setSaveMode('new');
-      setTplSlug(slugify(cleanName) || `mau-thiep-${Date.now().toString(36)}`);
+      setTplSlug(slugify(cleanName) || makeFallbackTemplateSlug());
     }
     setShowSavePresetModal(true);
 
