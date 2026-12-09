@@ -109,6 +109,20 @@ interface StudioAlbumGalleryProps {
   isInteractive: boolean;
 }
 
+const VALID_ALBUM_LAYOUT_IDS = new Set<AlbumLayoutId>(
+  ALBUM_LAYOUT_OPTIONS.map((o) => o.id)
+);
+
+function resolveAlbumLayout(widgetConfig: Record<string, unknown>, widgetType: string): AlbumLayoutId {
+  const candidates = [widgetConfig.layout, widgetConfig.style, widgetConfig.albumLayout];
+  for (const cand of candidates) {
+    if (typeof cand === 'string' && VALID_ALBUM_LAYOUT_IDS.has(cand as AlbumLayoutId)) {
+      return cand as AlbumLayoutId;
+    }
+  }
+  return widgetType === 'slideshow' ? 'slideshow' : 'bento-spotlight';
+}
+
 export default function StudioAlbumGallery({
   widgetConfig,
   widgetType,
@@ -122,7 +136,7 @@ export default function StudioAlbumGallery({
 }: StudioAlbumGalleryProps) {
   const title = widgetConfig.title ?? 'Bộ Sưu Tập Tình Yêu';
   const hasAlbumTitle = showTitle && title.trim().length > 0;
-  const layout = (widgetConfig.layout || (widgetType === 'slideshow' ? 'slideshow' : 'bento-spotlight')) as AlbumLayoutId;
+  const layout = resolveAlbumLayout(widgetConfig, widgetType);
   const photoEffect = (widgetConfig.photoEffect ||
     (layout === 'slideshow' || layout === 'coverflow-stack' || layout === 'filmstrip-cinema'
       ? 'ken-burns'
@@ -162,6 +176,7 @@ export default function StudioAlbumGallery({
     if (!shouldAutoAdvance || rawPhotos.length <= 1) return;
 
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setActiveIndex((prev) => (prev + 1) % rawPhotos.length);
     }, 3600);
     return () => window.clearInterval(timer);

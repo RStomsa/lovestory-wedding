@@ -3983,7 +3983,7 @@ export default function StudioRightInspector() {
                         key={tab.id}
                         type="button"
                         onClick={() => setWidgetInspectorTab(tab.id)}
-                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                        className={`py-1.5 px-1 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer truncate ${
                           active
                             ? 'bg-white dark:bg-stone-800 text-rose-700 dark:text-rose-300 shadow-xs'
                             : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
@@ -3998,7 +3998,14 @@ export default function StudioRightInspector() {
                 {/* TAB 2: KIỂU DÁNG & MÀU SẮC */}
                 {widgetInspectorTab === 'style' && (
                   <div className="space-y-3">
-                    {styleOptions.length > 0 && (
+                    {styleOptions.length > 0 && (() => {
+                      const isAlbumWidget = wType === 'album' || wType === 'slideshow';
+                      const activeStyleId = isAlbumWidget
+                        ? wConfig.layout ||
+                          wConfig.style ||
+                          (wType === 'slideshow' ? 'slideshow' : styleOptions[0]?.id)
+                        : wConfig.style || styleOptions[0]?.id;
+                      return (
                       <div className="p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 space-y-2 shadow-2xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -4006,13 +4013,13 @@ export default function StudioRightInspector() {
                             <span>Kiểu dáng ({styleOptions.length})</span>
                           </span>
                           <span className="text-[10px] font-mono text-stone-500 truncate">
-                            {wConfig.style || styleOptions[0]?.id}
+                            {activeStyleId}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-1.5">
                           {styleOptions.map((st) => {
-                            const isCurrent = (wConfig.style || styleOptions[0]?.id) === st.id;
+                            const isCurrent = activeStyleId === st.id;
                             return (
                               <button
                                 key={st.id}
@@ -4022,6 +4029,7 @@ export default function StudioRightInspector() {
                                     widgetConfig: {
                                       ...wConfig,
                                       style: st.id,
+                                      ...(isAlbumWidget ? { layout: st.id } : {}),
                                     },
                                   };
                                   if (wType === 'calendar') {
@@ -4054,7 +4062,8 @@ export default function StudioRightInspector() {
                           })}
                         </div>
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {/* AI TẠO NHIỀU KIỂU DÁNG TIỆN ÍCH (Admin-only 2025-2026 MODERN ENGINE) */}
                     {isAdmin && (() => {
@@ -4189,7 +4198,14 @@ export default function StudioRightInspector() {
                                       const nextPatch: any = {
                                         widgetConfig: {
                                           ...wConfig,
-                                          ...(variant.style ? { style: variant.style } : {}),
+                                          ...(variant.style
+                                            ? {
+                                                style: variant.style,
+                                                ...(wType === 'album' || wType === 'slideshow'
+                                                  ? { layout: variant.style }
+                                                  : {}),
+                                              }
+                                            : {}),
                                           backgroundColor: variant.backgroundColor,
                                           accentColor: variant.accentColor,
                                           markerColor: variant.markerColor || variant.accentColor,
@@ -4775,50 +4791,105 @@ export default function StudioRightInspector() {
                     accept="image/*"
                     multiple
                     className="hidden"
-                    onChange={(e) => {
-                      const files = e.target.files;
-                      if (!files || files.length === 0) return;
+                    onChange={async (e) => {
+                      const fileList = e.target.files;
+                      if (!fileList || fileList.length === 0) return;
+                      const pickedFiles = Array.from(fileList);
+                      e.target.value = '';
+
+                      const targetElId = selectedElement.id;
+                      const replaceIdx = replacingPhotoIndex;
+                      setReplacingPhotoIndex(null);
+
                       const currentPhotos = Array.isArray(selectedElement.widgetConfig?.photos)
                         ? [...selectedElement.widgetConfig.photos]
                         : WEDDING_STOCK_PHOTOS.slice(0, 6).map((p) => p.src);
 
-                      const updated = [...currentPhotos];
-                      Array.from(files).forEach((file, fIdx) => {
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const dataUrl = reader.result as string;
-                          if (replacingPhotoIndex !== null && replacingPhotoIndex >= 0 && fIdx === 0) {
-                            updated[replacingPhotoIndex] = dataUrl;
-                            setReplacingPhotoIndex(null);
-                          } else {
-                            updated.push(dataUrl);
-                          }
-                          updateElement(
-                            selectedElement.id,
-                            {
-                              widgetConfig: {
-                                ...selectedElement.widgetConfig,
-                                photos: updated,
-                              },
-                            },
-                            true
-                          );
-                        };
-                        reader.readAsDataURL(file);
+                      const dataUrls = await Promise.all(
+                        pickedFiles.map(
+                          (file) =>
+                            new Promise<string>((resolve) => {
+                              const reader = new FileReader();
+                              reader.onload = () => resolve(String(reader.result || ''));
+                              reader.onerror = () => resolve('');
+                              reader.readAsDataURL(file);
+                            })
+                        )
+                      );
+
+                      const pairs = pickedFiles
+                        .map((file, idx) => ({ file, dataUrl: dataUrls[idx] }))
+                        .filter((p) => Boolean(p.dataUrl));
+
+                      if (pairs.length === 0) return;
+
+                      const optimisticPhotos = [...currentPhotos];
+                      pairs.forEach(({ dataUrl }, idx) => {
+                        if (replaceIdx !== null && replaceIdx >= 0 && idx === 0 && replaceIdx < optimisticPhotos.length) {
+                          optimisticPhotos[replaceIdx] = dataUrl;
+                        } else {
+                          optimisticPhotos.push(dataUrl);
+                        }
                       });
-                      if (e.target) e.target.value = '';
+
+                      updateElement(
+                        targetElId,
+                        {
+                          widgetConfig: {
+                            ...selectedElement.widgetConfig,
+                            photos: optimisticPhotos,
+                          },
+                        },
+                        true
+                      );
+
+                      // Upload each image cleanly in background and swap temporary DataURL with persistent server URL
+                      for (const { file, dataUrl } of pairs) {
+                        try {
+                          const formData = new FormData();
+                          formData.append('file', file);
+                          const res = await fetch('/api/admin/assets/upload', {
+                            method: 'POST',
+                            body: formData,
+                          });
+                          const data = await res.json();
+                          if (res.ok && data.success && data.url) {
+                            const latestEl = useStudioStore
+                              .getState()
+                              .elements.find((el) => el.id === targetElId);
+                            if (latestEl && Array.isArray(latestEl.widgetConfig?.photos)) {
+                              const swappedPhotos = latestEl.widgetConfig.photos.map((src: string) =>
+                                src === dataUrl ? (data.url as string) : src
+                              );
+                              updateElement(
+                                targetElId,
+                                {
+                                  widgetConfig: {
+                                    ...latestEl.widgetConfig,
+                                    photos: swappedPhotos,
+                                  },
+                                },
+                                false
+                              );
+                            }
+                          }
+                        } catch {
+                          // Retain optimistic DataURL if upload fails
+                        }
+                      }
                     }}
                   />
 
                   {/* 1. Layout Chooser (10 Luxury Wedding Gallery Styles) */}
                   <div className="space-y-2">
                     <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 block uppercase tracking-wider">
-                      Kiểu bố cục Album ({selectedElement.widgetConfig?.layout || 'bento-spotlight'})
+                      Kiểu bố cục Album ({selectedElement.widgetConfig?.layout || selectedElement.widgetConfig?.style || 'bento-spotlight'})
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {ALBUM_LAYOUT_OPTIONS.map((item) => {
                         const isCurrentLayout =
                           (selectedElement.widgetConfig?.layout ||
+                            selectedElement.widgetConfig?.style ||
                             (selectedElement.widgetType === 'slideshow' ? 'slideshow' : 'bento-spotlight')) ===
                           item.id;
                         return (
@@ -4832,6 +4903,7 @@ export default function StudioRightInspector() {
                                   widgetConfig: {
                                     ...selectedElement.widgetConfig,
                                     layout: item.id,
+                                    style: item.id,
                                   },
                                 },
                                 true
