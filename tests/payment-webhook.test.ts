@@ -1,0 +1,168 @@
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { NextRequest } from 'next/server';
+
+// In-memory store for isolated webhook & order fulfillment tests
+const ordersMap = new Map<string, any>();
+const transactionsMap = new Map<string, any>();
+const fulfilledCalls: Array<{ orderId: string; amount: number; txnId: string }> = [];
+
+mock.module('@/lib/prisma', () => ({
+  default: {
+    transaction: {
+      findUnique: async ({ where }: any) => transactionsMap.get(where.providerTxnId) ?? null,
+      create: async ({ data }: any) => {
+        transactionsMap.set(data.providerTxnId, data);
+        return data;
+      },
+    },
+    order: {
+      findUnique: async ({ where }: any) => ordersMap.get(where.code) ?? null,
+    },
+  },
+}));
+
+mock.module('@/lib/payments/config', () => ({
+  PAYMENT_CONFIG: {
+    sepayApiKey: 'test-sepay-secret-key',
+    bankId: 'MB',
+    bankAccount: '0123456789',
+    bankName: 'LOVESTORY',
+    hasConfiguredBank: true,
+    prices: {
+      ANNUAL_50K: 50000,
+      LIFETIME_VIP_200K: 200000,
+      DEFAULT_TEMPLATE_VIP: 30000,
+    },
+  },
+}));
+
+const actualFulfillment = await import('@/lib/payments/fulfillment');
+
+mock.module('@/lib/payments/fulfillment', () => ({
+  computeSiteLifecycleForPlan: actualFulfillment.computeSiteLifecycleForPlan,
+  fulfillOrderAtomically: async (orderId: string, txnAudit: any) => {
+    fulfilledCalls.push({
+      orderId,
+      amount: txnAudit.amount,
+      txnId: txnAudit.providerTxnId,
+    });
+    const order = Array.from(ordersMap.values()).find((o) => o.id === orderId);
+    if (order?.status === 'PAID') {
+      return { alreadyPaid: true, orderCode: order.code, userName: 'Test User' };
+    }
+    if (order) order.status = 'PAID';
+    transactionsMap.set(txnAudit.providerTxnId, txnAudit);
+    return { alreadyPaid: false, orderCode: order?.code || 'UNKNOWN', userName: 'Test User' };
+  },
+}));
+
+const { POST: sepayWebhookPost } = await import('@/app/api/payments/sepay/webhook/route');
+
+function makeWebhookRequest(body: unknown, apiKey?: string): NextRequest {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (apiKey !== undefined) {
+    headers['Authorization'] = `Apikey ${apiKey}`;
+  }
+  return new NextRequest('http://localhost:3000/api/payments/sepay/webhook', {
+    method: 'POST',
+    headers,
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+describe('SePay Payment Webhook & Order Processing', () => {
+  beforeEach(() => {
+    ordersMap.clear();
+    transactionsMap.clear();
+    fulfilledCalls.length = 0;
+  });
+
+  it('rejects malformed JSON payload with 400', async () => {
+    const res = await sepayWebhookPost(makeWebhookRequest('{bad-json', 'test-sepay-secret-key'));
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects unauthorized webhook with missing or invalid API key (401)', async () => {
+    const resMissing = await sepayWebhookPost(makeWebhookRequest({ id: '1', transferAmount: 50000 }));
+    expect(resMissing.status).toBe(401);
+
+    const resWrong = await sepayWebhookPost(
+      makeWebhookRequest({ id: '1', transferAmount: 50000 }, 'wrong-key')
+    );
+    expect(resWrong.status).toBe(401);
+  });
+
+  it('records unmatched transfer without fulfilling any order', async () => {
+    const res = await sepayWebhookPost(
+      makeWebhookRequest(
+        {
+          id: 'TXN_UNMATCHED_1',
+          transferAmount: 50000,
+          content: 'CHUYEN TIEN CAFE',
+          accountNumber: '0123456789',
+        },
+        'test-sepay-secret-key'
+      )
+    );
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(fulfilledCalls.length).toBe(0);
+    expect(transactionsMap.has('TXN_UNMATCHED_1')).toBe(true);
+  });
+
+  it('rejects underpayment (transferAmount < order.amount) without activating order', async () => {
+    ordersMap.set('LS50_ABCD1234', {
+      id: 'ord-1',
+      code: 'LS50_ABCD1234',
+      amount: 50000,
+      status: 'PENDING',
+    });
+
+    const res = await sepayWebhookPost(
+      makeWebhookRequest(
+        {
+          id: 'TXN_UNDERPAY_1',
+          transferAmount: 30000,
+          content: 'Thanh toan LS50_ABCD1234',
+          accountNumber: '0123456789',
+        },
+        'test-sepay-secret-key'
+      )
+    );
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(fulfilledCalls.length).toBe(0);
+    expect(ordersMap.get('LS50_ABCD1234').status).toBe('PENDING');
+  });
+
+  it('activates order atomically on valid payment and remains idempotent on duplicate webhook', async () => {
+    ordersMap.set('LS200_FF001122', {
+      id: 'ord-vip',
+      code: 'LS200_FF001122',
+      amount: 200000,
+      status: 'PENDING',
+    });
+
+    const payload = {
+      id: 'TXN_VIP_999',
+      transferAmount: 200000,
+      content: 'MBVCB LS200_FF001122 VIP',
+      accountNumber: '0123456789',
+    };
+
+    const firstRes = await sepayWebhookPost(makeWebhookRequest(payload, 'test-sepay-secret-key'));
+    const firstJson = await firstRes.json();
+    expect(firstRes.status).toBe(200);
+    expect(firstJson.success).toBe(true);
+    expect(fulfilledCalls.length).toBe(1);
+    expect(ordersMap.get('LS200_FF001122').status).toBe('PAID');
+
+    // Duplicate retry with same transaction id must be idempotent
+    const secondRes = await sepayWebhookPost(makeWebhookRequest(payload, 'test-sepay-secret-key'));
+    const secondJson = await secondRes.json();
+    expect(secondRes.status).toBe(200);
+    expect(secondJson.success).toBe(true);
+    expect(fulfilledCalls.length).toBe(1);
+  });
+});

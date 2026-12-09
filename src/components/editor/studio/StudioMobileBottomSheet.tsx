@@ -44,6 +44,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
+import type { CanvasElement } from './studioTypes';
 import { STUDIO_FONTS, resolveFontFamily, loadCustomFontFile } from '@/lib/studioFonts';
 import { ENTRANCE_ANIMATION_OPTIONS, CONTINUOUS_ANIMATION_OPTIONS } from '@/lib/studioElementRenderHelpers';
 import { GRAPHICS_CATALOG } from '@/data/graphicsCatalog';
@@ -118,6 +119,78 @@ const COUNTDOWN_STYLES = [
   { id: 'glass', name: 'Pha Lê Kính Mờ' },
   { id: 'romantic', name: 'Trái Tim Lãng Mạn' },
 ];
+
+const MOBILE_WIDGET_STYLES_MAP: Record<string, { id: string; name: string; desc: string }[]> = {
+  map: [
+    { id: 'interactive-card', name: 'Thẻ Tương Tác Kèm Nút', desc: 'Bản đồ kèm Google Maps & Hotline' },
+    { id: 'editorial-concierge', name: 'Thẻ Concierge Tạp Chí', desc: 'Bố cục tối giản chuẩn Paperless Post' },
+    { id: 'dark-luxury-map', name: 'Thẻ Sảnh Tiệc Sang Trọng', desc: 'Huy hiệu sảnh tiệc kèm nút GPS' },
+    { id: 'split-venue', name: 'Chia Đôi Giờ & Địa Điểm', desc: 'Cột trái giờ đón khách, cột phải địa chỉ' },
+    { id: 'minimal-pin', name: 'Ghim Vị Trí Tối Giản', desc: 'Tên địa điểm và nút mở bản đồ' },
+    { id: 'directions-card', name: 'Chỉ Đường Chi Tiết', desc: 'Thẻ thông tin lộ trình GPS' },
+  ],
+  story_timeline: [
+    { id: 'vertical-dots', name: 'Trục Dọc Điểm Chấm', desc: 'Đường line dọc thanh thoát' },
+    { id: 'milestone-cards', name: 'Thẻ Cột Mốc Xen Kẽ', desc: 'Thẻ zigzag trái phải quanh tim' },
+    { id: 'editorial-chronicle', name: 'Biên Niên Sử Tạp Chí', desc: 'Bố cục tạp chí Vogue năm lớn' },
+    { id: 'floral-ribbon', name: 'Nhánh Hoa Kỷ Niệm', desc: 'Thẻ bo tròn hiện đại kèm badge' },
+    { id: 'polaroid-story', name: 'Thẻ Cột Mốc 3 Cột', desc: 'Chia 3 thẻ kỷ niệm nằm ngang' },
+    { id: 'minimal-chapters', name: 'Chương Tình Yêu (01.02.03)', desc: 'Đánh số chương tối giản nghệ thuật' },
+  ],
+  rsvp: [
+    { id: 'elegant-form', name: 'Form Sang Trọng', desc: 'Form bo góc cao cấp' },
+    { id: 'compact-modal', name: 'Thanh Nút Bật Nhanh', desc: 'Thanh nút xác nhận mini' },
+    { id: 'classic-card', name: 'Thẻ Cổ Điển', desc: 'Hoàng gia viền vàng' },
+    { id: 'glass-morphism', name: 'Kính Mờ Hiện Đại', desc: 'Kính mờ xuyên thấu' },
+  ],
+  giftbox: [
+    { id: 'qr-card', name: 'Thẻ Mã QR VietQR', desc: 'Mã QR ngân hàng 1-chạm' },
+    { id: 'dual-qr', name: '2 Mã QR Nhà Trai & Gái', desc: 'Tách biệt tài khoản 2 họ' },
+    { id: 'red-envelope', name: 'Bao Lì Xì May Mắn', desc: 'Phong bao đỏ chữ Hỷ' },
+    { id: 'bank-card', name: 'Thẻ Ngân Hàng VIP', desc: 'Thẻ kim loại sang trọng' },
+  ],
+  dresscode: [
+    { id: 'color-swatches', name: 'Bảng Mẫu Tròn Màu', desc: 'Chấm tròn màu gợi ý' },
+    { id: 'palette-cards', name: 'Thẻ Pantone Thời Trang', desc: 'Thẻ bảng màu kèm tên' },
+    { id: 'editorial-strip', name: 'Dải Màu Tạp Chí', desc: 'Dải thanh màu Lookbook 2026' },
+    { id: 'lookbook-arch', name: 'Vòm Lookbook Thời Trang', desc: '4 khung vòm màu sắc tinh tế' },
+    { id: 'fabric-tags', name: 'Thẻ Nhãn Vải (Color Tags)', desc: 'Nhãn màu bo tròn kèm tên' },
+    { id: 'minimal-dots', name: 'Chấm Màu Tối Giản', desc: 'Chấm màu trang phục siêu gọn' },
+  ],
+  call: [
+    { id: 'hotline-bar', name: 'Thanh Pill Đôi', desc: 'Hai nút tròn đồng bộ màu nhấn' },
+    { id: 'editorial-concierge', name: 'Thẻ Concierge Tạp Chí', desc: 'Nhãn HOTLINE kèm nút Nhà Trai / Gái' },
+    { id: 'glass-buttons', name: 'Nút Kính Mờ Hiện Đại', desc: 'Hai nút kính mờ bo góc' },
+    { id: 'minimal-line', name: 'Gạch Chân Tối Giản', desc: 'Đường gạch dưới thanh mảnh' },
+  ],
+  wishes: [
+    { id: 'bubble-wall', name: 'Tường Bong Bóng', desc: 'Bong bóng tin nhắn mềm mại' },
+    { id: 'glass-card', name: 'Pha Lê Kính Mờ', desc: 'Kính mờ ánh kim sang trọng' },
+    { id: 'vintage-scroll', name: 'Thiệp Giấy Thư Tay', desc: 'Giấy Kraft hoài niệm' },
+    { id: 'minimal-list', name: 'Danh Sách Tinh Gọn', desc: 'Giao diện phẳng tối giản' },
+  ],
+  music_player: [
+    { id: 'vinyl-retro', name: 'Đĩa Than Retro Xoay 360', desc: 'Đĩa than vinyl có cần gạt' },
+    { id: 'cassette', name: 'Băng Cassette Vintage', desc: 'Băng từ cổ điển cuộn băng quay' },
+    { id: 'compact-bar', name: 'Thanh Mini Nổi Tối Giản', desc: 'Thanh sóng âm waveform' },
+    { id: 'glass-pill-player', name: 'Thanh Kính Mờ Playing', desc: 'Thanh pill kính mờ hiện đại' },
+    { id: 'editorial-track', name: 'Thẻ Tạp Chí Minimalist', desc: 'Thẻ nhạc tối giản Apple Music' },
+  ],
+  guest_name: [
+    { id: 'gold-badge', name: 'Huy Hiệu Mạ Vàng', desc: 'Khung mạ vàng trang trọng' },
+    { id: 'calligraphy', name: 'Thư Pháp Bay Bổng', desc: 'Chữ viết tay nghệ thuật' },
+    { id: 'ticket-seal', name: 'Vé Mời Vintage Đóng Dấu', desc: 'Vé mời có tem niêm phong' },
+    { id: 'editorial-name', name: 'Nhãn Tên Tạp Chí', desc: 'Đường kẻ ngang Vogue trang trọng' },
+    { id: 'ribbon-banner', name: 'Dải Ruy Băng Danh Thiếp', desc: 'Nhãn nổi bật phía trên tên khách' },
+    { id: 'glass-name', name: 'Thẻ Kính Mờ VIP', desc: 'Khung kính mờ bo góc hiện đại' },
+  ],
+  reminder: [
+    { id: 'pill-button', name: 'Nút Bo Tròn Nổi Bật', desc: 'Nút icon chuông kèm Thêm vào lịch' },
+    { id: 'editorial-date-bar', name: 'Thanh Tạp Chí Vogue', desc: 'Đường kẻ mảnh kèm nhãn + LƯU LỊCH' },
+    { id: 'floating-glass', name: 'Nút Nổi Đậm Sắc Màu', desc: 'Nút nổi đồng bộ màu nhấn chủ đạo' },
+    { id: 'minimal-outline', name: 'Viền Mảnh Tối Giản', desc: 'Nút trong suốt viền mảnh' },
+  ],
+};
 
 const CALENDAR_MARKER_SHAPES = [
   { id: 'heart-sketch', label: 'Tim vẽ tay' },
@@ -546,6 +619,95 @@ export default function StudioMobileBottomSheet() {
     activeMobileSheet === 'add-widget';
 
   if (!activeMobileSheet) return null;
+
+  const renderMobileStyleAndAccentPicker = (el: CanvasElement) => {
+    const wType = el.widgetType || '';
+    const styles = MOBILE_WIDGET_STYLES_MAP[wType];
+    if (!styles || styles.length === 0) return null;
+
+    const curStyle = el.widgetConfig?.style || styles[0].id;
+    const curAccent = el.widgetConfig?.accentColor || '#e11d48';
+
+    return (
+      <div className="space-y-3">
+        <div>
+          <label className="text-[11px] font-semibold text-stone-500 block mb-1.5">
+            Kiểu hiển thị ({styles.length} mẫu)
+          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            {styles.map((st) => {
+              const active = curStyle === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    const nextPatch: Partial<CanvasElement> = {
+                      widgetConfig: { ...el.widgetConfig, style: st.id },
+                    };
+                    if (wType === 'map') {
+                      nextPatch.height =
+                        st.id === 'minimal-pin'
+                          ? Math.max(el.height || 105, 105)
+                          : Math.max(el.height || 190, 190);
+                    }
+                    updateElement(el.id, nextPatch, true);
+                  }}
+                  className={`p-2 rounded-xl text-left border transition-all ${
+                    active
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500'
+                      : 'bg-stone-50 dark:bg-stone-800/80 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold block truncate">{st.name}</span>
+                  <span className="text-[9.5px] text-stone-500 block truncate">{st.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700">
+          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+            Màu nhấn (Accent)
+          </span>
+          <div className="flex items-center gap-1.5">
+            {['#e11d48', '#8b1e2f', '#c9a96e', '#6f826a', '#1e293b'].map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() =>
+                  updateElement(
+                    el.id,
+                    { widgetConfig: { ...el.widgetConfig, accentColor: hex } },
+                    true
+                  )
+                }
+                className={`w-5 h-5 rounded-full border-2 transition-transform ${
+                  curAccent.toLowerCase() === hex
+                    ? 'border-stone-900 dark:border-white scale-110'
+                    : 'border-white/80'
+                }`}
+                style={{ backgroundColor: hex }}
+                aria-label={`Chọn màu ${hex}`}
+              />
+            ))}
+            <input
+              type="color"
+              value={curAccent}
+              onChange={(e) =>
+                updateElement(el.id, {
+                  widgetConfig: { ...el.widgetConfig, accentColor: e.target.value },
+                })
+              }
+              className="w-6 h-6 rounded-lg border border-stone-200 cursor-pointer bg-transparent p-0"
+              aria-label="Màu nhấn tùy chỉnh"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   // Helper to place newly inserted elements in the user's visible viewport
   const getSmartInsertY = (_elemHeight: number = 120) => {
@@ -1700,6 +1862,13 @@ export default function StudioMobileBottomSheet() {
                     )}
                   </div>
                 </div>
+
+                {/* 13. Lời nhắc lịch (Reminder) */}
+                {selectedEl.widgetType === 'reminder' && (
+                  <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
+                  </div>
+                )}
 
                 <button
                   onClick={close}
@@ -3103,7 +3272,8 @@ export default function StudioMobileBottomSheet() {
                 })()}
 
                 {selectedEl.widgetType === 'rsvp' && (
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div>
                       <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề xác nhận</label>
                       <input
@@ -3134,7 +3304,8 @@ export default function StudioMobileBottomSheet() {
                 )}
 
                 {selectedEl.widgetType === 'giftbox' && (
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div>
                       <label className="text-[11px] font-semibold text-stone-500 block mb-1">Ngân hàng</label>
                       <input
@@ -3190,6 +3361,8 @@ export default function StudioMobileBottomSheet() {
                           { id: 'quiet-luxury', label: 'Quiet Luxury Song Ngữ' },
                           { id: 'royal-arch', label: 'Khung Vòm Song Hỷ' },
                           { id: 'envelope-seal', label: 'Thư Mời Dấu Sáp Hỷ' },
+                          { id: 'minimal-divider', label: 'Đường Kẻ Tối Giản' },
+                          { id: 'stacked-flow', label: 'Xếp Tầng Đứng Hiện Đại' },
                         ].map((st) => {
                           const active = (selectedEl.widgetConfig?.style || selectedEl.widgetConfig?.layout || 'two-column-card') === st.id;
                           return (
@@ -3401,6 +3574,7 @@ export default function StudioMobileBottomSheet() {
 
                   return (
                     <div className="space-y-3">
+                      {renderMobileStyleAndAccentPicker(selectedEl)}
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề phụ</label>
@@ -3501,6 +3675,7 @@ export default function StudioMobileBottomSheet() {
                 {/* 7. Trang phục (Dress Code) */}
                 {selectedEl.widgetType === 'dresscode' && (
                   <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề phụ</label>
@@ -3548,6 +3723,7 @@ export default function StudioMobileBottomSheet() {
                 {/* 8. Bản đồ & Chỉ đường (Map) */}
                 {selectedEl.widgetType === 'map' && (
                   <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div>
                       <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tên địa điểm / Nhà hàng</label>
                       <input
@@ -3594,6 +3770,7 @@ export default function StudioMobileBottomSheet() {
                 {/* 9. Hotline liên hệ (Call) */}
                 {selectedEl.widgetType === 'call' && (
                   <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="text-[11px] font-semibold text-stone-500 block mb-1">Số ĐT Nhà Trai</label>
@@ -3656,6 +3833,7 @@ export default function StudioMobileBottomSheet() {
                 {/* 10. Sổ lưu bút & Lời chúc (Wishes) */}
                 {selectedEl.widgetType === 'wishes' && (
                   <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div>
                       <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tiêu đề sổ lưu bút</label>
                       <input
@@ -3688,6 +3866,7 @@ export default function StudioMobileBottomSheet() {
                 {/* 11. Đĩa than / Nhạc nền (Music Player) */}
                 {selectedEl.widgetType === 'music_player' && (
                   <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div>
                       <label className="text-[11px] font-semibold text-stone-500 block mb-1">Tên bài hát</label>
                       <input
@@ -3734,6 +3913,7 @@ export default function StudioMobileBottomSheet() {
                 {/* 12. Tên khách mời trân trọng (Guest Name) */}
                 {selectedEl.widgetType === 'guest_name' && (
                   <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                     <div>
                       <label className="text-[11px] font-semibold text-stone-500 block mb-1">Lời chào</label>
                       <input
@@ -3773,6 +3953,13 @@ export default function StudioMobileBottomSheet() {
                         className="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-2.5 text-xs outline-none"
                       />
                     </div>
+                  </div>
+                )}
+
+                {/* 13. Lời nhắc lịch (Reminder) */}
+                {selectedEl.widgetType === 'reminder' && (
+                  <div className="space-y-3">
+                    {renderMobileStyleAndAccentPicker(selectedEl)}
                   </div>
                 )}
 

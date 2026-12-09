@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import { Send, CheckCircle2, Users, CalendarCheck } from 'lucide-react';
 import { WeddingEvent } from '@/types/wedding';
@@ -18,12 +19,18 @@ export default function RSVPForm({ events, initialGuestName = '', onRSVPSubmit }
   const [attendeesCount, setAttendeesCount] = useState(1);
   const [attendingEvent, setAttendingEvent] = useState(events[0]?.title || 'Tiệc Cưới');
   const [notes, setNotes] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [ticketCode] = useState(() => `LS-CHECKIN-${Math.floor(100000 + Math.random() * 900000)}`);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!guestName.trim()) return;
+    if (!guestName.trim() || !consentAccepted) return;
+    if (honeypot.trim().length > 0) {
+      setIsSubmitted(true);
+      return;
+    }
 
     // Trigger confetti
     try {
@@ -204,6 +211,35 @@ export default function RSVPForm({ events, initialGuestName = '', onRSVPSubmit }
               className="w-full px-4 py-3 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-500/50 text-sm"
             />
           </div>
+
+          <div className="hidden" aria-hidden="true">
+            <label htmlFor="rsvp-website-hp">Website</label>
+            <input
+              id="rsvp-website-hp"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+            />
+          </div>
+
+          <label className="flex items-start gap-2.5 text-xs leading-relaxed opacity-85 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              required
+              checked={consentAccepted}
+              onChange={(e) => setConsentAccepted(e.target.checked)}
+              className="mt-1 w-4 h-4 rounded border-stone-300 text-rose-600 focus:ring-rose-500 shrink-0"
+            />
+            <span>
+              Tôi đồng ý cung cấp tên và số điện thoại (nếu nhập) để gửi xác nhận tham dự tới Cô Dâu &amp; Chú Rể theo{' '}
+              <Link href="/chinh-sach-bao-mat" target="_blank" className="text-rose-600 underline font-medium">
+                Chính sách bảo vệ dữ liệu cá nhân
+              </Link>
+              .
+            </span>
+          </label>
 
           <button
             type="submit"

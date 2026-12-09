@@ -1,17 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
 import { X, Mail, Lock, User as UserIcon, Phone, Eye, EyeOff, Sparkles, CheckCircle2 } from 'lucide-react';
 
 export default function AuthModal() {
-  const { isAuthModalOpen, authModalMode, closeAuthModal, openAuthModal, login, register, loginWithGoogle, loginDemoUser } = useAuth();
+  const { isAuthModalOpen, authModalMode, closeAuthModal, openAuthModal, login, register } = useAuth();
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,12 +30,7 @@ export default function AuthModal() {
         window.location.href = `/api/auth/google?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;
       }
-      const result = await loginWithGoogle();
-      if (!result.success) {
-        setError(result.error || 'Đăng nhập Google thất bại');
-      } else if (result.user?.role === 'ADMIN') {
-        window.location.href = '/admin';
-      }
+      setError('Đăng nhập Google hiện chưa khả dụng. Vui lòng đăng nhập bằng Email và Mật khẩu.');
     } catch {
       setError('Đã xảy ra lỗi kết nối Google.');
     } finally {
@@ -67,6 +64,11 @@ export default function AuthModal() {
       } else {
         if (!name.trim()) {
           setError('Vui lòng nhập họ và tên của bạn.');
+          setIsSubmitting(false);
+          return;
+        }
+        if (!consentAccepted) {
+          setError('Vui lòng đồng ý với Chính sách bảo vệ dữ liệu cá nhân để tạo tài khoản.');
           setIsSubmitting(false);
           return;
         }
@@ -282,6 +284,24 @@ export default function AuthModal() {
               </div>
             )}
 
+            {authModalMode === 'register' && (
+              <label className="flex items-start gap-2 text-[11px] leading-relaxed text-stone-600 dark:text-stone-300 cursor-pointer select-none pt-1">
+                <input
+                  type="checkbox"
+                  checked={consentAccepted}
+                  onChange={(e) => setConsentAccepted(e.target.checked)}
+                  className="mt-0.5 w-3.5 h-3.5 rounded border-stone-300 text-rose-600 focus:ring-rose-500"
+                />
+                <span>
+                  Tôi đồng ý để LoveStory xử lý họ tên, email, số điện thoại (nếu nhập) nhằm tạo tài khoản và vận hành thiệp cưới theo{' '}
+                  <Link href="/chinh-sach-bao-mat" target="_blank" className="text-rose-600 hover:underline font-medium">
+                    Chính sách bảo vệ dữ liệu cá nhân
+                  </Link>
+                  .
+                </span>
+              </label>
+            )}
+
             <button
               type="submit"
               disabled={isSubmitting}
@@ -294,79 +314,6 @@ export default function AuthModal() {
                 : 'Đăng Ký Tài Khoản'}
             </button>
           </form>
-
-          {/* Quick Demo Login Cards */}
-          <div className="mt-5 pt-4 border-t border-stone-100 dark:border-stone-800">
-            <span className="block text-[11px] text-stone-500 dark:text-stone-400 text-center mb-2 font-bold uppercase tracking-wider">
-              ⚡ Đăng nhập 1-Click tài khoản mẫu:
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  await loginDemoUser('chure');
-                  closeAuthModal();
-                }}
-                className="py-2 px-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 text-[10px] font-bold text-amber-800 dark:text-amber-300 transition-all flex flex-col items-center justify-center gap-0.5"
-              >
-                <span>🤵 Chú Rể</span>
-                <span className="text-[8px] font-normal opacity-75">Free</span>
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await loginDemoUser('codau');
-                  closeAuthModal();
-                }}
-                className="py-2 px-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 hover:bg-rose-100 text-[10px] font-bold text-rose-800 dark:text-rose-300 transition-all flex flex-col items-center justify-center gap-0.5"
-              >
-                <span>👰 Cô Dâu</span>
-                <span className="text-[8px] font-normal opacity-75">50k</span>
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await loginDemoUser('admin');
-                  closeAuthModal();
-                  window.location.href = '/admin';
-                }}
-                className="py-2 px-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 dark:text-purple-300 transition-all flex flex-col items-center justify-center gap-0.5"
-              >
-                <span>👑 Admin</span>
-                <span className="text-[8px] font-normal opacity-75">VIP 200k</span>
-              </button>
-            </div>
-
-            {/* Quick-fill credentials */}
-            <div className="mt-3 p-2 rounded-xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700/60 text-[10px] space-y-1 text-stone-600 dark:text-stone-300">
-              <div className="flex items-center justify-between">
-                <span>Admin: <code className="bg-stone-200 dark:bg-stone-700 px-1 rounded">admin@lovestory.me</code> / <code className="bg-stone-200 dark:bg-stone-700 px-1 rounded">Admin@LoveStory2026</code></span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('admin@lovestory.me');
-                    setPassword('Admin@LoveStory2026');
-                  }}
-                  className="text-rose-600 hover:underline font-bold"
-                >
-                  Điền
-                </button>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>User: <code className="bg-stone-200 dark:bg-stone-700 px-1 rounded">chure@lovestory.me</code> / <code className="bg-stone-200 dark:bg-stone-700 px-1 rounded">123456</code></span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('chure@lovestory.me');
-                    setPassword('123456');
-                  }}
-                  className="text-rose-600 hover:underline font-bold"
-                >
-                  Điền
-                </button>
-              </div>
-            </div>
-          </div>
 
           {/* Value Props */}
           <div className="mt-4 pt-3 flex items-center justify-center gap-4 text-[10px] text-stone-400">

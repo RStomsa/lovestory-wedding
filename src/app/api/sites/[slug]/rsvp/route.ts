@@ -1,13 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { notifyNewRsvp } from '@/lib/notifications';
+import { rateLimit } from '@/lib/security/rateLimit';
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
+    const limited = rateLimit(request, { bucket: 'rsvp-ip', limit: 10, windowMs: 10 * 60_000 });
+    if (limited) return limited;
+
     const { slug } = await params;
     const body = await request.json();
+
+    // Honeypot chống bot spam: nếu trường ẩn `website` có dữ liệu thì giả lập thành công mà không ghi DB
+    if (typeof body.website === 'string' && body.website.trim().length > 0) {
+      return NextResponse.json({ success: true });
+    }
     const rawGuestName = typeof body.guestName === 'string' ? body.guestName.trim() : '';
     const rawPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
     const rawEventTarget = typeof body.eventTarget === 'string' ? body.eventTarget.trim() : '';
@@ -22,7 +32,12 @@ export async function POST(
 
     const site = await prisma.site.findUnique({
       where: { slug },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        owner: { select: { id: true, name: true, email: true, phone: true } },
+      },
     });
 
     if (!site) {
@@ -51,6 +66,21 @@ export async function POST(
         eventTarget: rawEventTarget || null,
       },
     });
+
+    if (site.owner) {
+      void notifyNewRsvp({
+        userId: site.owner.id,
+        email: site.owner.email,
+        phone: site.owner.phone,
+        userName: site.owner.name,
+        siteId: site.id,
+        siteTitle: site.title,
+        rsvpId: rsvp.id,
+        guestName: rsvp.guestName,
+        attending: rsvp.attending,
+        partySize: rsvp.partySize,
+      }).catch(() => {});
+    }
 
     return NextResponse.json({ success: true, rsvp });
   } catch (error) {

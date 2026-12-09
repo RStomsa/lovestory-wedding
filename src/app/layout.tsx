@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
-import AuthModal from '@/components/auth/AuthModal';
+import AnalyticsConsent from '@/components/analytics/AnalyticsConsent';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -34,6 +34,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#faf8f5] text-stone-900 font-sans">
         <AuthProvider>
           {children}
+          <AnalyticsConsent />
         </AuthProvider>
       </body>
     </html>

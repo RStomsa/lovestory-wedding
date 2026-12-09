@@ -35,14 +35,23 @@ export default function StudioFontPicker({
   const [isUploadingFont, setIsUploadingFont] = useState(false);
   const [isScanningLocalFonts, setIsScanningLocalFonts] = useState(false);
   const [localFontsCount, setLocalFontsCount] = useState<number | null>(null);
+  const [supportsLocalFonts, setSupportsLocalFonts] = useState(false);
+  const [localFontNotice, setLocalFontNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSupportsLocalFonts(typeof window !== 'undefined' && 'queryLocalFonts' in window);
+  }, []);
 
   // Scan local fonts installed on the user's OS via window.queryLocalFonts()
   const handleScanLocalFonts = async () => {
     if (typeof window === 'undefined') return;
     if (!('queryLocalFonts' in window)) {
-      alert('Trình duyệt của bạn hiện chưa hỗ trợ Local Font Access API trực tiếp. Hãy dùng trình duyệt Google Chrome hoặc Microsoft Edge trên máy tính, hoặc bấm nút "+ Tải tệp font" bên cạnh để tải file font chữ lên.');
+      setLocalFontNotice(
+        'Quét font máy tính chỉ hỗ trợ trên Chrome / Edge máy tính. Trên trình duyệt hiện tại, hãy bấm "+ Tải tệp font" (.ttf, .otf, .woff2).'
+      );
       return;
     }
+    setLocalFontNotice(null);
 
     setIsScanningLocalFonts(true);
     try {
@@ -374,8 +383,16 @@ export default function StudioFontPicker({
               type="button"
               onClick={handleScanLocalFonts}
               disabled={isScanningLocalFonts}
-              className="py-1.5 px-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 hover:border-blue-400 text-blue-700 dark:text-blue-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all shadow-2xs hover:bg-blue-100 cursor-pointer"
-              title="Quét toàn bộ phông chữ đã cài trên Windows/Mac (UTM, SVN, VNI...)"
+              className={`py-1.5 px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 transition-all shadow-2xs cursor-pointer ${
+                supportsLocalFonts
+                  ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 hover:border-blue-400 text-blue-700 dark:text-blue-300 hover:bg-blue-100'
+                  : 'bg-stone-100 dark:bg-stone-800/70 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400'
+              }`}
+              title={
+                supportsLocalFonts
+                  ? 'Quét toàn bộ phông chữ đã cài trên Windows/Mac (UTM, SVN, VNI...)'
+                  : 'Chỉ hỗ trợ trên Chrome/Edge máy tính — hãy dùng nút + Tải tệp font'
+              }
             >
               {isScanningLocalFonts ? (
                 <>
@@ -385,7 +402,13 @@ export default function StudioFontPicker({
               ) : (
                 <>
                   <Sparkles className="w-3 h-3 shrink-0 text-amber-500" />
-                  <span className="truncate">{localFontsCount ? `Đã có ${localFontsCount} font` : 'Quét font máy'}</span>
+                  <span className="truncate">
+                    {localFontsCount
+                      ? `Đã có ${localFontsCount} font`
+                      : supportsLocalFonts
+                      ? 'Quét font máy'
+                      : 'Font máy (Chrome)'}
+                  </span>
                 </>
               )}
             </button>
@@ -397,6 +420,11 @@ export default function StudioFontPicker({
               className="hidden"
             />
           </div>
+          {localFontNotice && (
+            <div className="mb-2 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10px] leading-snug text-amber-800 dark:text-amber-300">
+              {localFontNotice}
+            </div>
+          )}
 
           {/* Category Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1 pb-2 mb-2 border-b border-stone-100 dark:border-stone-800">

@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { notifyOrderPaid } from '@/lib/notifications';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -65,7 +66,9 @@ export async function fulfillOrderAtomically(
   orderId: string,
   txnAudit: TransactionAuditInput
 ): Promise<{ alreadyPaid: boolean; orderCode: string; userName: string }> {
-  return await prisma.$transaction(async (tx) => {
+  let notifyPayload: Parameters<typeof notifyOrderPaid>[0] | null = null;
+
+  const outcome = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: orderId },
       include: { user: true },
@@ -112,6 +115,29 @@ export async function fulfillOrderAtomically(
       },
     });
 
+    // 1b. Increment coupon usedCount atomically if order used a coupon
+    if (order.couponId) {
+      await tx.coupon.update({
+        where: { id: order.couponId },
+        data: { usedCount: { increment: 1 } },
+      }).catch(() => {});
+    }
+
+    // 1c. Record referrer on first paid order if referred
+    if (
+      order.targetItemId &&
+      order.targetItemId.startsWith('REF:') &&
+      !order.user.referredById
+    ) {
+      const referrerId = order.targetItemId.slice(4);
+      if (referrerId && referrerId !== order.userId) {
+        await tx.user.update({
+          where: { id: order.userId },
+          data: { referredById: referrerId },
+        }).catch(() => {});
+      }
+    }
+
     // 2. Apply upgrade benefits & sync existing user sites
     if (order.type === 'PLAN_LIFETIME_VIP_200K') {
       await tx.user.update({
@@ -133,6 +159,8 @@ export async function fulfillOrderAtomically(
           maxViews: -1,
           activeExpiresAt: null,
           backupExpiresAt: null,
+          viewWarningSentAt: null,
+          expiryWarningSentAt: null,
         },
       });
       await tx.site.updateMany({
@@ -144,6 +172,8 @@ export async function fulfillOrderAtomically(
           maxViews: -1,
           activeExpiresAt: null,
           backupExpiresAt: null,
+          viewWarningSentAt: null,
+          expiryWarningSentAt: null,
         },
       });
     } else if (order.type === 'PLAN_ANNUAL_50K') {
@@ -176,6 +206,8 @@ export async function fulfillOrderAtomically(
             maxViews: -1,
             activeExpiresAt: expiresAt,
             backupExpiresAt,
+            viewWarningSentAt: null,
+            expiryWarningSentAt: null,
           },
         });
         await tx.site.updateMany({
@@ -187,6 +219,8 @@ export async function fulfillOrderAtomically(
             maxViews: -1,
             activeExpiresAt: expiresAt,
             backupExpiresAt,
+            viewWarningSentAt: null,
+            expiryWarningSentAt: null,
           },
         });
       }
@@ -222,10 +256,27 @@ export async function fulfillOrderAtomically(
       },
     });
 
+    notifyPayload = {
+      userId: order.user.id,
+      email: order.user.email,
+      phone: order.user.phone,
+      userName: order.user.name,
+      orderId: order.id,
+      orderCode: order.code,
+      orderType: order.type,
+      amount: order.amount,
+    };
+
     return {
       alreadyPaid: false,
       orderCode: order.code,
       userName: order.user.name,
     };
   });
+
+  if (notifyPayload) {
+    void notifyOrderPaid(notifyPayload).catch(() => {});
+  }
+
+  return outcome;
 }

@@ -166,19 +166,10 @@ export const HARVESTED_SLUG_MAP: Record<string, string> = {
 };
 
 /**
- * Load raw harvested template JSON from disk
+ * Disabled for commercial safety: harvested competitor template files on disk
+ * are no longer loaded or exposed to commercial surfaces.
  */
-export function getHarvestedRawTemplate(slug: string): HarvestedRawTemplate | null {
-  try {
-    const cleanSlug = slug.replace(/\.json$/, '');
-    const filePath = path.join(HARVESTED_DIR, `${cleanSlug}.json`);
-    if (fs.existsSync(filePath)) {
-      const content = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(content);
-    }
-  } catch (err) {
-    console.error(`Error reading harvested template ${slug}:`, err);
-  }
+export function getHarvestedRawTemplate(_slug: string): HarvestedRawTemplate | null {
   return null;
 }
 
@@ -199,7 +190,6 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
         .replace(/&nbsp;/g, ' ')
         .replace(/&amp;/g, '&')
         .replace(/&quot;/g, '"')
-        .replace(/cinelove(\.me)?/gi, 'LoveStory')
         .replace(/\s+/g, ' ')
         .trim()
     )
@@ -214,8 +204,6 @@ export function convertHarvestedToStudioPreset(raw: HarvestedRawTemplate): Studi
   const cleanTitle = raw.title
     ? raw.title
         .replace(/-\s*Thiệp online LoveStory.*$/i, '')
-        .replace(/-\s*CineLove.*$/i, '')
-        .replace(/cinelove/gi, 'LoveStory')
         .trim()
     : `Mẫu Thiệp ${raw.slug}`;
 
@@ -1334,38 +1322,7 @@ export function getStudioTemplate(slugOrId: string): StudioTemplatePreset | null
     console.error('Error resolving catalog template in studio converter:', err);
   }
 
-  // 3. Direct Harvested Slug mapping
-  const directHarvestedSlug = mappedSlug || HARVESTED_SLUG_MAP[norm] || norm;
-  const rawHarvested = getHarvestedRawTemplate(directHarvestedSlug);
-  if (rawHarvested && rawHarvested.images && rawHarvested.images.length > 0) {
-    return convertHarvestedToStudioPreset(rawHarvested);
-  }
-
-  // 4. Fuzzy fallback in harvested index.json
-  try {
-    const indexFile = path.join(HARVESTED_DIR, 'index.json');
-    if (fs.existsSync(indexFile)) {
-      const idxList = JSON.parse(fs.readFileSync(indexFile, 'utf-8')) as HarvestedRawTemplate[];
-      const cleanNorm = norm.replace(/^tpl-/, '').replace(/^c-?/, '');
-      const match = idxList.find(
-        (item) =>
-          item.slug?.toLowerCase() === norm ||
-          item.slug?.toLowerCase() === `thiep-cuoi-${cleanNorm}` ||
-          item.slug?.toLowerCase()?.includes(norm) ||
-          item.title?.toLowerCase().includes(norm)
-      );
-      if (match?.slug) {
-        const rawFuzzy = getHarvestedRawTemplate(match.slug);
-        if (rawFuzzy && rawFuzzy.images && rawFuzzy.images.length > 0) {
-          return convertHarvestedToStudioPreset(rawFuzzy);
-        }
-      }
-    }
-  } catch (err) {
-    console.error('Error fuzzy searching harvested templates:', err);
-  }
-
-  // 5. Fallback: Curated Studio presets (if any match)
+  // 3. Fallback: Curated Studio presets (if any match)
   const curated = STUDIO_TEMPLATE_PRESETS.find(
     (p) => p.slug.toLowerCase() === norm || p.id.toLowerCase() === norm
   );

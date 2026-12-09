@@ -5,7 +5,7 @@ import Link from 'next/link';
 import prisma from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth/session';
 import { defaultWeddingData } from '@/data/defaultWedding';
-import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
+import { STUDIO_TEMPLATE_PRESETS, type StudioTemplatePreset } from '@/data/studioTemplatePresets';
 import { getCustomStudioPresetsAsync } from '@/lib/studioPresetsService';
 import TemplateRenderer from '@/components/TemplateRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
@@ -18,6 +18,8 @@ import type {
   WeddingProfileData,
 } from '@/components/editor/studio/studioTypes';
 import { Heart, ArrowRight, Lock, Archive } from 'lucide-react';
+import { notifySiteNearViewLimit } from '@/lib/notifications';
+import FreeBrandingBadge from '@/components/common/FreeBrandingBadge';
 
 export interface PublicWeddingSearch {
   guest?: string;
@@ -25,11 +27,35 @@ export interface PublicWeddingSearch {
   to?: string;
   khach?: string;
   envelope?: string;
+  template?: string;
 }
 
 function pickDemoPreset<T>(items: readonly T[]): T {
   const idx = new Date().getUTCSeconds() % items.length;
   return items[idx];
+}
+
+async function loadDemoTemplateList(): Promise<{
+  adminPresets: StudioTemplatePreset[];
+  allPresets: StudioTemplatePreset[];
+}> {
+  let adminPresets: StudioTemplatePreset[] = [];
+  try {
+    const fetched = await getCustomStudioPresetsAsync();
+    adminPresets = fetched.filter((p) => Array.isArray(p.elements) && p.elements.length > 0);
+  } catch {
+    adminPresets = [];
+  }
+
+  const seen = new Set(adminPresets.map((p) => p.slug.toLowerCase()));
+  const fallbackPresets = STUDIO_TEMPLATE_PRESETS.filter(
+    (p) => Array.isArray(p.elements) && p.elements.length > 0 && !seen.has(p.slug.toLowerCase())
+  );
+
+  return {
+    adminPresets,
+    allPresets: [...adminPresets, ...fallbackPresets],
+  };
 }
 
 const getSiteByRouteParams = cache(async (slug: string, account?: string) => {
@@ -38,7 +64,7 @@ const getSiteByRouteParams = cache(async (slug: string, account?: string) => {
     const scopedMatch = await prisma.site.findUnique({
       where: { slug: scopedSlug },
       include: {
-        owner: { select: { id: true, name: true, email: true, plan: true } },
+        owner: { select: { id: true, name: true, email: true, phone: true, plan: true, planExpiresAt: true } },
         template: { select: { id: true, name: true, tier: true } },
       },
     });
@@ -48,7 +74,7 @@ const getSiteByRouteParams = cache(async (slug: string, account?: string) => {
     const candidates = await prisma.site.findMany({
       where: { slug },
       include: {
-        owner: { select: { id: true, name: true, email: true, plan: true } },
+        owner: { select: { id: true, name: true, email: true, phone: true, plan: true, planExpiresAt: true } },
         template: { select: { id: true, name: true, tier: true } },
       },
     });
@@ -62,7 +88,7 @@ const getSiteByRouteParams = cache(async (slug: string, account?: string) => {
   return await prisma.site.findUnique({
     where: { slug },
     include: {
-      owner: { select: { id: true, name: true, email: true, plan: true } },
+      owner: { select: { id: true, name: true, email: true, phone: true, plan: true, planExpiresAt: true } },
       template: { select: { id: true, name: true, tier: true } },
     },
   });
@@ -106,10 +132,12 @@ export async function buildPublicWeddingMetadata(params: {
   }
 
   const guestText = guestName ? ` - Kính mời ${guestName}` : '';
+  const isUserSite = Boolean(account) || slug !== 'chu-re-va-co-dau';
 
   return {
     title: `${title}${guestText}`,
     description,
+    ...(isUserSite ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title: `${title}${guestText}`,
       description,
@@ -132,59 +160,49 @@ export default async function PublicWeddingView({
   const showEnvelope = search.envelope === '1' || search.envelope === 'true' || Boolean(search.to);
 
   if (!account && slug === 'chu-re-va-co-dau') {
-    let pickedAdminPreset: Awaited<ReturnType<typeof getCustomStudioPresetsAsync>>[number] | null =
-      null;
-    try {
-      const adminPresets = await getCustomStudioPresetsAsync();
-      if (adminPresets.length > 0) {
-        const candidate = pickDemoPreset(adminPresets);
-        if (Array.isArray(candidate.elements) && candidate.elements.length > 0) {
-          pickedAdminPreset = candidate;
-        }
-      }
-    } catch {
-      // Fallback to static presets if DB query fails
-    }
+    const { adminPresets, allPresets } = await loadDemoTemplateList();
+    const requestedTpl = search.template?.trim().toLowerCase();
+    const matchedPreset = requestedTpl
+      ? allPresets.find(
+          (p) => p.slug.toLowerCase() === requestedTpl || p.id.toLowerCase() === requestedTpl
+        )
+      : undefined;
 
-    if (pickedAdminPreset) {
+    const selectedPreset =
+      matchedPreset ||
+      (adminPresets.length > 0
+        ? pickDemoPreset(adminPresets)
+        : allPresets.length > 0
+        ? pickDemoPreset(allPresets)
+        : null);
+
+    if (selectedPreset) {
       return (
         <StudioPublicSiteViewer
+          key={selectedPreset.slug}
           canvas={{
             width: 500,
             height: 5000,
             background: '#ffffff',
-            title: pickedAdminPreset.name,
+            title: selectedPreset.name,
             status: 'published',
-            ...pickedAdminPreset.config,
+            ...selectedPreset.config,
           }}
-          elements={pickedAdminPreset.elements}
+          elements={selectedPreset.elements}
           guestName={guestName}
           guestRole={role}
           showEnvelope={showEnvelope}
-          siteTitle={pickedAdminPreset.name || 'Thiệp Cưới Mẫu Demo'}
+          siteTitle={selectedPreset.name || 'Thiệp Cưới Mẫu Demo'}
           slug="chu-re-va-co-dau"
-        />
-      );
-    }
-
-    if (STUDIO_TEMPLATE_PRESETS.length > 0) {
-      const randomPreset = pickDemoPreset(STUDIO_TEMPLATE_PRESETS);
-      return (
-        <StudioPublicSiteViewer
-          canvas={{
-            width: 500,
-            height: 5000,
-            background: '#ffffff',
-            title: randomPreset.name,
-            status: 'published',
-            ...randomPreset.config,
+          demoSwitcher={{
+            currentSlug: selectedPreset.slug,
+            currentName: selectedPreset.name,
+            templates: allPresets.map((p) => ({
+              slug: p.slug,
+              name: p.name,
+              tier: p.tier,
+            })),
           }}
-          elements={randomPreset.elements}
-          guestName={guestName}
-          guestRole={role}
-          showEnvelope={showEnvelope}
-          siteTitle={randomPreset.name || 'Thiệp Cưới Mẫu Demo'}
-          slug="chu-re-va-co-dau"
         />
       );
     }
@@ -310,8 +328,17 @@ export default async function PublicWeddingView({
     if (!account) {
       const templatePreset = await getStudioTemplateAsync(slug);
       if (templatePreset) {
+        const { allPresets } = await loadDemoTemplateList();
+        const hasCurrent = allPresets.some(
+          (p) => p.slug.toLowerCase() === templatePreset.slug.toLowerCase()
+        );
+        const switcherList = hasCurrent
+          ? allPresets
+          : [templatePreset, ...allPresets];
+
         return (
           <StudioPublicSiteViewer
+            key={templatePreset.slug}
             canvas={{
               width: 500,
               height: 5000,
@@ -326,6 +353,15 @@ export default async function PublicWeddingView({
             showEnvelope={showEnvelope}
             siteTitle={templatePreset.name}
             slug={slug}
+            demoSwitcher={{
+              currentSlug: templatePreset.slug,
+              currentName: templatePreset.name,
+              templates: switcherList.map((p) => ({
+                slug: p.slug,
+                name: p.name,
+                tier: p.tier,
+              })),
+            }}
           />
         );
       }
@@ -487,7 +523,8 @@ export default async function PublicWeddingView({
 
   // Only count views on published ACTIVE sites (never on owner DRAFT previews)
   if (site.status === 'ACTIVE') {
-    const reachesLimitAfterThisView = site.maxViews > 0 && site.viewCount + 1 >= site.maxViews;
+    const nextViews = site.viewCount + 1;
+    const reachesLimitAfterThisView = site.maxViews > 0 && nextViews >= site.maxViews;
     await prisma.site.update({
       where: { id: site.id },
       data: {
@@ -501,6 +538,25 @@ export default async function PublicWeddingView({
           : {}),
       },
     });
+
+    if (
+      site.maxViews > 0 &&
+      !reachesLimitAfterThisView &&
+      nextViews >= Math.ceil(site.maxViews * 0.85) &&
+      site.owner
+    ) {
+      void notifySiteNearViewLimit({
+        userId: site.owner.id,
+        email: site.owner.email,
+        phone: site.owner.phone,
+        userName: site.owner.name,
+        siteId: site.id,
+        siteTitle: site.title,
+        slug: site.slug,
+        viewCount: nextViews,
+        maxViews: site.maxViews,
+      }).catch(() => {});
+    }
   }
 
   let isStudioDesign = false;
@@ -534,6 +590,12 @@ export default async function PublicWeddingView({
     console.error('Failed to parse wedding data for site:', site.slug, err);
   }
 
+  const isFreePlan =
+    !site.owner ||
+    site.owner.plan === 'FREE' ||
+    (site.owner.plan === 'ANNUAL_50K' &&
+      Boolean(site.owner.planExpiresAt && new Date(site.owner.planExpiresAt) <= now));
+
   if (isStudioDesign && studioData?.elements) {
     const mergedCanvas: CanvasConfig = {
       width: 500,
@@ -554,6 +616,7 @@ export default async function PublicWeddingView({
         showEnvelope={showEnvelope}
         siteTitle={site.title}
         slug={site.slug}
+        showBrandingBadge={isFreePlan}
       />
     );
   }
@@ -576,6 +639,7 @@ export default async function PublicWeddingView({
       >
         <TemplateRenderer data={parsedData} guestName={guestName} guestRole={role} />
       </Suspense>
+      {isFreePlan && <FreeBrandingBadge slug={site.slug} />}
     </>
   );
 }

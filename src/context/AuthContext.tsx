@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { User, LoginCredentials, RegisterCredentials, AuthContextType, UpgradeModalConfig } from '@/types/auth';
 import AuthModal from '@/components/auth/AuthModal';
 import UpgradeModal from '@/components/payment/UpgradeModal';
+import { ANALYTICS_EVENTS, track } from '@/lib/analytics';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       await refreshUser();
       closeAuthModal();
+      track(ANALYTICS_EVENTS.LOGIN, { method: 'email' });
       return { success: true, user: data.user };
     } catch {
       return { success: false, error: 'Lỗi kết nối máy chủ' };
@@ -115,22 +117,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       await refreshUser();
       closeAuthModal();
+      track(ANALYTICS_EVENTS.SIGN_UP, { method: 'email' });
       return { success: true };
     } catch {
       return { success: false, error: 'Lỗi kết nối máy chủ' };
     }
   };
 
-  const loginWithGoogle = async (data?: { email?: string; name?: string; avatar?: string; credential?: string }): Promise<{ success: boolean; error?: string; user?: User }> => {
+  const loginWithGoogle = async (data?: { credential?: string }): Promise<{ success: boolean; error?: string; user?: User }> => {
+    if (!data?.credential) {
+      return { success: false, error: 'Thiếu mã xác thực Google' };
+    }
     try {
       setIsLoading(true);
       const res = await fetch('/api/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data || {
-          email: 'vinhtaithan@gmail.com',
-          name: 'Vĩnh Tài (Google)',
-        }),
+        body: JSON.stringify({ credential: data.credential }),
       });
 
       const resData = await res.json();
@@ -142,30 +145,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: resData.error || 'Đăng nhập Google thất bại' };
     } catch (err) {
       console.error('Google login error:', err);
-      return { success: false, error: 'Lỗi kết nối máy chủ' };
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loginDemoUser = async (role: 'chure' | 'codau' | 'admin' = 'chure'): Promise<{ success: boolean; error?: string }> => {
-    try {
-      setIsLoading(true);
-      const res = await fetch('/api/auth/demo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        await refreshUser();
-        closeAuthModal();
-        return { success: true };
-      }
-      return { success: false, error: data.error || 'Đăng nhập demo thất bại' };
-    } catch (err) {
-      console.error('Demo login failed:', err);
       return { success: false, error: 'Lỗi kết nối máy chủ' };
     } finally {
       setIsLoading(false);
@@ -223,7 +202,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         loginWithGoogle,
-        loginDemoUser,
         logout,
         refreshUser,
         canUseTemplate,

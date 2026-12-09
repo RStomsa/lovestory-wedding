@@ -18,12 +18,20 @@ import {
   RefreshCw,
   Clock,
   Palette,
+  Tag,
+  PackagePlus,
 } from 'lucide-react';
+import {
+  ADDONS,
+  isAddonOrderType,
+  type OrderType,
+} from '@/lib/payments/config';
+import { ANALYTICS_EVENTS, track } from '@/lib/analytics';
 
 export interface UpgradeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  defaultType?: 'PLAN_LIFETIME_VIP_200K' | 'PLAN_ANNUAL_50K' | 'SINGLE_TEMPLATE_VIP';
+  defaultType?: OrderType;
   templateId?: string;
   templateName?: string;
   templatePrice?: number;
@@ -33,6 +41,8 @@ interface OrderInfo {
   id: string;
   code: string;
   amount: number;
+  originalAmount?: number;
+  discountAmount?: number;
   type: string;
   qrUrl: string;
   bankInfo: {
@@ -41,6 +51,14 @@ interface OrderInfo {
     bankName: string;
     transferContent: string;
   };
+}
+
+interface AppliedCoupon {
+  code: string;
+  label: string;
+  originalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
 }
 
 export default function UpgradeModal({
@@ -53,14 +71,18 @@ export default function UpgradeModal({
 }: UpgradeModalProps) {
   const { user, refreshUser, openAuthModal } = useAuth();
 
-  const [selectedType, setSelectedType] = useState<
-    'PLAN_LIFETIME_VIP_200K' | 'PLAN_ANNUAL_50K' | 'SINGLE_TEMPLATE_VIP'
-  >(defaultType);
+  const [selectedType, setSelectedType] = useState<OrderType>(defaultType);
+  const [modalTab, setModalTab] = useState<'plans' | 'addons'>(
+    isAddonOrderType(defaultType) ? 'addons' : 'plans'
+  );
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
 
   const [order, setOrder] = useState<OrderInfo | null>(null);
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
-  const [isSimulating, setIsSimulating] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState(900); // 15 mins in seconds
 
@@ -68,11 +90,61 @@ export default function UpgradeModal({
   useEffect(() => {
     if (isOpen) {
       setSelectedType(defaultType);
+      setModalTab(isAddonOrderType(defaultType) ? 'addons' : 'plans');
+      setCouponInput('');
+      setAppliedCoupon(null);
+      setCouponError(null);
       setOrder(null);
       setIsPaid(false);
       setTimeLeft(900);
     }
   }, [isOpen, defaultType]);
+
+  // Clear applied coupon if selected package changes
+  useEffect(() => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+  }, [selectedType]);
+
+  const handleApplyCoupon = async () => {
+    const trimmed = couponInput.trim().toUpperCase();
+    if (!trimmed) return;
+    if (!user) {
+      onClose();
+      openAuthModal('login');
+      return;
+    }
+    setIsValidatingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: trimmed,
+          orderType: selectedType,
+          targetItemId: selectedType === 'SINGLE_TEMPLATE_VIP' ? templateId : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.valid) {
+        setAppliedCoupon({
+          code: data.code,
+          label: data.label,
+          originalAmount: data.originalAmount,
+          discountAmount: data.discountAmount,
+          finalAmount: data.finalAmount,
+        });
+      } else {
+        setAppliedCoupon(null);
+        setCouponError(data.error || 'Mã giảm giá không hợp lệ');
+      }
+    } catch {
+      setCouponError('Không thể kiểm tra mã giảm giá');
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
 
   // Copy helper
   const handleCopy = (text: string, field: string) => {
@@ -97,12 +169,18 @@ export default function UpgradeModal({
         body: JSON.stringify({
           type: typeToOrder,
           targetItemId: typeToOrder === 'SINGLE_TEMPLATE_VIP' ? templateId : undefined,
+          couponCode: appliedCoupon?.code || undefined,
         }),
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
         setOrder(data.order);
+        track(ANALYTICS_EVENTS.BEGIN_CHECKOUT, {
+          orderType: data.order.type,
+          value: data.order.amount,
+          currency: 'VND',
+        });
       } else {
         alert(data.error || 'Không thể tạo đơn hàng');
       }
@@ -124,6 +202,11 @@ export default function UpgradeModal({
 
       if (res.ok && data.success && data.status === 'PAID') {
         setIsPaid(true);
+        track(ANALYTICS_EVENTS.PURCHASE, {
+          value: order.amount,
+          currency: 'VND',
+          orderType: order.type,
+        });
         // Trigger celebratory confetti
         confetti({
           particleCount: 120,
@@ -158,29 +241,6 @@ export default function UpgradeModal({
 
     return () => clearInterval(timer);
   }, [order, isPaid]);
-
-  // Simulate Payment Handler for Test/Dev
-  const handleSimulatePayment = async () => {
-    if (!order) return;
-    setIsSimulating(true);
-    try {
-      const res = await fetch('/api/payments/simulate-paid', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderCode: order.code }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        await checkOrderStatus();
-      } else {
-        alert(data.error || 'Lỗi giả lập thanh toán');
-      }
-    } catch {
-      alert('Lỗi kết nối');
-    } finally {
-      setIsSimulating(false);
-    }
-  };
 
   const formatTimer = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -246,14 +306,52 @@ export default function UpgradeModal({
                   <Sparkles className="w-3.5 h-3.5 text-amber-600" /> Nâng Cấp Thiệp Cưới Của Bạn
                 </span>
                 <h2 className="text-2xl font-serif font-bold text-stone-900">
-                  Chọn Gói Dịch Vụ Phù Hợp
+                  Chọn Gói &amp; Dịch Vụ Phù Hợp
                 </h2>
                 <p className="text-xs text-stone-500 mt-1">
-                  Mở khóa tính năng cao cấp, xóa watermark và lưu giữ thiệp cưới trọn đời.
+                  Mở khóa không giới hạn lượt xem, bỏ dòng quảng bá LoveStory hoặc đặt thêm dịch vụ hỗ trợ.
                 </p>
               </div>
 
-              {/* Tiers List */}
+              {/* 2-Tab Switcher: Gói nâng cấp / Dịch vụ thêm */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-stone-100 border border-stone-200/80 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalTab('plans');
+                    if (isAddonOrderType(selectedType)) {
+                      setSelectedType('PLAN_LIFETIME_VIP_200K');
+                    }
+                  }}
+                  className={`py-2 rounded-xl transition-all cursor-pointer ${
+                    modalTab === 'plans'
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  Gói Nâng Cấp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalTab('addons');
+                    if (!isAddonOrderType(selectedType)) {
+                      setSelectedType('ADDON_CUSTOM_DOMAIN');
+                    }
+                  }}
+                  className={`py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    modalTab === 'addons'
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  <PackagePlus className="w-3.5 h-3.5 text-rose-600" />
+                  <span>Dịch Vụ Thêm</span>
+                </button>
+              </div>
+
+              {modalTab === 'plans' ? (
+              /* Tiers List */
               <div className="space-y-3">
                 {/* 1. VIP LIFETIME 200K (Highlighted) */}
                 <div
@@ -373,6 +471,78 @@ export default function UpgradeModal({
                   </div>
                 )}
               </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+                  {ADDONS.map((addon) => {
+                    const active = selectedType === addon.type;
+                    return (
+                      <div
+                        key={addon.type}
+                        onClick={() => setSelectedType(addon.type)}
+                        className={`p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                          active
+                            ? 'bg-rose-50/70 border-rose-400 shadow-sm ring-2 ring-rose-400/30'
+                            : 'bg-stone-50/70 border-stone-200 hover:border-rose-300 hover:bg-white'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <h3 className="font-bold text-xs text-stone-900">{addon.name}</h3>
+                            <p className="text-[11px] text-stone-600 leading-relaxed">
+                              {addon.description}
+                            </p>
+                            <p className="text-[10px] text-stone-400">{addon.deliveryNote}</p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-base font-bold font-serif text-rose-700">
+                              {addon.price.toLocaleString('vi-VN')} đ
+                            </div>
+                            <span className="text-[10px] text-stone-500">{addon.unitLabel}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Coupon / Referral Code */}
+              <div className="p-3 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-2">
+                <label className="text-[11px] font-semibold text-stone-700 flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-rose-600" />
+                  <span>Mã giảm giá đối tác / Mã giới thiệu (nếu có)</span>
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="VD: STUDIO10 hoặc LSXXXXXX"
+                    className="flex-1 px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-mono uppercase focus:outline-none focus:border-rose-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={isValidatingCoupon || !couponInput.trim()}
+                    onClick={handleApplyCoupon}
+                    className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {isValidatingCoupon ? 'Đang kiểm...' : 'Áp dụng'}
+                  </button>
+                </div>
+                {couponError && (
+                  <p className="text-[11px] text-rose-600 font-medium">{couponError}</p>
+                )}
+                {appliedCoupon && (
+                  <div className="flex items-center justify-between text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                    <span>
+                      <strong>{appliedCoupon.code}</strong>: {appliedCoupon.label}
+                    </span>
+                    <span className="font-bold">
+                      Còn {appliedCoupon.finalAmount.toLocaleString('vi-VN')} đ
+                    </span>
+                  </div>
+                )}
+              </div>
 
               {/* Submit CTA */}
               <button
@@ -428,9 +598,16 @@ export default function UpgradeModal({
                   <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
                     <div>
                       <span className="text-stone-500 text-[10px] block">Số tiền cần thanh toán</span>
-                      <span className="text-lg font-bold font-serif text-emerald-600">
-                        {order.amount.toLocaleString('vi-VN')} đ
-                      </span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-lg font-bold font-serif text-emerald-600">
+                          {order.amount.toLocaleString('vi-VN')} đ
+                        </span>
+                        {order.discountAmount && order.discountAmount > 0 && order.originalAmount && (
+                          <span className="text-[11px] text-stone-400 line-through">
+                            {order.originalAmount.toLocaleString('vi-VN')} đ
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div>
@@ -470,17 +647,6 @@ export default function UpgradeModal({
                     <RefreshCw className="w-3.5 h-3.5 text-rose-500 animate-spin shrink-0" />
                     <span>Hệ thống đang chờ SePay bắt biến động số dư và kích hoạt tự động...</span>
                   </div>
-
-                  {/* Dev Simulation Button */}
-                  <button
-                    type="button"
-                    disabled={isSimulating}
-                    onClick={handleSimulatePayment}
-                    className="w-full py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5"
-                    title="Bấm để kích hoạt thanh toán ngay lập tức phục vụ kiểm thử"
-                  >
-                    <span>⚡ Giả Lập Thanh Toán Thành Công (Test Dev)</span>
-                  </button>
                 </div>
               </div>
             </div>

@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyPassword } from '@/lib/auth/password';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
+import { rateLimit } from '@/lib/security/rateLimit';
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(request, { bucket: 'login-ip', limit: 20, windowMs: 10 * 60_000 });
+    if (limited) return limited;
+
     const body = await request.json();
     const { email, password } = body;
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return NextResponse.json(
         { error: 'Vui lòng nhập email và mật khẩu' },
         { status: 400 }
@@ -16,38 +20,19 @@ export async function POST(request: NextRequest) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    let user = await prisma.user.findUnique({
+
+    // Chống dò mật khẩu nhắm vào 1 tài khoản (kể cả khi kẻ tấn công đổi IP)
+    const limitedEmail = rateLimit(request, {
+      bucket: 'login-email',
+      key: cleanEmail,
+      limit: 10,
+      windowMs: 15 * 60_000,
+    });
+    if (limitedEmail) return limitedEmail;
+
+    const user = await prisma.user.findUnique({
       where: { email: cleanEmail },
     });
-
-    // Auto-provision standard admin/demo accounts if database is fresh
-    if (!user) {
-      if (cleanEmail === 'admin@lovestory.me' && password === 'Admin@LoveStory2026') {
-        const bcrypt = (await import('bcryptjs')).default;
-        const passwordHash = await bcrypt.hash('Admin@LoveStory2026', 10);
-        user = await prisma.user.create({
-          data: {
-            email: 'admin@lovestory.me',
-            name: 'Quản Trị Viên',
-            role: 'ADMIN',
-            plan: 'LIFETIME_VIP_200K',
-            passwordHash,
-          },
-        });
-      } else if ((cleanEmail === 'chure@lovestory.me' || cleanEmail === 'codau@lovestory.me') && password === '123456') {
-        const bcrypt = (await import('bcryptjs')).default;
-        const passwordHash = await bcrypt.hash('123456', 10);
-        user = await prisma.user.create({
-          data: {
-            email: cleanEmail,
-            name: cleanEmail === 'chure@lovestory.me' ? 'Anh Tuấn' : 'Thùy Dương',
-            role: 'USER',
-            plan: cleanEmail === 'chure@lovestory.me' ? 'FREE' : 'ANNUAL_50K',
-            passwordHash,
-          },
-        });
-      }
-    }
 
     if (!user || !user.passwordHash) {
       return NextResponse.json(

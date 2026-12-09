@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
 import { getStudioTemplate, getStudioTemplateAsync } from '@/lib/harvestedTemplateConverter';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { getCustomStudioPresetsAsync } from '@/lib/studioPresetsService';
@@ -24,12 +22,6 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. Return directory list of templates for Studio left rail
-    const indexFile = path.join(process.cwd(), 'src', 'data', 'harvested_templates', 'index.json');
-    let harvestedList: any[] = [];
-    if (fs.existsSync(indexFile)) {
-      harvestedList = JSON.parse(fs.readFileSync(indexFile, 'utf-8'));
-    }
-
     const [customPresets, catalogAll] = await Promise.all([
       getCustomStudioPresetsAsync(),
       getAllCatalogTemplatesAsync(),
@@ -80,8 +72,8 @@ export async function GET(req: NextRequest) {
       success: true,
       curated: [...curatedCustom, ...curatedStandard],
       catalog: catalogList,
-      harvestedCount: harvestedList.length,
-      harvested: harvestedList,
+      harvestedCount: 0,
+      harvested: [],
       minviteCount: minviteTemplates.length,
       minvite: minviteTemplates,
     });

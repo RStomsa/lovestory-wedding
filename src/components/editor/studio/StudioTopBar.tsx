@@ -45,6 +45,7 @@ import { getAccountHandle, getPublicSitePath, slugifySegment } from '@/lib/siteU
 import StudioPreviewModal from './StudioPreviewModal';
 import StudioAiDesignerModal from './StudioAiDesignerModal';
 import { useAuth } from '@/context/AuthContext';
+import { ANALYTICS_EVENTS, track } from '@/lib/analytics';
 
 interface StudioTopBarProps {
   mode?: 'admin' | 'user';
@@ -104,6 +105,14 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
       window.history.replaceState({ ...window.history.state, as: nextUrl, url: nextUrl }, '', nextUrl);
     }
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.sessionStorage.getItem('ls_tracked_begin_design')) {
+      window.sessionStorage.setItem('ls_tracked_begin_design', '1');
+      track(ANALYTICS_EVENTS.BEGIN_DESIGN, { mode });
+    }
+  }, [mode]);
 
   useEffect(() => {
     if (isAdmin && searchParams && searchParams.get('ai') === '1') {
@@ -471,6 +480,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
         `/thiep/${accountHandle}/${userSiteSlug.trim()}`;
 
       markSaved();
+      track(ANALYTICS_EVENTS.PUBLISH_SITE, { slug: dbSlug });
       setPublishSuccessData({
         slug: dbSlug,
         url: finalUrl,

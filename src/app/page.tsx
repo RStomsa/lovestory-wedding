@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
 import {
@@ -12,65 +10,20 @@ import {
   Check,
   Share2,
   Smartphone,
-  ShieldCheck,
-  ChevronRight,
   Film,
+  PackagePlus,
 } from 'lucide-react';
-import UserDropdown from '@/components/auth/UserDropdown';
-import { useAuth } from '@/context/AuthContext';
+import SiteHeader from '@/components/layout/SiteHeader';
+import SiteFooter from '@/components/layout/SiteFooter';
+import Testimonials from '@/components/marketing/Testimonials';
 
-export default function HomePage() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'ADMIN';
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans">
       {/* 1. NAVBAR */}
-      <nav className="fixed top-0 inset-x-0 h-16 bg-white/80 dark:bg-stone-900/80 backdrop-blur-md border-b border-stone-200/60 dark:border-stone-800 z-50">
-        <div className="max-w-7xl mx-auto px-6 h-full flex items-center justify-between">
-          <Link href="/" className="font-serif text-2xl font-bold text-rose-600 flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-rose-600 flex items-center justify-center shadow-sm">
-              <Heart className="w-4 h-4 text-white fill-white" />
-            </div>
-            <span>LoveStory</span>
-          </Link>
-
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-stone-600 dark:text-stone-300">
-            <Link href="/templates" className="hover:text-rose-600 transition-colors">Kho Giao Diện</Link>
-            <Link href="#features" className="hover:text-rose-600 transition-colors">Tính Năng</Link>
-            <Link href="#pricing" className="hover:text-rose-600 transition-colors">Bảng Giá</Link>
-            <Link href="/chu-re-va-co-dau" className="text-rose-600 hover:underline">Xem Thiệp Mẫu Demo</Link>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {isAdmin && (
-              <Link
-                href="/admin"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md shadow-purple-600/20 transition-all active:scale-95"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Quản Trị Admin</span>
-              </Link>
-            )}
-            {user && (
-              <Link
-                href="/dashboard"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-semibold transition-all active:scale-95"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-rose-500" />
-                <span>Bảng Điều Khiển</span>
-              </Link>
-            )}
-            <UserDropdown variant="navbar" />
-            <Link
-              href="/templates"
-              className="hidden sm:flex px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-semibold shadow-md shadow-rose-600/20 items-center gap-1.5 transition-transform active:scale-95"
-            >
-              <span>Chọn Mẫu Thiệp</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </nav>
+      <SiteHeader />
 
       {/* 2. HERO SECTION */}
       <section className="pt-32 pb-20 px-6 max-w-7xl mx-auto text-center relative overflow-hidden">
@@ -216,10 +169,10 @@ export default function HomePage() {
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <span className="text-xs uppercase tracking-widest text-rose-600 font-bold">Bảng Giá Hợp Lý</span>
           <h2 className="text-3xl sm:text-4xl font-serif font-bold text-stone-900 dark:text-white">
-            Đơn Giản, Minh Bạch, Không Phí Ẩn
+            Đơn Giản, Minh Bạch, Dùng Thử Miễn Phí
           </h2>
           <p className="text-sm text-stone-600 dark:text-stone-400">
-            Thanh toán một lần duy nhất, lưu trữ thiệp trọn đời cho kỷ niệm ngày cưới.
+            Trải nghiệm miễn phí trước khi nâng cấp. Nâng cấp để bỏ dòng quảng bá LoveStory và mở không giới hạn lượt xem.
           </p>
         </div>
 
@@ -241,7 +194,7 @@ export default function HomePage() {
               href="/editor/studio"
               className="w-full py-3 rounded-xl border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-xs font-semibold text-center transition-colors block"
             >
-              Trải Nghiệm Miễn Phí
+              Dùng Thử Miễn Phí
             </Link>
           </div>
 
@@ -257,15 +210,15 @@ export default function HomePage() {
               <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-300 pt-4 border-t border-stone-100 dark:border-stone-800">
                 <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Không giới hạn lượt xem thiệp</li>
                 <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Lưu trữ công khai trọn vẹn 1 năm (365 ngày)</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> RSVP phản hồi tham dự &amp; Hộp mừng cưới VietQR</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Mua lẻ Template VIP chỉ 30.000đ / mẫu trọn đời</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Gỡ bỏ dòng quảng bá LoveStory</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Mua lẻ Template VIP chỉ 30.000đ / mẫu</li>
               </ul>
             </div>
             <Link
-              href="/templates"
+              href="/bang-gia"
               className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold text-center transition-colors shadow-sm block"
             >
-              Chọn Mẫu &amp; Thiết Kế
+              Xem Bảng Giá &amp; Nâng Cấp
             </Link>
           </div>
 
@@ -284,37 +237,53 @@ export default function HomePage() {
               <ul className="space-y-2.5 text-xs text-rose-100 pt-4 border-t border-rose-800">
                 <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Mở khóa toàn bộ kho template VIP</li>
                 <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Không giới hạn lượt xem vĩnh viễn</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Lưu trữ trọn đời (Kỷ niệm ngày cưới)</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Cá nhân hóa link mời đích danh &amp; nhạc MP3 riêng</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Gỡ bỏ dòng quảng bá LoveStory</li>
                 <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Đầy đủ VietQR, RSVP &amp; Sổ lưu bút vĩnh viễn</li>
               </ul>
             </div>
             <Link
-              href="/editor/studio"
+              href="/bang-gia"
               className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold text-center transition-transform active:scale-95 shadow-lg block"
             >
               Nâng Cấp VIP &amp; Bắt Đầu
             </Link>
           </div>
         </div>
+
+        {/* Add-ons & Refund Teaser */}
+        <div className="mt-12 p-6 rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 flex flex-col md:flex-row items-center justify-between gap-4 text-xs">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center shrink-0">
+              <PackagePlus className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-serif font-bold text-base text-stone-900 dark:text-white">
+                Cần tên miền riêng, xuất file in PDF, video thiệp hay hỗ trợ thiết kế 1-1?
+              </p>
+              <p className="text-stone-600 dark:text-stone-400">
+                Khám phá các gói dịch vụ thêm chỉ từ 20.000đ và{' '}
+                <Link href="/chinh-sach-hoan-tien" className="text-rose-600 hover:underline font-medium">
+                  chính sách hoàn tiền 7 ngày
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/bang-gia#addons"
+            className="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-semibold inline-flex items-center gap-1.5 shrink-0"
+          >
+            <span>Xem Dịch Vụ Thêm</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </section>
 
+      {/* Real DB Approved Testimonials (renders nothing when 0 approved reviews) */}
+      <Testimonials />
+
       {/* 5. FOOTER */}
-      <footer className="border-t border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 py-12 px-6">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-stone-500">
-          <div className="flex items-center gap-2 font-serif text-lg font-bold text-rose-600">
-            <div className="w-6 h-6 rounded-lg bg-rose-600 flex items-center justify-center">
-              <Heart className="w-3.5 h-3.5 text-white fill-white" />
-            </div>
-            <span>LoveStory</span>
-          </div>
-          <p>© 2026 LoveStory Platform. Tất cả các quyền được bảo lưu.</p>
-          <div className="flex items-center gap-4">
-            <Link href="/templates" className="hover:underline">Kho Mẫu</Link>
-            <Link href="/editor" className="hover:underline">Studio Thiết Kế</Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

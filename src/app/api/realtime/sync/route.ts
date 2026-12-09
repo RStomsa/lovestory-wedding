@@ -6,11 +6,13 @@ import { getCurrentUser } from '@/lib/auth/session';
 import { broadcastSyncEvent, SyncPayload } from '@/lib/realtimeSync';
 import { saveCustomStudioPresetToDb } from '@/lib/studioPresetsService';
 import { moveToTrashAsync } from '@/lib/templatesService';
+import {
+  deleteComponentBlock,
+  upsertComponentBlock,
+} from '@/lib/componentBlocksService';
 import type { CanvasConfig, CanvasElement } from '@/components/editor/studio/studioTypes';
 
 export const dynamic = 'force-dynamic';
-
-const BLOCKS_SETTING_KEY = 'studio_component_blocks';
 
 function tryWriteLocalJson(filePath: string, value: unknown): void {
   try {
@@ -153,22 +155,35 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Persist Component Blocks to SystemSetting (PostgreSQL) + componentBlocks.json fallback
+    // 3. Persist Component Blocks to dedicated ComponentBlock table + componentBlocks.json fallback
     if (payload.entityType === 'block') {
       try {
-        const blocksPath = path.join(process.cwd(), 'src', 'data', 'componentBlocks.json');
-        let blocks: Array<Record<string, unknown>> = [];
-
-        const dbBlocks = await prisma.systemSetting.findUnique({
-          where: { key: BLOCKS_SETTING_KEY },
-        });
-
-        if (dbBlocks?.value) {
-          blocks = JSON.parse(dbBlocks.value) as Array<Record<string, unknown>>;
-        } else if (fs.existsSync(blocksPath)) {
-          blocks = JSON.parse(fs.readFileSync(blocksPath, 'utf-8')) as Array<Record<string, unknown>>;
+        if (payload.action === 'delete') {
+          await deleteComponentBlock(payload.id);
+        } else if (payload.data && typeof payload.data === 'object') {
+          const incoming = payload.data as Record<string, unknown>;
+          const rawElements = Array.isArray(incoming.elements)
+            ? (incoming.elements as CanvasElement[])
+            : [];
+          await upsertComponentBlock(payload.id, {
+            name: typeof incoming.name === 'string' ? incoming.name : payload.id,
+            description:
+              typeof incoming.description === 'string' ? incoming.description : null,
+            category: typeof incoming.category === 'string' ? incoming.category : 'Chung',
+            thumbnail: typeof incoming.thumbnail === 'string' ? incoming.thumbnail : null,
+            elements: rawElements,
+            width: typeof incoming.width === 'number' ? incoming.width : undefined,
+            height: typeof incoming.height === 'number' ? incoming.height : undefined,
+            isPublic: typeof incoming.isPublic === 'boolean' ? incoming.isPublic : true,
+            authorId: admin.id,
+          });
         }
 
+        const blocksPath = path.join(process.cwd(), 'src', 'data', 'componentBlocks.json');
+        let blocks: Array<Record<string, unknown>> = [];
+        if (fs.existsSync(blocksPath)) {
+          blocks = JSON.parse(fs.readFileSync(blocksPath, 'utf-8')) as Array<Record<string, unknown>>;
+        }
         if (payload.action === 'delete') {
           blocks = blocks.filter((b) => b.id !== payload.id);
         } else if (payload.data && typeof payload.data === 'object') {
@@ -180,12 +195,6 @@ export async function POST(req: NextRequest) {
             blocks.unshift(incoming);
           }
         }
-
-        await prisma.systemSetting.upsert({
-          where: { key: BLOCKS_SETTING_KEY },
-          update: { value: JSON.stringify(blocks) },
-          create: { key: BLOCKS_SETTING_KEY, value: JSON.stringify(blocks) },
-        });
         tryWriteLocalJson(blocksPath, blocks);
       } catch (err) {
         console.error('Failed to persist block sync:', err);

@@ -82,15 +82,14 @@ export default function TemplatesManagerClient({
   initialDbTemplates,
   initialCatalogTemplates,
   initialTrashedTemplates = [],
-  initialHarvestedTemplates = [],
 }: Props) {
   useEffect(() => {
     STUDIO_FONTS.forEach((f) => {
       if (f.fileUrl) loadCustomFontFile(f.name, f.fileUrl).catch(() => {});
     });
   }, []);
-  // Tabs: Catalog, Trash, 188 Harvested templates, VIP Modern templates, Core Engines, Typography & Effects
-  const [activeTab, setActiveTab] = useState<'catalog' | 'trash' | 'harvested' | 'minvite' | 'engines' | 'typography-effects'>('catalog');
+  // Tabs: Catalog, Trash, VIP Modern templates, Core Engines, Typography & Effects
+  const [activeTab, setActiveTab] = useState<'catalog' | 'trash' | 'minvite' | 'engines' | 'typography-effects'>('catalog');
 
   // State for Catalog Templates
   const [catalogTemplates, setCatalogTemplates] = useState<CatalogTemplate[]>(initialCatalogTemplates);
@@ -102,12 +101,6 @@ export default function TemplatesManagerClient({
   // State for Trashed Templates
   const [trashedTemplates, setTrashedTemplates] = useState<CatalogTemplate[]>(initialTrashedTemplates);
   const [searchTrashed, setSearchTrashed] = useState('');
-
-  // State for Harvested Templates
-  const [harvestedTemplates] = useState<LooseTemplateItem[]>(initialHarvestedTemplates);
-  const [searchHarvested, setSearchHarvested] = useState('');
-  const [harvestedFilter, setHarvestedFilter] = useState<'all' | 'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary'>('all');
-  const [harvestedVisibleCount, setHarvestedVisibleCount] = useState<number>(25);
 
   // State for VIP Modern Templates
   const [searchMinvite, setSearchMinvite] = useState('');
@@ -247,53 +240,6 @@ export default function TemplatesManagerClient({
       return matchCat && matchTier && matchPublish && matchSearch;
     });
   }, [catalogTemplates, categoryFilter, tierFilter, publishFilter, searchCatalog]);
-
-  // Filtering Harvested Templates (190 templates)
-  const filteredHarvested = useMemo(() => {
-    return harvestedTemplates.filter((item) => {
-      const matchCat =
-        harvestedFilter === 'all'
-          ? true
-          : item.category === harvestedFilter;
-      const matchSearch =
-        !searchHarvested.trim() ||
-        (item.title && item.title.toLowerCase().includes(searchHarvested.toLowerCase())) ||
-        item.slug.toLowerCase().includes(searchHarvested.toLowerCase());
-      return matchCat && matchSearch;
-    });
-  }, [harvestedTemplates, harvestedFilter, searchHarvested]);
-
-  // Handle Promote Harvested Template to Publish Modal
-  const handlePromoteHarvested = (item: LooseTemplateItem) => {
-    const cleanTitle = item.title
-      ? item.title.replace(/-\s*Thiệp online LoveStory.*$/i, '').replace(/-\s*CineLove.*$/i, '').trim()
-      : `Mẫu Thiệp ${item.slug}`;
-    setFormName(cleanTitle);
-    setFormSlug(item.slug);
-    setFormCategory(
-      item.slug.includes('sinh-nhat')
-        ? 'birthday'
-        : item.slug.includes('tot-nghiep')
-        ? 'graduation'
-        : item.slug.includes('tan-gia') || item.slug.includes('su-kien')
-        ? 'event'
-        : 'wedding'
-    );
-    setFormTier('PREMIUM');
-    setFormPrice(30000);
-    setFormBadge('VIP');
-    setFormBaseEngine('burgundy');
-    setFormThumbnail(
-      item.coverImage ||
-      item.longThumbnail ||
-      item.images?.[0] ||
-      'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80'
-    );
-    setFormDescription(
-      `Mẫu thiết kế cao cấp "${cleanTitle}" gồm ${item.imagesCount || 10} hình ảnh thời trang cùng hiệu ứng tương tác trực tiếp.`
-    );
-    setShowCreateModal(true);
-  };
 
   // Filtering VIP Modern Templates (69 templates)
   const filteredMinvite = useMemo(() => {
@@ -755,19 +701,6 @@ export default function TemplatesManagerClient({
         >
           <Layers className="w-4 h-4" />
           <span>Kho Mẫu Thị Trường ({catalogTemplates.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('harvested')}
-          className={`pb-3 px-4 text-xs font-bold transition-all flex items-center gap-2 border-b-2 whitespace-nowrap ${
-            activeTab === 'harvested'
-              ? 'border-stone-900 text-stone-900 font-semibold'
-              : 'border-transparent text-stone-500 hover:text-stone-200'
-          }`}
-        >
-          <Sparkles className="w-4 h-4 text-amber-400" />
-          <span>Thư Viện 188 Mẫu Thực Tế ({harvestedTemplates.length})</span>
         </button>
 
         <button
@@ -1281,207 +1214,6 @@ export default function TemplatesManagerClient({
       )}
 
 
-
-      {/* TAB 3: HARVESTED TEMPLATES (188 MẪU THỰC TẾ) */}
-      {activeTab === 'harvested' && (
-        <div className="space-y-4">
-          {/* Filter Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-stone-200/90">
-            {/* Search */}
-            <div className="relative w-full sm:w-80">
-              <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Tìm kiếm trong 188 mẫu thực tế..."
-                value={searchHarvested}
-                onChange={(e) => setSearchHarvested(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-stone-50/60 border border-stone-200/90 text-xs text-white placeholder:text-stone-400 focus:outline-none focus:border-stone-900"
-              />
-            </div>
-
-            {/* Category Pills */}
-            <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-              {[
-                { id: 'all', label: `Tất cả (${harvestedTemplates.length})` },
-                { id: 'wedding', label: `Thiệp cưới (${harvestedTemplates.filter(t => t.category === 'wedding').length})` },
-                { id: 'birthday', label: `Sinh nhật (${harvestedTemplates.filter(t => t.category === 'birthday').length})` },
-                { id: 'graduation', label: `Tốt nghiệp (${harvestedTemplates.filter(t => t.category === 'graduation').length})` },
-                { id: 'event', label: `Sự kiện (${harvestedTemplates.filter(t => t.category === 'event').length})` },
-                { id: 'anniversary', label: `Kỷ niệm (${harvestedTemplates.filter(t => t.category === 'anniversary').length})` },
-              ].map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setHarvestedFilter(cat.id as 'all' | 'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary')}
-                  className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
-                    harvestedFilter === cat.id
-                      ? 'bg-stone-900 text-white shadow-xs'
-                      : 'bg-stone-800 text-stone-500 hover:text-stone-200'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {filteredHarvested.slice(0, harvestedVisibleCount).map((item, idx) => {
-              const cleanTitle = item.title
-                ? item.title.replace(/-\s*Thiệp online LoveStory.*$/i, '').replace(/-\s*CineLove.*$/i, '').trim()
-                : `Mẫu Thiệp ${item.slug}`;
-
-              const thumbUrl =
-                item.coverImage ||
-                item.longThumbnail ||
-                (item.images && item.images.length > 0 ? item.images[0] : null) ||
-                'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80';
-
-              return (
-                <div
-                  key={item.slug || idx}
-                  className="group relative flex flex-col rounded-2xl bg-white border border-stone-200/90 hover:border-stone-400 hover:shadow-xs overflow-hidden transition-all duration-300"
-                >
-                  {/* Thumbnail */}
-                  <div className="relative aspect-[9/13] w-full bg-stone-100 overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={thumbUrl}
-                      alt={cleanTitle}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80';
-                      }}
-                    />
-
-                    {/* Image count and audio badge */}
-                    <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
-                      <span className="px-2 py-0.5 rounded-md bg-stone-900/80 backdrop-blur-xs text-white text-[10px] font-mono font-medium">
-                        {item.imagesCount || 10} ảnh
-                      </span>
-                      {item.audios && item.audios.length > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-stone-900/80 backdrop-blur-xs text-white text-[9px] font-medium flex items-center gap-1">
-                          <Music className="w-2.5 h-2.5" /> Có nhạc
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Slug badge */}
-                    <div className="absolute top-2 right-2 z-10">
-                      <span className="px-2 py-0.5 rounded-md bg-stone-900/80 backdrop-blur-xs text-white text-[10px] font-mono">
-                        {item.slug}
-                      </span>
-                    </div>
-
-                    {/* Hover Actions Overlay */}
-                    <div className="absolute inset-0 bg-stone-900/40 backdrop-blur-2xs opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-3.5 z-20">
-                      <Link
-                        href={`/admin/studio?template=${encodeURIComponent(item.slug)}`}
-                        target="_blank"
-                        className="w-full py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 font-medium text-xs text-center flex items-center justify-center gap-1.5 shadow-md transition-colors"
-                      >
-                        <Palette className="w-3.5 h-3.5 text-stone-700" />
-                        <span>Mở Trong Studio</span>
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => handlePromoteHarvested(item)}
-                        className="w-full py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs text-center flex items-center justify-center gap-1.5 shadow-md transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Phát Hành Vào Kho</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Info */}
-                  <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2">
-                    <div>
-                      <h4 className="font-medium text-xs text-stone-900 line-clamp-1" title={cleanTitle}>
-                        {cleanTitle}
-                      </h4>
-                      <p className="text-[10px] text-stone-400 font-mono mt-0.5">
-                        Mã: {item.slug}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-stone-100 text-[11px]">
-                      <Link
-                        href={`/admin/studio?template=${encodeURIComponent(item.slug)}`}
-                        target="_blank"
-                        className="text-stone-600 hover:text-stone-900 font-medium flex items-center gap-1 text-[11px] transition-colors"
-                      >
-                        <span>Soạn thảo</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => handlePromoteHarvested(item)}
-                        className="text-stone-900 hover:underline font-medium text-[11px]"
-                      >
-                        + Mở bán
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!window.confirm(`Xoá mẫu "${item.name}" khỏi thư viện?`)) return;
-                          try {
-                            await fetch('/api/admin/templates/trash', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({
-                                id: item.slug || item.id,
-                                slug: item.slug,
-                                name: item.name,
-                                source: 'harvested',
-                              }),
-                            });
-                          } catch {}
-                          window.location.reload();
-                        }}
-                        className="text-rose-600 hover:text-rose-700 hover:underline font-medium text-[11px]"
-                        title="Xoá mẫu này khỏi thư viện"
-                      >
-                        Xoá
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Pagination / Progressive Loading for Harvested Templates */}
-          {filteredHarvested.length > harvestedVisibleCount && (
-            <div className="flex items-center justify-center gap-3 pt-4 pb-2">
-              <button
-                type="button"
-                onClick={() => setHarvestedVisibleCount((prev) => prev + 25)}
-                className="px-5 py-2.5 rounded-xl bg-stone-900 text-white font-medium text-xs hover:bg-stone-800 transition-colors shadow-xs flex items-center gap-2"
-              >
-                <span>Xem thêm 25 mẫu</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-800 text-stone-300">
-                  {Math.min(harvestedVisibleCount, filteredHarvested.length)} / {filteredHarvested.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setHarvestedVisibleCount(filteredHarvested.length)}
-                className="px-4 py-2.5 rounded-xl bg-stone-100 text-stone-700 font-medium text-xs hover:bg-stone-200 transition-colors"
-              >
-                Tải tất cả ({filteredHarvested.length})
-              </button>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* TAB 3B: VIP MODERN TEMPLATES (69 MẪU CAO CẤP) */}
       {activeTab === 'minvite' && (

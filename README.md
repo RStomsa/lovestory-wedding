@@ -1,115 +1,84 @@
-# 💍 LoveStory - Nền Tảng Thiệp Cưới & Sự Kiện Điện Ảnh (Cinematic Wedding Invitation Platform)
+# LoveStory — Nền Tảng Thiệp Cưới & Sự Kiện Tương Tác (LoveStory Wedding & Events)
 
-Dự án website tạo thiệp cưới online tương tác, scrollytelling điện ảnh sang trọng.
-
----
-
-## 🌟 Điểm nổi bật & Tính năng hoàn chỉnh
-
-### 1. 4 Giao Diện Phong Cách Độc Bản
-- **Burgundy Cinema (Đặc trưng):** Tông đỏ rượu vang & vàng kim quý phái, cánh hoa hồng rơi, đĩa than xoay phát nhạc, typography cổ điển.
-- **Korean Minimalist:** Tông màu kem ấm, xanh sage tinh tế, thanh lịch kiểu Hàn Quốc.
-- **Romantic Floral:** Tông hồng phấn pastel, họa tiết hoa lá bồng bềnh lãng mạn.
-- **Vintage Retro Film:** Tone phim 35mm hoài niệm, khung ảnh Polaroid hoài niệm.
-
-### 2. Tiện Ích Độc Quyền "Ăn Tiền"
-- 🎵 **Interactive Vinyl Music Player:** Đĩa than quay tròn phát nhạc, cơ chế bypass chống chặn autoplay audio của Safari iOS.
-- 🌸 **Canvas Falling Petals:** Hiệu ứng cánh hoa bay / tim lấp lánh nhẹ nhàng, mượt mà trên mọi thiết bị.
-- ⏳ **Real-time Countdown Timer:** Đồng hồ đếm ngược từng giây đến ngày chung đôi.
-- 💳 **Hộp Mừng Cưới Thông Minh (VietQR Napas247):** Tự động sinh mã QR ngân hàng cho Chú Rể & Cô Dâu, khách quét là điền sẵn số tiền + lời chúc.
-- 💌 **Cá Nhân Hóa Tên Khách Mời:** Tạo link riêng cho từng khách (VD: `/[slug]?guest=Anh+Tuan&role=Ban+Chu+Re`), hiển thị thiệp đề tên khách trân trọng.
-- 📅 **Lịch Trình Hôn Lễ:** Chi tiết Lễ Vu Quy, Lễ Thành Hôn, Tiệc Cưới kèm nút "Xem Chỉ Đường" mở thẳng Google Maps.
-- 📖 **Chuyện Tình Yêu (Love Story):** Dòng thời gian cột mốc tình yêu từ lần đầu gặp gỡ, hẹn hò đến lúc cầu hôn.
-- 📸 **Album Ảnh Cưới Lightbox:** Xem ảnh phóng to toàn màn hình, chuyển ảnh mượt mà.
-- ✍️ **Xác Nhận Tham Dự (RSVP) & Sổ Lưu Bút:** Bắn pháo hoa Confetti khi gửi lời chúc và lưu trữ trực tiếp.
-
-### 3. Studio Thiết Kế Trực Quan (`/editor`)
-- Thanh chuyển đổi giao diện xem thử: **Mobile Frame (iPhone view)** & **Desktop Fullscreen**.
-- Chỉnh sửa thời gian thực (Live Preview): Đổi template 1-click, sửa thông tin cô dâu chú rể, nhạc nền, lịch cưới, tài khoản ngân hàng.
-- Nút lưu dữ liệu trình duyệt và khôi phục dữ liệu gốc.
-- Bộ công cụ tạo link riêng gửi khách hàng loạt qua Zalo / Messenger.
+Nền tảng thiết kế, xuất bản và quản trị thiệp cưới online hiện đại với **LoveStory Studio** kéo-thả trực quan, thanh toán **VietQR + SePay** tự động, quản trị **Zero-Mock 100% dữ liệu thật từ PostgreSQL (Prisma)**, thông báo Email/Zalo và ứng dụng desktop **Tauri v2**.
 
 ---
 
-## 🚀 Hướng dẫn khởi chạy
+## Tính năng chính
 
-Thư mục dự án: `D:\WEB\cinelove`
+### 1. LoveStory Studio (`/editor/studio` & `/admin/studio`)
+- Trình thiết kế canvas kéo-thả (`react-moveable`, `zustand`) hỗ trợ bố cục Mobile & Desktop, lịch sử Undo/Redo, căn lề thông minh và tự động đẩy phần tử.
+- **Kho mẫu đa dạng**: Quản lý mẫu thiết kế từ cơ sở dữ liệu (`Template`), hỗ trợ phân loại Cưới, Sinh nhật, Tốt nghiệp, Sự kiện và phân hạng `FREE / BASIC / VIP`.
+- **Khối mẫu tái sử dụng (Component Blocks)**: Lưu và chèn nhanh các cụm thiết kế (Tên Dâu Rể, Lời Mời, Lịch Trình, Hộp Mừng...) qua bảng `ComponentBlock`, API `/api/component-blocks` và đồng bộ realtime `/api/realtime/sync`.
+- **Phông chữ & Đồ họa**: Hỗ trợ tải tệp font (`.ttf`, `.otf`, `.woff2`), quét font hệ thống trên Chrome/Edge (`Local Font Access`, có fallback hướng dẫn trên trình duyệt khác), kho sticker/khung ảnh và tách nền ảnh AI.
+- **Tiện ích thiệp cưới**: Đĩa than phát nhạc, cánh hoa rơi Canvas tối ưu 30-35 FPS (tự tạm dừng khi ẩn tab), đồng hồ đếm ngược, bản đồ Google Maps, hộp mừng cưới VietQR, cá nhân hóa tên khách mời (`?guest=...`), RSVP & sổ lưu bút.
 
-### 1. Chạy môi trường Development (Mở lên xem ngay):
-Mở terminal trong thư mục `D:\WEB\cinelove`:
+### 2. Bảng giá & Vòng đời lưu trữ tự động
+- **Gói Miễn Phí (Free)**: Tối đa **300 lượt xem**, hiển thị công khai **30 ngày**. Khi hết 30 ngày hoặc chạm 300 lượt xem, thiệp tự động chuyển sang **EXPIRED_BACKUP** (lưu trữ 30 ngày) rồi sang **ARCHIVED**.
+- **Gói Chuẩn 1 Năm (50.000đ)**: Thời hạn **365 ngày**, **không giới hạn lượt xem** (`maxViews = -1`).
+- **Gói VIP Trọn Đời (200.000đ)**: Lưu trữ **vĩnh viễn**, không giới hạn lượt xem, mở khóa toàn bộ kho template VIP.
+- **Mua lẻ Template VIP (30.000đ)**: Mở quyền sử dụng trọn đời 1 mẫu VIP cụ thể.
+- **Cron dọn thiệp tự động**: Chạy định kỳ qua `vercel.json` (`/api/cron/sites-sweep` mỗi 6 giờ) và bộ lập lịch nội bộ `src/instrumentation.ts` trên server Node.js.
 
+### 3. Thanh toán VietQR + SePay & Thông báo Email / Zalo
+- Tạo đơn hàng & mã VietQR tự động (`/api/payments/create-order`), kích hoạt gói nguyên tử qua webhook SePay (`/api/payments/sepay/webhook`) kèm kiểm tra idempotency theo `providerTxnId`.
+- Hệ thống thông báo đa kênh (`src/lib/notifications.ts`) với chống gửi trùng qua bảng `NotificationLog`:
+  - Thanh toán đơn hàng thành công (`ORDER_PAID`)
+  - Thiệp sắp hết hạn trong 3 ngày (`SITE_EXPIRING_SOON`)
+  - Thiệp sắp chạm giới hạn 300 lượt xem (`SITE_NEAR_VIEW_LIMIT`)
+  - Thiệp chuyển sang Backup / Lưu kho (`SITE_EXPIRED_BACKUP`, `SITE_ARCHIVED`)
+  - Có RSVP hoặc lời chúc mới (`NEW_RSVP`, `NEW_WISH`)
+
+### 4. Bảng điều khiển Quản trị (`/admin`)
+- Tuân thủ tuyệt đối chính sách **Zero-Mock**: 100% số liệu (đơn hàng, doanh thu, người dùng, thiệp cưới, mẫu thiết kế, phiên đăng nhập) truy vấn trực tiếp từ PostgreSQL qua Prisma ORM.
+- Hỗ trợ quét vòng đời thủ công (`/api/admin/sites/sweep`), duyệt đơn, quản lý kho mẫu, thùng rác mẫu, font chữ, đồ họa và tiện ích.
+
+### 5. Ứng dụng Desktop Tauri v2 (`src-tauri/`)
+- WebView native Tauri v2 (`src-tauri/src/main.rs`) có màn hình chờ khởi động (`src-tauri/dist/index.html`).
+- Tự động phát hiện và khởi chạy máy chủ LoveStory cục bộ nếu cổng `3000` chưa bật, đồng thời tự tắt tiến trình con khi đóng ứng dụng. Hỗ trợ trỏ tới server production qua biến môi trường `LOVESTORY_STUDIO_URL`.
+
+---
+
+## Khởi chạy & Kiểm thử
+
+### 1. Cài đặt & chạy Web Development
 ```bash
+bun install
+bunx prisma generate
+bunx prisma db push
 bun dev
-# hoặc
-npm run dev
 ```
 
-Truy cập trên trình duyệt:
-- **Trang chủ giới thiệu:** `http://localhost:3000`
-- **Studio tạo & sửa thiệp:** `http://localhost:3000/editor`
-- **Kho mẫu giao diện:** `http://localhost:3000/templates`
-- **Xem thử thiệp cưới demo:** `http://localhost:3000/chu-re-va-co-dau`
-- **Xem thử thiệp cá nhân hóa gửi khách:** `http://localhost:3000/chu-re-va-co-dau?guest=Anh+Tu%E1%BA%A5n&role=B%E1%BA%A1n+Ch%C3%BA+R%E1%BB%83`
+Các đường dẫn chính:
+- **Trang chủ:** `http://localhost:3000`
+- **Kho mẫu:** `http://localhost:3000/templates`
+- **LoveStory Studio:** `http://localhost:3000/editor/studio`
+- **Bảng điều khiển Admin:** `http://localhost:3000/admin`
+- **Admin Studio:** `http://localhost:3000/admin/studio`
 
-### 2. Build bản Production:
+### 2. Chạy Unit Tests & Build Production
 ```bash
-bun run build
-bun run start
+bun test          # Chạy bộ test thanh toán, vòng đời thiệp, khối mẫu & thông báo
+bun run lint      # Kiểm tra ESLint
+bun run build     # Build Next.js production
+bun run start     # Chạy bản production
+```
+
+### 3. Chạy & Đóng gói Desktop App (Tauri)
+```bash
+bun run desktop:dev    # Chạy ứng dụng Desktop Tauri
+bun run desktop:build  # Build binary release tại src-tauri/target/release/lovestory-studio-desktop.exe
 ```
 
 ---
 
-## 📂 Cấu trúc thư mục
+## Biến môi trường quan trọng (`.env`)
 
-```text
-D:\WEB\cinelove\
-├── src\
-│   ├── app\
-│   │   ├── page.tsx               # Landing page giới thiệu nền tảng & bảng giá
-│   │   ├── layout.tsx             # Root Layout (Google Fonts: Playfair Display + Plus Jakarta Sans)
-│   │   ├── globals.css            # Tailwind CSS v4 & custom keyframes
-│   │   ├── templates\page.tsx     # Danh mục kho mẫu giao diện
-│   │   ├── editor\page.tsx        # Trình chỉnh sửa Studio trực quan (Mobile/Desktop preview)
-│   │   └── [slug]\page.tsx        # Trang thiệp cưới công khai gửi cho khách
-│   ├── components\
-│   │   ├── common\
-│   │   │   ├── FloatingMusicPlayer.tsx   # Đĩa than xoay phát nhạc
-│   │   │   ├── FallingPetals.tsx         # Hiệu ứng cánh hoa rơi Canvas
-│   │   │   ├── CountdownTimer.tsx        # Đồng hồ đếm ngược
-│   │   │   ├── VietQRGiftBox.tsx         # Hộp mừng cưới VietQR Napas247
-│   │   │   ├── RSVPForm.tsx              # Xác nhận tham dự + pháo hoa Confetti
-│   │   │   ├── GuestbookWishes.tsx       # Sổ lưu bút chúc phúc
-│   │   │   ├── GalleryLightbox.tsx       # Album ảnh cưới phóng to
-│   │   │   └── LoveStoryTimeline.tsx     # Dòng thời gian tình yêu
-│   │   ├── templates\
-│   │   │   ├── BurgundyTemplate.tsx      # Giao diện Đỏ Rượu Vang Điện Ảnh
-│   │   │   ├── PastelMinimalTemplate.tsx # Giao diện Tối Giản Hàn Quốc
-│   │   │   ├── RomanticFloralTemplate.tsx# Giao diện Hoa Lãng Mạn
-│   │   │   └── RetroFilmTemplate.tsx     # Giao diện Phim Nhựa Cổ Điển
-│   │   ├── editor\
-│   │   │   ├── DevicePreviewBar.tsx      # Thanh công cụ chuyển đổi Mobile/Desktop
-│   │   │   └── EditorSidebar.tsx         # Bảng điều khiển sửa thông tin trực tiếp
-│   │   └── TemplateRenderer.tsx          # Bộ điều hướng template động
-│   ├── data\
-│   │   └── defaultWedding.ts      # Dữ liệu thiệp mẫu cưới hoàn chỉnh
-│   ├── lib\
-│   │   ├── utils.ts               # Bộ sinh URL VietQR, format ngày tiếng Việt
-│   │   └── storage.ts             # Quản lý lưu trữ localStorage
-│   └── types\
-│       └── wedding.ts             # Định nghĩa cấu trúc Typescript
-├── package.json
-└── README.md
-```
-
----
-
-## 💡 Chiến lược kinh doanh & Triển khai thực tế
-
-1. **Deploy lên Vercel / Cloudflare Pages:**
-   - Đẩy dự án lên GitHub và kết nối với **Vercel** (miễn phí).
-   - Tốc độ tải trang toàn cầu cực nhanh, tự động có HTTPS bảo mật.
-2. **Kênh tiếp cận khách hàng hiệu quả nhất (B2B Studio):**
-   - Đem bản demo này đến các **Studio chụp ảnh cưới / Wedding Planner**.
-   - Bán sỉ cho Studio với giá 50.000đ – 80.000đ/thiệp để Studio tặng kèm cho các cặp đôi chụp hình cưới.
-3. **Thu tiền tự động:**
-   - Tích hợp Webhook VietQR (qua SePay hoặc Casso). Khách chuyển khoản 199.000đ $\rightarrow$ Tài khoản tự động kích hoạt gói VIP trong 3 giây.
+| Nhóm | Biến môi trường | Mô tả |
+| :--- | :--- | :--- |
+| **Database** | `DATABASE_URL`, `DIRECT_URL` | Kết nối PostgreSQL (Prisma) |
+| **Thanh toán** | `SEPAY_API_KEY`, `PAYMENT_BANK_ID`, `PAYMENT_BANK_ACCOUNT`, `PAYMENT_BANK_NAME` | Xác thực webhook SePay & tạo mã VietQR |
+| **Cron** | `CRON_SECRET`, `SWEEP_INTERVAL_MINUTES`, `DISABLE_INTERNAL_CRON` | Bảo mật endpoint `/api/cron/sites-sweep` và chu kỳ quét nội bộ |
+| **Email** | `RESEND_API_KEY` (hoặc `EMAIL_WEBHOOK_URL`), `NOTIFICATION_EMAIL_FROM` | Gửi email thông báo tự động |
+| **Zalo** | `ZALO_OA_ACCESS_TOKEN`, `ZALO_ZNS_TEMPLATE_*` (hoặc `ZALO_WEBHOOK_URL`) | Gửi thông báo Zalo ZNS / webhook |
+| **Desktop** | `LOVESTORY_STUDIO_URL`, `LOVESTORY_APP_DIR` | Tùy chỉnh URL Studio hoặc thư mục gốc cho app Tauri |

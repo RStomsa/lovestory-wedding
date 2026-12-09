@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Heart,
@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getAccountHandle, getPublicSitePath } from '@/lib/siteUrl';
+import ReviewPrompt from '@/components/dashboard/ReviewPrompt';
+import { isAddonOrderType, type OrderType } from '@/lib/payments/config';
 
 interface SiteItem {
   id: string;
@@ -92,6 +94,30 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
   const [qrModalSlug, setQrModalSlug] = useState<{ slug: string; path: string; title: string } | null>(null);
   const [deletingSite, setDeletingSite] = useState<SiteItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('upgrade') === '1') {
+      const rawType = sp.get('type') || 'PLAN_LIFETIME_VIP_200K';
+      const validTypes: readonly string[] = [
+        'PLAN_LIFETIME_VIP_200K',
+        'PLAN_ANNUAL_50K',
+        'SINGLE_TEMPLATE_VIP',
+      ];
+      const defaultType: OrderType =
+        validTypes.includes(rawType) || isAddonOrderType(rawType)
+          ? (rawType as OrderType)
+          : 'PLAN_LIFETIME_VIP_200K';
+      openUpgradeModal({ defaultType });
+      sp.delete('upgrade');
+      sp.delete('type');
+      const nextSearch = sp.toString();
+      const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+      window.history.replaceState({}, '', cleanUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const accountHandle = getAccountHandle(initialUser);
   const filteredSites = sites.filter((s) => {
@@ -868,6 +894,12 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
           )}
         </div>
       )}
+
+      {/* Referral & Real Customer Review Prompt */}
+      <ReviewPrompt
+        hasActiveSite={sites.some((s) => s.status === 'ACTIVE')}
+        userName={initialUser?.name || ''}
+      />
 
       {/* QR Code Modal */}
       {qrModalSlug && (

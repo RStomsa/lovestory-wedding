@@ -11,6 +11,9 @@ export default async function AdminOrdersPage() {
       user: {
         select: { id: true, name: true, email: true, phone: true },
       },
+      coupon: {
+        select: { code: true, partnerName: true },
+      },
       transactions: true,
     },
   });

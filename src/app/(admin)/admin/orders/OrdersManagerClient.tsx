@@ -2,16 +2,23 @@
 
 import React, { useState } from 'react';
 import { CreditCard, CheckCircle2, Clock, AlertCircle, ShieldAlert, ArrowUpRight } from 'lucide-react';
+import { getOrderTypeLabel, isAddonOrderType } from '@/lib/payments/config';
 
 interface OrderData {
   id: string;
   code: string;
   type: string;
   amount: number;
+  originalAmount?: number | null;
+  discountAmount?: number;
   status: string;
   paymentMethod: string;
   createdAt: string;
   paidAt?: string | null;
+  coupon?: {
+    code: string;
+    partnerName?: string | null;
+  } | null;
   user: {
     id: string;
     name: string;
@@ -65,12 +72,7 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
     }
   };
 
-  const getTypeName = (type: string) => {
-    if (type === 'PLAN_LIFETIME_VIP_200K') return 'Gói VIP Trọn Đời (200.000 đ)';
-    if (type === 'PLAN_ANNUAL_50K') return 'Gói Chuẩn 1 Năm (50.000 đ)';
-    if (type === 'SINGLE_TEMPLATE_VIP') return 'Mua Lẻ Template VIP (30.000 đ)';
-    return type;
-  };
+  const getTypeName = (type: string) => getOrderTypeLabel(type);
 
   const totalPaidRevenue = orders
     .filter((o) => o.status === 'PAID')
@@ -201,10 +203,21 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
                         <div className="text-[11px] text-stone-500 font-mono">{o.user.email}</div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="font-medium text-stone-800">{getTypeName(o.type)}</span>
+                        <span className="font-medium text-stone-800 block">{getTypeName(o.type)}</span>
+                        {o.status === 'PAID' && isAddonOrderType(o.type) && (
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                            Cần xử lý thủ công
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 font-mono font-semibold text-stone-900">
-                        {o.amount.toLocaleString('vi-VN')} đ
+                        <div>{o.amount.toLocaleString('vi-VN')} đ</div>
+                        {o.discountAmount && o.discountAmount > 0 ? (
+                          <div className="text-[10px] font-normal text-emerald-700">
+                            Giảm {o.discountAmount.toLocaleString('vi-VN')}đ
+                            {o.coupon?.code ? ` (${o.coupon.code})` : ''}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="py-3.5 px-4">
                         {o.status === 'PAID' ? (

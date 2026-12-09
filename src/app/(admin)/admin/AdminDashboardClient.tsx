@@ -1343,7 +1343,7 @@ export default function AdminDashboardClient({
                 <input
                   type="email"
                   required
-                  placeholder="VD: chure@lovestory.me"
+                  placeholder="VD: email@example.com"
                   value={upgradeEmail}
                   onChange={(e) => setUpgradeEmail(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-400"

@@ -1,3 +1,5 @@
+import type { OrderType } from '@/lib/payments/config';
+
 export type SystemRole = 'USER' | 'ADMIN';
 export type AccountPlan = 'FREE' | 'ANNUAL_50K' | 'LIFETIME_VIP_200K';
 
@@ -27,7 +29,7 @@ export interface RegisterCredentials {
 }
 
 export interface UpgradeModalConfig {
-  defaultType?: 'PLAN_LIFETIME_VIP_200K' | 'PLAN_ANNUAL_50K' | 'SINGLE_TEMPLATE_VIP';
+  defaultType?: OrderType;
   templateId?: string;
   templateName?: string;
   templatePrice?: number;
@@ -50,8 +52,7 @@ export interface AuthContextType {
   closeUpgradeModal: () => void;
   login: (credentials: LoginCredentials) => Promise<{ success: boolean; error?: string; user?: User }>;
   register: (credentials: RegisterCredentials) => Promise<{ success: boolean; error?: string }>;
-  loginWithGoogle: (data?: { email?: string; name?: string; avatar?: string; credential?: string }) => Promise<{ success: boolean; error?: string; user?: User }>;
-  loginDemoUser: (role?: 'chure' | 'codau' | 'admin') => Promise<{ success: boolean; error?: string } | void>;
+  loginWithGoogle: (data?: { credential?: string }) => Promise<{ success: boolean; error?: string; user?: User }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   canUseTemplate: (templateId: string, templateTier?: 'BASIC' | 'VIP' | 'FREE' | 'PREMIUM' | string) => boolean;

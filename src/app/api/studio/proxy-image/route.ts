@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/security/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
 function isBlockedPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
     host === 'localhost' ||
     host === '0.0.0.0' ||
     host === '::1' ||
+    host === '::' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('::ffff:') ||
     host.endsWith('.local') ||
     host.endsWith('.internal')
   ) {
@@ -31,6 +37,9 @@ function isBlockedPrivateHost(hostname: string): boolean {
 }
 
 export async function GET(request: NextRequest) {
+  const limited = rateLimit(request, { bucket: 'proxy-image', limit: 60, windowMs: 60_000 });
+  if (limited) return limited;
+
   const rawUrl = request.nextUrl.searchParams.get('url');
   if (!rawUrl) {
     return NextResponse.json({ error: 'Missing url parameter' }, { status: 400 });
@@ -54,6 +63,7 @@ export async function GET(request: NextRequest) {
   try {
     const upstream = await fetch(targetUrl.toString(), {
       method: 'GET',
+      redirect: 'error',
       signal: AbortSignal.timeout(8000),
       headers: {
         Accept: 'image/*,*/*;q=0.8',

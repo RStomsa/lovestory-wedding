@@ -38,7 +38,6 @@ import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { GRAPHICS_CATALOG, GraphicSticker } from '@/data/graphicsCatalog';
 import weddingMusicCatalog from '@/data/weddingMusicCatalog.json';
 import StudioBackgroundPicker from './StudioBackgroundPicker';
-import harvestedTemplates from '@/data/harvested_templates/index.json';
 import minviteTemplates from '@/data/minvite_templates.json';
 import { resolveFontFamily } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
@@ -218,6 +217,84 @@ export default function StudioLeftRail() {
   const [componentBlocksList, setComponentBlocksList] = useState<any[]>(initialComponentBlocks);
   const [selectedBlockCategory, setSelectedBlockCategory] = useState<string>('all');
   const [shapeSubCategory, setShapeSubCategory] = useState<'all' | 'frames' | 'dividers' | 'geometry'>('all');
+  const [isSavingBlock, setIsSavingBlock] = useState(false);
+
+  // Load persisted Component Blocks from DB (/api/component-blocks) and merge with built-in catalog
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch('/api/component-blocks', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.success || !Array.isArray(data.blocks)) return;
+        const merged = new Map<string, any>();
+        for (const b of data.blocks) {
+          merged.set(b.id, { ...b, isPersisted: true });
+        }
+        for (const preset of initialComponentBlocks as any[]) {
+          if (!merged.has(preset.id)) {
+            merged.set(preset.id, preset);
+          }
+        }
+        setComponentBlocksList(Array.from(merged.values()));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSaveSelectedAsBlock = async () => {
+    const selectedEl = selectedId ? elements.find((e) => e.id === selectedId) : null;
+    const targetElements = selectedEl ? [selectedEl] : elements.slice(0, 6);
+    if (targetElements.length === 0) {
+      alert('Chưa có phần tử nào trên khung thiết kế để lưu làm khối mẫu.');
+      return;
+    }
+    const blockName = window.prompt(
+      'Đặt tên cho Khối mẫu mới:',
+      selectedEl ? `Khối ${selectedEl.type}` : 'Khối thiết kế mới'
+    );
+    if (!blockName || !blockName.trim()) return;
+
+    setIsSavingBlock(true);
+    try {
+      const res = await fetch('/api/component-blocks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: blockName.trim(),
+          category: selectedBlockCategory === 'all' ? 'header' : selectedBlockCategory,
+          elements: targetElements,
+          isPublic: isAdmin,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.block) {
+        const saved = { ...data.block, isPersisted: true };
+        setComponentBlocksList((prev) => [saved, ...prev.filter((b) => b.id !== saved.id)]);
+      } else {
+        alert(data.error || 'Không thể lưu khối mẫu');
+      }
+    } catch {
+      alert('Lỗi kết nối khi lưu khối mẫu');
+    } finally {
+      setIsSavingBlock(false);
+    }
+  };
+
+  const handleDeleteSavedBlock = async (blockId: string) => {
+    if (!window.confirm('Xóa khối mẫu này khỏi cơ sở dữ liệu?')) return;
+    try {
+      const res = await fetch(`/api/component-blocks/${encodeURIComponent(blockId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setComponentBlocksList((prev) => prev.filter((b) => b.id !== blockId));
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   // Sync newly created component blocks saved from Inspector
   React.useEffect(() => {
@@ -770,6 +847,21 @@ export default function StudioLeftRail() {
               <p className="text-[11px] text-stone-500 mt-0.5">
                 Chèn nhanh các cụm thiết kế hoàn chỉnh (Tiêu đề, Lời mời, Lịch trình, Hộp mừng...)
               </p>
+              <button
+                type="button"
+                disabled={isSavingBlock}
+                onClick={handleSaveSelectedAsBlock}
+                className="mt-2.5 w-full py-2 px-3 rounded-xl bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+              >
+                {isSavingBlock ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {selectedId ? 'Lưu phần tử đang chọn thành Khối mẫu' : 'Lưu cụm hiện tại thành Khối mẫu'}
+                </span>
+              </button>
             </div>
 
             {/* Block Category Filter */}
@@ -816,6 +908,16 @@ export default function StudioLeftRail() {
                         {block.elements?.length || 0} phần tử kết hợp
                       </p>
                     </div>
+                    {block.isPersisted && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSavedBlock(block.id)}
+                        title="Xóa khối mẫu"
+                        className="p-1 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   <button

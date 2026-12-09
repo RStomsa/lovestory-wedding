@@ -9,22 +9,27 @@ generator client {
 }
 
 model User {
-  id                 String                  @id @default(cuid())
-  email              String                  @unique
-  passwordHash       String?
-  name               String
-  phone              String?
-  avatar             String?
-  role               String                  @default("USER") // USER | ADMIN
-  plan               String                  @default("FREE") // FREE | ANNUAL_50K | LIFETIME_VIP_200K
-  planExpiresAt      DateTime?
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  name          String
+  phone         String?
+  avatar        String?
+  role          String    @default("USER") // USER | ADMIN
+  plan          String    @default("FREE") // FREE | ANNUAL_50K | LIFETIME_VIP_200K
+  planExpiresAt DateTime?
+  referralCode  String?   @unique // Mã giới thiệu: bạn bè dùng được giảm 10%
+  referredById  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   sessions           Session[]
   sites              Site[]
   orders             Order[]
   purchasedTemplates UserPurchasedTemplate[]
+  referredBy         User?                   @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals          User[]                  @relation("Referrals")
+  review             Review?
 }
 
 model Session {
@@ -36,34 +41,34 @@ model Session {
   userAgent String?
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Template {
-  id            String                  @id // 'burgundy' | 'pastel' | 'floral' | 'retro' | custom slug
+  id            String    @id // 'burgundy' | 'pastel' | 'floral' | 'retro' | custom slug
   name          String
-  slug          String                  @unique
+  slug          String    @unique
   description   String
-  category      String                  @default("wedding")
+  category      String    @default("wedding")
   code          String?
   subtitle      String?
-  tier          String                  @default("BASIC") // FREE | BASIC | VIP
-  price         Int                     @default(0) // Giá bán lẻ (30.000 VNĐ cho mẫu VIP)
+  tier          String    @default("BASIC") // FREE | BASIC | VIP
+  price         Int       @default(0) // Giá bán lẻ (30.000 VNĐ cho mẫu VIP)
   badge         String?
   thumbnail     String
-  presetData    String?                 // JSON StudioTemplatePreset ({ config, elements, imagesCount })
-  isCustom      Boolean                 @default(false)
-  isPublished   Boolean                 @default(true)
-  isTrashed     Boolean                 @default(false)
+  presetData    String? // JSON StudioTemplatePreset ({ config, elements, imagesCount })
+  isCustom      Boolean   @default(false)
+  isPublished   Boolean   @default(true)
+  isTrashed     Boolean   @default(false)
   trashedAt     DateTime?
   trashedReason String?
-  isActive      Boolean                 @default(true)
-  displayOrder  Int                     @default(0)
-  createdAt     DateTime                @default(now())
-  updatedAt     DateTime                @updatedAt
+  isActive      Boolean   @default(true)
+  displayOrder  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  sites         Site[]
-  purchases     UserPurchasedTemplate[]
+  sites     Site[]
+  purchases UserPurchasedTemplate[]
 }
 
 model UserPurchasedTemplate {
@@ -73,33 +78,35 @@ model UserPurchasedTemplate {
   pricePaid   Int
   purchasedAt DateTime @default(now())
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  template    Template @relation(fields: [templateId], references: [id])
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template Template @relation(fields: [templateId], references: [id])
 
   @@unique([userId, templateId])
 }
 
 model Site {
-  id                String         @id @default(cuid())
-  slug              String         @unique
-  ownerId           String
-  templateId        String
-  title             String
-  status            String         @default("DRAFT") // DRAFT | ACTIVE | EXPIRED_BACKUP | ARCHIVED
-  viewCount         Int            @default(0)
-  maxViews          Int            @default(300) // 300 cho Free, -1 là Không giới hạn
-  activeExpiresAt   DateTime?      // Hạn xem công khai (+30 ngày cho Free, +365 ngày cho 50k)
-  backupExpiresAt   DateTime?      // Hạn backup trong DB (+30 ngày sau activeExpiresAt)
-  draftData         String         // JSON text
-  publishedSnapshot String?        // JSON text
-  publishedAt       DateTime?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  id                  String    @id @default(cuid())
+  slug                String    @unique
+  ownerId             String
+  templateId          String
+  title               String
+  status              String    @default("DRAFT") // DRAFT | ACTIVE | EXPIRED_BACKUP | ARCHIVED
+  viewCount           Int       @default(0)
+  maxViews            Int       @default(300) // 300 cho Free, -1 là Không giới hạn
+  activeExpiresAt     DateTime? // Hạn xem công khai (+30 ngày cho Free, +365 ngày cho 50k)
+  backupExpiresAt     DateTime? // Hạn backup trong DB (+30 ngày sau activeExpiresAt)
+  draftData           String // JSON text
+  publishedSnapshot   String? // JSON text
+  publishedAt         DateTime?
+  viewWarningSentAt   DateTime? // Đã gửi email cảnh báo sắp hết lượt xem
+  expiryWarningSentAt DateTime? // Đã gửi email cảnh báo sắp hết hạn
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  owner             User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  template          Template       @relation(fields: [templateId], references: [id])
-  rsvps             RsvpResponse[]
-  wishes            WishMessage[]
+  owner    User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  template Template       @relation(fields: [templateId], references: [id])
+  rsvps    RsvpResponse[]
+  wishes   WishMessage[]
 }
 
 model RsvpResponse {
@@ -112,7 +119,7 @@ model RsvpResponse {
   eventTarget String?
   createdAt   DateTime @default(now())
 
-  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
 }
 
 model WishMessage {
@@ -122,23 +129,62 @@ model WishMessage {
   content   String
   createdAt DateTime @default(now())
 
-  site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
 }
 
 model Order {
-  id            String        @id @default(cuid())
-  userId        String
-  code          String        @unique // LS50_xxx, LS200_xxx, LSTP_xxx
-  type          String        // PLAN_ANNUAL_50K | PLAN_LIFETIME_VIP_200K | SINGLE_TEMPLATE_VIP
-  targetItemId  String?
-  amount        Int
-  status        String        @default("PENDING") // PENDING | PAID | EXPIRED | CANCELLED
-  paymentMethod String        @default("VIETQR_SEPAY")
-  createdAt     DateTime      @default(now())
-  paidAt        DateTime?
+  id             String    @id @default(cuid())
+  userId         String
+  code           String    @unique // LS50_xxx, LS200_xxx, LSTP_xxx
+  type           String // PLAN_ANNUAL_50K | PLAN_LIFETIME_VIP_200K | SINGLE_TEMPLATE_VIP | ADDON_CUSTOM_DOMAIN | ADDON_PRINT_EXPORT | ADDON_VIDEO | ADDON_EXTRA_ALBUM | ADDON_DESIGN_SUPPORT
+  targetItemId   String?
+  amount         Int // Số tiền cuối cùng phải thanh toán (sau giảm giá)
+  originalAmount Int? // Giá gốc trước giảm giá
+  discountAmount Int       @default(0)
+  couponId       String?
+  status         String    @default("PENDING") // PENDING | PAID | EXPIRED | CANCELLED
+  paymentMethod  String    @default("VIETQR_SEPAY")
+  createdAt      DateTime  @default(now())
+  paidAt         DateTime?
 
-  user          User          @relation(fields: [userId], references: [id])
-  transactions  Transaction[]
+  user         User          @relation(fields: [userId], references: [id])
+  coupon       Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([couponId])
+}
+
+model Coupon {
+  id            String    @id @default(cuid())
+  code          String    @unique // Luôn viết HOA
+  description   String?
+  partnerName   String? // Đối tác: studio ảnh / wedding planner / nhà hàng
+  discountType  String // PERCENT | FIXED
+  discountValue Int
+  maxUses       Int? // null = không giới hạn
+  usedCount     Int       @default(0)
+  appliesTo     String    @default("ALL") // ALL | PLAN_ANNUAL_50K | PLAN_LIFETIME_VIP_200K | SINGLE_TEMPLATE_VIP | ADDON
+  startsAt      DateTime?
+  expiresAt     DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  orders Order[]
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  userId      String   @unique // Mỗi người dùng 1 đánh giá
+  siteId      String?
+  rating      Int // 1-5
+  content     String
+  displayName String
+  status      String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 model Transaction {
@@ -152,7 +198,7 @@ model Transaction {
   rawPayload      String?
   receivedAt      DateTime @default(now())
 
-  order           Order?   @relation(fields: [orderId], references: [id])
+  order Order? @relation(fields: [orderId], references: [id])
 }
 
 model CustomFont {
@@ -185,4 +231,34 @@ model SystemSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+model ComponentBlock {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  category    String   @default("Chung") // Mở đầu | Lịch trình | Album | RSVP | Mừng cưới | Chung
+  thumbnail   String?
+  elements    String // JSON array of CanvasElement[]
+  width       Int      @default(500)
+  height      Int      @default(400)
+  isPublic    Boolean  @default(true)
+  authorId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model NotificationLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  siteId       String?
+  orderId      String?
+  eventType    String // ORDER_PAID | SITE_EXPIRING_SOON | SITE_NEAR_VIEW_LIMIT | SITE_EXPIRED_BACKUP | SITE_ARCHIVED | NEW_RSVP | NEW_WISH
+  channel      String // EMAIL | ZALO
+  recipient    String
+  subject      String?
+  dedupeKey    String?  @unique
+  status       String   @default("SENT") // SENT | SKIPPED | FAILED
+  errorMessage String?
+  createdAt    DateTime @default(now())
 }

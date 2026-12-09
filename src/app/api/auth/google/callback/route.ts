@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { createSession, SESSION_COOKIE_NAME } from '@/lib/auth/session';
+import { safeRedirectPath } from '@/lib/security/safeRedirect';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,7 +103,7 @@ export async function GET(request: NextRequest) {
     }
 
     const systemAdminEmail = (process.env.ADMIN_EMAIL || 'vinhtaithan@gmail.com').toLowerCase().trim();
-    const isSystemAdmin = email === systemAdminEmail || email === 'vinhtaithan@gmail.com' || email === 'admin@lovestory.me';
+    const isSystemAdmin = email === systemAdminEmail || email === 'vinhtaithan@gmail.com';
 
     // 3. Upsert user in database
     let user = await prisma.user.findUnique({
@@ -142,7 +143,7 @@ export async function GET(request: NextRequest) {
     const { token, expiresAt } = await createSession(user.id, userAgent, ipAddress);
 
     // 5. Redirect to target with Set-Cookie header on NextResponse (Next.js 15+ compatible)
-    const targetUrl = new URL(state.startsWith('/') ? state : `/${state}`, origin);
+    const targetUrl = new URL(safeRedirectPath(state), origin);
     const response = NextResponse.redirect(targetUrl.toString());
 
     response.cookies.set(SESSION_COOKIE_NAME, token, {

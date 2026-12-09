@@ -4031,6 +4031,11 @@ export default function StudioRightInspector() {
                                         : Math.max(selectedElement.height, 310);
                                   } else if (wType === 'family_info' && st.id === 'stacked-flow') {
                                     nextPatch.height = Math.max(selectedElement.height, 260);
+                                  } else if (wType === 'map') {
+                                    nextPatch.height =
+                                      st.id === 'minimal-pin'
+                                        ? Math.max(selectedElement.height, 105)
+                                        : Math.max(selectedElement.height, 190);
                                   }
                                   updateElement(selectedElement.id, nextPatch, true);
                                 }}

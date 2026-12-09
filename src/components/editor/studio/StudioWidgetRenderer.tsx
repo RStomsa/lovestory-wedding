@@ -1910,8 +1910,8 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
 
   // 5. MAP / VENUE WIDGET (Địa điểm tổ chức & Bản đồ chỉ đường)
   if (widgetType === 'map') {
-    // If it's a compact button or height is <= 90px (e.g. "Chỉ đường" button in dual-venue templates)
-    if ((element.height && element.height <= 90) || (widgetConfig.label && !widgetConfig.title)) {
+    // If it's a compact button or height is <= 90px without an explicit chosen style (e.g. "Chỉ đường" button in dual-venue templates)
+    if (!widgetConfig.style && ((element.height && element.height <= 90) || (widgetConfig.label && !widgetConfig.title))) {
       const label = widgetConfig.label || 'Chỉ đường';
       const textColor = widgetConfig.textColor || (isDarkBg ? '#ffffff' : '#6d0208');
       const bgColor = widgetConfig.bgColor && widgetConfig.bgColor !== 'transparent' ? widgetConfig.bgColor : 'transparent';
@@ -2896,7 +2896,7 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
     // Style 2: THẺ CỘT MỐC XEN KẼ ZIGZAG TRÁI PHẢI
     if (style === 'milestone-cards') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-start gap-3 relative z-10">
           {hasStoryHeader && (
             <div className="text-center pb-2">
               {storySubtitle.trim().length > 0 && (
@@ -2953,7 +2953,7 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
     // Style 3: BIÊN NIÊN SỬ TẠP CHÍ EDITORIAL (Editorial Chronicle Rows)
     if (style === 'editorial-chronicle') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-start gap-3 relative z-10">
           {hasStoryHeader && (
             <div className={`flex items-baseline justify-between pb-2 border-b ${dividerClass}`}>
               {storyTitle.trim().length > 0 && (
@@ -2965,7 +2965,7 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
             </div>
           )}
 
-          <div className={`divide-y ${dividerClass} my-auto`}>
+          <div className={`divide-y ${dividerClass}`}>
             {milestones.slice(0, 4).map((m: any, idx: number) => (
               <div key={idx} className="grid grid-cols-12 gap-2.5 py-2 items-baseline">
                 <div className="col-span-4">
@@ -2987,7 +2987,7 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
     // Style 4: NHÁNH HOA KỶ NIỆM (Botanical Ribbon)
     if (style === 'floral-ribbon') {
       return (
-        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
+        <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-start gap-3 relative z-10">
           {hasStoryHeader && (
             <div className="text-center pb-2">
               {storyTitle.trim().length > 0 && (
@@ -3023,7 +3023,7 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
 
     // Default Style 1: TRỤC DỌC ĐIỂM CHẤM (Vertical Dots - dùng accentColor chuẩn)
     return (
-      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-between relative z-10">
+      <div className="w-full h-full bg-transparent border-0 shadow-none rounded-2xl p-4 select-none flex flex-col justify-start gap-3 relative z-10">
         {hasStoryHeader && (
           <div className={`text-center pb-2 border-b ${dividerClass}`}>
             {storySubtitle.trim().length > 0 && (

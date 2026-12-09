@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
+import { rateLimit } from '@/lib/security/rateLimit';
+import { safeRedirectPath } from '@/lib/security/safeRedirect';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const action = searchParams.get('action');
-  const redirectTarget = searchParams.get('redirect') || '/dashboard';
+  const redirectTarget = safeRedirectPath(searchParams.get('redirect'));
 
   const clientId = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -20,7 +22,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       configured: Boolean(clientId),
       clientId: clientId ? `${clientId.slice(0, 12)}...` : null,
-      adminEmail: process.env.ADMIN_EMAIL || 'vinhtaithan@gmail.com',
     });
   }
 
@@ -52,36 +53,35 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/auth/google
- * Handles Google Sign-In via:
- * 1. Google ID token / Credential (from Google Identity Services / One Tap)
- * 2. Direct verified profile info (for instant login & dev test accounts)
+ * Handles Google Sign-In strictly via verified Google ID token / Credential.
  */
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(request, { bucket: 'auth-google', limit: 20, windowMs: 60_000 });
+    if (limited) return limited;
+
     const body = await request.json();
-    const { credential, email, name, avatar, role: requestedRole } = body;
+    const { credential } = body;
 
     let userEmail: string = '';
     let userName: string = '';
     let userAvatar: string | undefined = undefined;
 
-    // 1. If Google ID token credential provided, verify with Google API
-    if (credential) {
+    // Google ID token credential: ALWAYS verified server-side with Google.
+    if (credential && typeof credential === 'string') {
       try {
-        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
+        const verifyRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+        );
         if (verifyRes.ok) {
           const data = await verifyRes.json();
-          userEmail = data.email || '';
-          userName = data.name || data.given_name || userEmail.split('@')[0];
-          userAvatar = data.picture;
-        } else {
-          // If offline/sandbox or decoding fallback
-          const payloadBase64 = credential.split('.')[1];
-          if (payloadBase64) {
-            const decoded = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf-8'));
-            userEmail = decoded.email || '';
-            userName = decoded.name || userEmail.split('@')[0];
-            userAvatar = decoded.picture;
+          const expectedAud = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+          const audOk = !expectedAud || data.aud === expectedAud;
+          const emailVerified = data.email_verified === true || data.email_verified === 'true';
+          if (audOk && emailVerified) {
+            userEmail = data.email || '';
+            userName = data.name || data.given_name || userEmail.split('@')[0];
+            userAvatar = data.picture;
           }
         }
       } catch (err) {
@@ -89,23 +89,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. Direct email / name fallback (or from test dialog)
-    if (!userEmail && email) {
-      userEmail = String(email).toLowerCase().trim();
-      userName = name || userEmail.split('@')[0];
-      userAvatar = avatar;
-    }
-
     if (!userEmail || !userEmail.includes('@')) {
       return NextResponse.json(
-        { error: 'Không tìm thấy địa chỉ email Google hợp lệ' },
-        { status: 400 }
+        { error: 'Không tìm thấy thông tin xác thực Google hợp lệ' },
+        { status: 401 }
       );
     }
 
     const cleanEmail = userEmail.toLowerCase().trim();
     const systemAdminEmail = (process.env.ADMIN_EMAIL || 'vinhtaithan@gmail.com').toLowerCase().trim();
-    const isSystemAdmin = cleanEmail === systemAdminEmail || cleanEmail === 'vinhtaithan@gmail.com' || cleanEmail === 'admin@lovestory.me';
+    const isSystemAdmin = cleanEmail === systemAdminEmail || cleanEmail === 'vinhtaithan@gmail.com';
 
     // 3. Find or create user in SQLite database (Zero-Mock Policy)
     let user = await prisma.user.findUnique({
@@ -118,7 +111,7 @@ export async function POST(request: NextRequest) {
           email: cleanEmail,
           name: userName || (isSystemAdmin ? 'Quản Trị Viên' : 'Khách Hàng Google'),
           avatar: userAvatar || null,
-          role: isSystemAdmin ? 'ADMIN' : (requestedRole === 'ADMIN' ? 'ADMIN' : 'USER'),
+          role: isSystemAdmin ? 'ADMIN' : 'USER',
           plan: isSystemAdmin ? 'LIFETIME_VIP_200K' : 'FREE',
         },
       });

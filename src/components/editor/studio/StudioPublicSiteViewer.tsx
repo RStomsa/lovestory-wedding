@@ -2,11 +2,25 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { Volume2, VolumeX, Heart, Share2, Sparkles, Check, Phone, ArrowUp } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  Volume2,
+  VolumeX,
+  Share2,
+  Sparkles,
+  Check,
+  Phone,
+  ArrowUp,
+  RefreshCw,
+  LayoutGrid,
+  X,
+  Palette,
+} from 'lucide-react';
 import { CanvasConfig, CanvasElement, WeddingProfileData } from './studioTypes';
 import StudioFallingOverlay from './StudioFallingOverlay';
 import StudioWidgetRenderer from './StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
+import FreeBrandingBadge from '@/components/common/FreeBrandingBadge';
 import { resolveFontFamily, STUDIO_FONTS, loadCustomFontFile } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl, getImageFrameImgStyle } from '@/lib/studioUtils';
 import {
@@ -20,6 +34,12 @@ import {
   CanvasBackgroundLayer,
 } from '@/lib/studioElementRenderHelpers';
 
+interface DemoSwitcherProps {
+  currentSlug: string;
+  currentName?: string;
+  templates: Array<{ slug: string; name: string; tier?: string }>;
+}
+
 interface Props {
   canvas: CanvasConfig;
   elements: CanvasElement[];
@@ -29,6 +49,8 @@ interface Props {
   showEnvelope?: boolean;
   siteTitle?: string;
   slug?: string;
+  showBrandingBadge?: boolean;
+  demoSwitcher?: DemoSwitcherProps;
 }
 
 export default function StudioPublicSiteViewer({
@@ -40,12 +62,42 @@ export default function StudioPublicSiteViewer({
   showEnvelope = false,
   siteTitle,
   slug,
+  showBrandingBadge = true,
+  demoSwitcher,
 }: Props) {
+  const router = useRouter();
   const [isPlayingMusic, setIsPlayingMusic] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [scaleFactor, setScaleFactor] = useState(1);
   const [envelopeDismissed, setEnvelopeDismissed] = useState(!showEnvelope && !canvas.envelopeCover?.enabled);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const navigateToDemoTemplate = (targetSlug: string) => {
+    const params = new URLSearchParams();
+    if (typeof window !== 'undefined') {
+      const cur = new URLSearchParams(window.location.search);
+      for (const k of ['to', 'guest', 'khach', 'role']) {
+        const v = cur.get(k);
+        if (v) params.set(k, v);
+      }
+    }
+    params.set('template', targetSlug);
+    setSwitcherOpen(false);
+    router.push(`/chu-re-va-co-dau?${params.toString()}`);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleNextTemplate = () => {
+    if (!demoSwitcher || demoSwitcher.templates.length < 2) return;
+    const idx = demoSwitcher.templates.findIndex(
+      (t) => t.slug.toLowerCase() === demoSwitcher.currentSlug.toLowerCase()
+    );
+    const nextIdx = idx >= 0 ? (idx + 1) % demoSwitcher.templates.length : 0;
+    navigateToDemoTemplate(demoSwitcher.templates[nextIdx].slug);
+  };
 
   // Groom & Bride display names for envelope / SEO
   const groomName = weddingProfile?.groom?.shortName || weddingProfile?.groom?.fullName || 'Chú rể';
@@ -334,6 +386,115 @@ export default function StudioPublicSiteViewer({
         )}
       </div>
 
+      {/* 2.1. Demo / Template Switcher Floating Control */}
+      {demoSwitcher && demoSwitcher.templates.length > 1 && (
+        <div className="fixed bottom-6 left-4 z-50 flex flex-col items-start gap-2 max-w-[calc(100vw-5.5rem)]">
+          {switcherOpen && (
+            <div className="w-72 sm:w-80 rounded-2xl bg-stone-900/95 backdrop-blur-md border border-stone-700/80 text-stone-100 shadow-2xl overflow-hidden">
+              <div className="px-3.5 py-2.5 border-b border-stone-800 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase tracking-wider text-rose-400 font-bold block">
+                    Xem Thử Các Mẫu Thiệp ({demoSwitcher.templates.length})
+                  </span>
+                  {demoSwitcher.currentName && (
+                    <span className="text-xs font-semibold text-white truncate block">
+                      Đang xem: {demoSwitcher.currentName}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSwitcherOpen(false)}
+                  className="p-1 rounded-lg text-stone-400 hover:text-white hover:bg-stone-800 cursor-pointer"
+                  aria-label="Đóng danh sách mẫu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="max-h-64 overflow-y-auto p-1.5 space-y-1">
+                {demoSwitcher.templates.map((tpl) => {
+                  const isCurrent =
+                    tpl.slug.toLowerCase() === demoSwitcher.currentSlug.toLowerCase();
+                  return (
+                    <button
+                      key={tpl.slug}
+                      type="button"
+                      onClick={() => navigateToDemoTemplate(tpl.slug)}
+                      className={`w-full px-3 py-2 rounded-xl text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        isCurrent
+                          ? 'bg-rose-600 text-white font-semibold'
+                          : 'text-stone-200 hover:bg-stone-800'
+                      }`}
+                    >
+                      <span className="truncate">{tpl.name}</span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {tpl.tier && (
+                          <span
+                            className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
+                              isCurrent
+                                ? 'bg-white/20 text-white'
+                                : tpl.tier === 'PREMIUM' || tpl.tier === 'VIP'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-stone-800 text-stone-400'
+                            }`}
+                          >
+                            {tpl.tier}
+                          </span>
+                        )}
+                        {isCurrent && <Check className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="p-2 border-t border-stone-800 grid grid-cols-2 gap-1.5 text-[11px] font-semibold">
+                <Link
+                  href={`/editor/studio?template=${encodeURIComponent(demoSwitcher.currentSlug)}`}
+                  className="py-2 px-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-center flex items-center justify-center gap-1"
+                >
+                  <Palette className="w-3.5 h-3.5" />
+                  <span>Dùng mẫu này</span>
+                </Link>
+                <Link
+                  href="/templates"
+                  className="py-2 px-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-center"
+                >
+                  Kho mẫu
+                </Link>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleNextTemplate}
+              className="h-10 px-3.5 rounded-full bg-white/95 dark:bg-stone-900/95 backdrop-blur-md shadow-xl border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white text-xs font-bold flex items-center gap-1.5 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              title="Chuyển sang mẫu thiệp khác"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-rose-600" />
+              <span>Đổi mẫu khác</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSwitcherOpen((prev) => !prev)}
+              className={`h-10 px-3 rounded-full backdrop-blur-md shadow-xl border text-xs font-semibold flex items-center gap-1.5 hover:scale-105 active:scale-95 transition-all cursor-pointer ${
+                switcherOpen
+                  ? 'bg-rose-600 text-white border-rose-500'
+                  : 'bg-stone-900/90 text-stone-100 border-stone-700'
+              }`}
+              title="Mở danh sách chọn mẫu thiệp"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Chọn mẫu ({demoSwitcher.templates.length})</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3. Main Scaled Canvas Presentation */}
       <div
         className="relative shadow-2xl my-0 sm:my-8 origin-top transition-transform"
@@ -360,22 +521,8 @@ export default function StudioPublicSiteViewer({
         {elements.map((el) => renderElement(el))}
       </div>
 
-      {/* 4. Elegant LoveStory Footer Branding */}
-      <footer className="w-full py-8 text-center text-xs text-stone-400 font-sans z-20 flex flex-col items-center gap-1.5 border-t border-stone-900 bg-stone-950">
-        <div className="flex items-center gap-1.5 text-stone-300 font-serif font-bold text-sm">
-          <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
-          <span>LoveStory Wedding</span>
-        </div>
-        <p className="text-[11px] text-stone-500">
-          Trân trọng gửi trao khoảnh khắc hạnh phúc trọn đời.
-        </p>
-        <Link
-          href="/"
-          className="text-[10px] text-rose-400 hover:text-rose-300 hover:underline pt-1 transition-colors"
-        >
-          Tạo thiệp cưới online miễn phí tại lovestory.vn
-        </Link>
-      </footer>
+      {/* 4. Free-plan LoveStory Branding Badge */}
+      {showBrandingBadge && <FreeBrandingBadge slug={slug || 'demo'} dark />}
     </div>
   );
 }

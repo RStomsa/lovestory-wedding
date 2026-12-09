@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
-import { PAYMENT_CONFIG } from '@/lib/payments/config';
+import { PAYMENT_CONFIG, getAddonByType } from '@/lib/payments/config';
+import { validateDiscountCode } from '@/lib/payments/coupons';
+import { rateLimit } from '@/lib/security/rateLimit';
 import { generateVietQRUrl } from '@/lib/utils';
 import crypto from 'crypto';
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(request, { bucket: 'create-order', limit: 15, windowMs: 10 * 60_000 });
+    if (limited) return limited;
+
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { error: 'Vui lòng đăng nhập để tiến hành nâng cấp gói hoặc mua template' },
+        { error: 'Vui lòng đăng nhập để tiến hành nâng cấp gói hoặc mua dịch vụ' },
         { status: 401 }
       );
     }
@@ -23,28 +28,62 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { type, targetItemId } = body;
+    const { type, targetItemId, couponCode } = body;
 
-    let amount = 0;
+    let originalAmount = 0;
     let codePrefix = 'LS';
+    let resolvedTargetItemId: string | null =
+      typeof targetItemId === 'string' && targetItemId.trim() ? targetItemId.trim() : null;
 
     if (type === 'PLAN_LIFETIME_VIP_200K') {
-      amount = PAYMENT_CONFIG.prices.LIFETIME_VIP_200K;
+      originalAmount = PAYMENT_CONFIG.prices.LIFETIME_VIP_200K;
       codePrefix = 'LS200';
     } else if (type === 'PLAN_ANNUAL_50K') {
-      amount = PAYMENT_CONFIG.prices.ANNUAL_50K;
+      originalAmount = PAYMENT_CONFIG.prices.ANNUAL_50K;
       codePrefix = 'LS50';
     } else if (type === 'SINGLE_TEMPLATE_VIP') {
-      if (!targetItemId) {
+      if (!resolvedTargetItemId) {
         return NextResponse.json({ error: 'Thiếu thông tin template cần mua' }, { status: 400 });
       }
       const tpl = await prisma.template.findUnique({
-        where: { id: targetItemId },
+        where: { id: resolvedTargetItemId },
       });
-      amount = tpl?.price || PAYMENT_CONFIG.prices.DEFAULT_TEMPLATE_VIP;
+      originalAmount = tpl?.price || PAYMENT_CONFIG.prices.DEFAULT_TEMPLATE_VIP;
       codePrefix = 'LSTP';
     } else {
-      return NextResponse.json({ error: 'Loại gói không hợp lệ' }, { status: 400 });
+      const addon = typeof type === 'string' ? getAddonByType(type) : undefined;
+      if (!addon) {
+        return NextResponse.json({ error: 'Loại gói hoặc dịch vụ không hợp lệ' }, { status: 400 });
+      }
+      originalAmount = addon.price;
+      codePrefix = 'LSAD';
+    }
+
+    let finalAmount = originalAmount;
+    let discountAmount = 0;
+    let couponId: string | null = null;
+
+    if (typeof couponCode === 'string' && couponCode.trim().length > 0) {
+      const validation = await validateDiscountCode({
+        code: couponCode,
+        orderType: type,
+        baseAmount: originalAmount,
+        userId: user.id,
+      });
+      if (!validation.valid) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
+      finalAmount = validation.finalAmount;
+      discountAmount = validation.discountAmount;
+      if (validation.kind === 'COUPON') {
+        couponId = validation.couponId;
+      } else if (
+        validation.kind === 'REFERRAL' &&
+        type !== 'SINGLE_TEMPLATE_VIP' &&
+        !resolvedTargetItemId
+      ) {
+        resolvedTargetItemId = `REF:${validation.referrerId}`;
+      }
     }
 
     // Generate unique transfer code (8 hex chars = 4.29B combinations, bank-description safe)
@@ -57,8 +96,11 @@ export async function POST(request: NextRequest) {
         userId: user.id,
         code: orderCode,
         type,
-        targetItemId: targetItemId || null,
-        amount,
+        targetItemId: resolvedTargetItemId,
+        amount: finalAmount,
+        originalAmount: discountAmount > 0 ? originalAmount : null,
+        discountAmount,
+        couponId,
         status: 'PENDING',
         paymentMethod: 'VIETQR_SEPAY',
       },
@@ -70,7 +112,7 @@ export async function POST(request: NextRequest) {
       PAYMENT_CONFIG.bankAccount,
       PAYMENT_CONFIG.bankName,
       orderCode,
-      amount
+      finalAmount
     );
 
     return NextResponse.json({
@@ -79,6 +121,8 @@ export async function POST(request: NextRequest) {
         id: order.id,
         code: order.code,
         amount: order.amount,
+        originalAmount: order.originalAmount ?? order.amount,
+        discountAmount: order.discountAmount,
         type: order.type,
         targetItemId: order.targetItemId,
         status: order.status,

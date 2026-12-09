@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoveStory Studio</title>
+  <title>LoveStory Studio Desktop</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -19,19 +19,19 @@
       user-select: none;
     }
     .card {
-      background: rgba(24, 24, 27, 0.85);
+      background: rgba(24, 24, 27, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 16px;
-      padding: 32px 48px;
+      padding: 36px 48px;
       text-align: center;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
-      backdrop-filter: blur(12px);
+      max-width: 460px;
     }
     .ring {
-      width: 54px;
-      height: 54px;
+      width: 52px;
+      height: 52px;
       border: 4px solid #27272a;
-      border-top-color: #ec4899;
+      border-top-color: #e11d48;
       border-right-color: #a855f7;
       border-radius: 50%;
       animation: spin 0.9s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite;
@@ -43,35 +43,50 @@
     .status {
       display: inline-block;
       margin-top: 16px;
-      padding: 4px 12px;
-      background: rgba(236, 72, 153, 0.15);
-      color: #f472b6;
+      padding: 5px 14px;
+      background: rgba(225, 29, 72, 0.15);
+      color: #fb7185;
       border-radius: 9999px;
       font-size: 11px;
       font-weight: 600;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
     }
   </style>
   <script>
-    const targetUrl = "http://localhost:3000/admin/studio";
-    function checkAndRedirect() {
-      fetch(targetUrl, { mode: 'no-cors' })
-        .then(() => {
+    let targetUrl = "http://localhost:3000/admin/studio";
+    async function pollStudio() {
+      const statusEl = document.getElementById("status-text");
+      try {
+        if (window.__TAURI__ && window.__TAURI__.core) {
+          const info = await window.__TAURI__.core.invoke("get_studio_status");
+          if (info && info.target_url) targetUrl = info.target_url;
+          if (info && info.started_by_app && !info.server_ready && statusEl) {
+            statusEl.textContent = "Đang tự động khởi chạy máy chủ LoveStory...";
+          }
+          if (info && info.server_ready) {
+            if (statusEl) statusEl.textContent = "Đang mở LoveStory Studio...";
+            window.location.replace(targetUrl);
+            return;
+          }
+        } else {
+          await fetch(targetUrl, { mode: "no-cors" });
           window.location.replace(targetUrl);
-        })
-        .catch(() => {
-          setTimeout(checkAndRedirect, 800);
-        });
+          return;
+        }
+      } catch (_) {}
+      setTimeout(pollStudio, 600);
     }
-    setTimeout(checkAndRedirect, 300);
+    window.addEventListener("DOMContentLoaded", () => {
+      setTimeout(pollStudio, 200);
+    });
   </script>
 </head>
 <body>
   <div class="card">
     <div class="ring"></div>
     <h1>LoveStory Studio</h1>
-    <p>Đang kết nối không gian thiết kế thiệp cưới chuyên nghiệp...</p>
-    <div class="status">⚡ REALTIME STUDIO DESKTOP</div>
+    <p>Không gian thiết kế thiệp cưới &amp; đồng bộ realtime đa nền tảng</p>
+    <div id="status-text" class="status">Đang kết nối máy chủ Studio...</div>
   </div>
 </body>
 </html>
