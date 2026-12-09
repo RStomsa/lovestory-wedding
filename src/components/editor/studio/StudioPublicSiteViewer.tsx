@@ -20,6 +20,8 @@ import { CanvasConfig, CanvasElement, WeddingProfileData } from './studioTypes';
 import StudioFallingOverlay from './StudioFallingOverlay';
 import StudioWidgetRenderer from './StudioWidgetRenderer';
 import EnvelopeOpeningEffect from '@/components/common/EnvelopeOpeningEffect';
+import CurtainOpeningEffect from '@/components/common/CurtainOpeningEffect';
+import ExtraOpeningEffects from '@/components/common/ExtraOpeningEffects';
 import FreeBrandingBadge from '@/components/common/FreeBrandingBadge';
 import { resolveFontFamily, STUDIO_FONTS, loadCustomFontFile } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl, getImageFrameImgStyle } from '@/lib/studioUtils';
@@ -337,17 +339,36 @@ export default function StudioPublicSiteViewer({
 
   return (
     <div className="min-h-screen bg-stone-950 flex flex-col items-center justify-start relative overflow-x-hidden selection:bg-rose-500 selection:text-white">
-      {/* 1. Envelope opening ceremony for guests */}
-      {!envelopeDismissed && (
-        <EnvelopeOpeningEffect
-          guestName={guestName}
-          groomName={groomName}
-          brideName={brideName}
-          coverId={canvas.envelopeCover?.coverId || 'default'}
-          autoOpen={canvas.envelopeCover?.autoOpen ?? false}
-          onOpen={() => setEnvelopeDismissed(true)}
-        />
-      )}
+      {/* 1. Envelope / Curtain / Paper opening ceremony for guests */}
+      {!envelopeDismissed &&
+        (canvas.envelopeCover?.effectType === 'curtain' ? (
+          <CurtainOpeningEffect
+            color={canvas.envelopeCover?.curtainColor || 'red'}
+            guestName={guestName}
+            subtitle={`${groomName} & ${brideName}`}
+            onOpen={() => setEnvelopeDismissed(true)}
+          />
+        ) : canvas.envelopeCover?.effectType === 'paper_fold' ||
+          canvas.envelopeCover?.effectType === 'doors' ||
+          canvas.envelopeCover?.effectType === 'fade' ||
+          canvas.envelopeCover?.effectType === 'book' ? (
+          <ExtraOpeningEffects
+            effectType={canvas.envelopeCover.effectType}
+            guestName={guestName}
+            groomName={groomName}
+            brideName={brideName}
+            onOpen={() => setEnvelopeDismissed(true)}
+          />
+        ) : (
+          <EnvelopeOpeningEffect
+            guestName={guestName}
+            groomName={groomName}
+            brideName={brideName}
+            coverId={canvas.envelopeCover?.coverId || 'default'}
+            autoOpen={canvas.envelopeCover?.autoOpen ?? false}
+            onOpen={() => setEnvelopeDismissed(true)}
+          />
+        ))}
 
       {/* 1.1. Personalized Guest Welcoming Pill */}
       {guestName && (

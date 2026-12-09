@@ -8,7 +8,7 @@ import ExtraOpeningEffects from '@/components/common/ExtraOpeningEffects';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 
 interface OpeningEffectLivePreviewProps {
-  effectType?: 'envelope' | 'curtain' | 'doors' | 'fade' | 'book';
+  effectType?: 'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book';
   coverId?: string;
   curtainColor?: 'red' | 'blue' | 'pink';
   groomName?: string;
@@ -19,9 +19,10 @@ interface OpeningEffectLivePreviewProps {
   compact?: boolean;
 }
 
-const EFFECT_LABELS: Record<'envelope' | 'curtain' | 'doors' | 'fade' | 'book', string> = {
+const EFFECT_LABELS: Record<'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book', string> = {
   envelope: 'Phong bì 3D',
   curtain: 'Rèm mở',
+  paper_fold: 'Mở thiệp giấy',
   doors: 'Cửa đôi Hỷ',
   fade: 'Màn sương tan',
   book: 'Lật trang',
@@ -122,7 +123,10 @@ export default function OpeningEffectLivePreview({
             subtitle={`${groomName} & ${brideName}`}
             onOpen={() => setHasOpened(true)}
           />
-        ) : effectType === 'doors' || effectType === 'fade' || effectType === 'book' ? (
+        ) : effectType === 'paper_fold' ||
+          effectType === 'doors' ||
+          effectType === 'fade' ||
+          effectType === 'book' ? (
           <ExtraOpeningEffects
             key={`live-extra-${effectType}-${playVersion}`}
             contained

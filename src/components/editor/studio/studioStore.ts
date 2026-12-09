@@ -40,6 +40,15 @@ interface StudioState {
       backgroundOverlayColor?: string;
     } | null
   ) => void;
+  setCanvasBackgroundPattern: (
+    updates: {
+      backgroundPatternImage?: string;
+      backgroundPatternMode?: 'scatter' | 'repeat';
+      backgroundPatternOpacity?: number;
+      backgroundPatternScale?: number;
+      backgroundPatternSeed?: number;
+    } | null
+  ) => void;
   promoteImageToCardBackground: (
     elementId: string,
     options?: { removeOriginal?: boolean; mode?: CanvasConfig['backgroundImageMode'] }
@@ -49,7 +58,7 @@ interface StudioState {
   setCanvasCoverImage: (coverImage: string) => void;
   templateBaselineTexts: Record<string, string>;
   setFallingEffect: (effect: FallingEffectConfig) => void;
-  setEnvelopeCover: (cover: { enabled: boolean; effectType?: 'envelope' | 'curtain' | 'doors' | 'fade' | 'book'; curtainColor?: 'red' | 'blue' | 'pink'; coverId: string; rememberOpened?: boolean; autoOpen?: boolean }) => void;
+  setEnvelopeCover: (cover: { enabled: boolean; effectType?: 'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book'; curtainColor?: 'red' | 'blue' | 'pink'; coverId: string; rememberOpened?: boolean; autoOpen?: boolean }) => void;
   
   // Push-Down & Spacing Engine
   autoPushDown: boolean;
@@ -1059,6 +1068,30 @@ export const useStudioStore = create<StudioState>((set, get) => ({
             backgroundImageScale: undefined,
             backgroundOverlayOpacity: undefined,
             backgroundOverlayColor: undefined,
+          },
+          hasUnsavedChanges: true,
+        };
+      }
+      return {
+        canvas: {
+          ...state.canvas,
+          ...updates,
+        },
+        hasUnsavedChanges: true,
+      };
+    }),
+
+  setCanvasBackgroundPattern: (updates) =>
+    set((state) => {
+      if (updates === null || updates.backgroundPatternImage === '') {
+        return {
+          canvas: {
+            ...state.canvas,
+            backgroundPatternImage: undefined,
+            backgroundPatternMode: undefined,
+            backgroundPatternOpacity: undefined,
+            backgroundPatternScale: undefined,
+            backgroundPatternSeed: undefined,
           },
           hasUnsavedChanges: true,
         };

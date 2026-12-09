@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Sparkles } from 'lucide-react';
+import { X, Sparkles, Heart } from 'lucide-react';
 
 interface ExtraOpeningEffectsProps {
-  effectType: 'doors' | 'fade' | 'book';
+  effectType: 'doors' | 'fade' | 'book' | 'paper_fold';
   groomName?: string;
   brideName?: string;
   guestName?: string;
@@ -162,6 +162,129 @@ export default function ExtraOpeningEffects({
                   Chạm để lật mở trang thiệp
                 </span>
               </motion.div>
+            </div>
+          )}
+
+          {effectType === 'paper_fold' && (
+            <div
+              className="absolute inset-0 bg-stone-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+              style={{ perspective: '1600px' }}
+            >
+              <div
+                className={`relative w-full ${
+                  contained
+                    ? 'max-w-[235px] h-[225px] sm:max-w-[260px] sm:h-[250px]'
+                    : 'max-w-[335px] sm:max-w-[385px] aspect-[3/4]'
+                } rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.45)] overflow-visible flex items-center justify-center`}
+                style={{ transformStyle: 'preserve-3d' }}
+              >
+                {/* Inner Paper Card Sheet Revealed as the Two Flaps Unfold */}
+                <div
+                  className="absolute inset-0 rounded-2xl border border-amber-900/20 overflow-hidden flex flex-col items-center justify-center text-center p-5"
+                  style={{
+                    backgroundColor: '#FAF5EC',
+                    backgroundImage: 'url("/assets/backgrounds/curated/giay-my-thuat-kem-soi.jpg")',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }}
+                >
+                  <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-amber-700/25" />
+                  <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-amber-900/10" />
+                  <span className="text-[9.5px] uppercase tracking-[0.28em] text-amber-800/75 font-semibold">
+                    Trân Trọng Kính Mời
+                  </span>
+                  <h2
+                    className={`font-serif ${
+                      contained ? 'text-lg sm:text-xl mt-1' : 'text-2xl sm:text-3xl mt-2'
+                    } font-bold text-stone-800 leading-snug`}
+                  >
+                    {groomName} &amp; {brideName}
+                  </h2>
+                  {guestName && (
+                    <p className="mt-2 text-[11px] text-rose-700 font-serif italic">
+                      Kính gửi: <strong className="font-sans font-bold">{guestName}</strong>
+                    </p>
+                  )}
+                </div>
+
+                {/* Left Cotton Paper Fold Wing */}
+                <motion.div
+                  initial={{ rotateY: 0, opacity: 1 }}
+                  exit={{ rotateY: -118, opacity: 0.12 }}
+                  transition={{ duration: 1.0, ease: [0.645, 0.045, 0.355, 1] }}
+                  style={{
+                    transformOrigin: 'left center',
+                    backgroundColor: '#FAF4E8',
+                    backgroundImage: 'url("/assets/backgrounds/curated/giay-my-thuat-kem-soi.jpg")',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'left center',
+                  }}
+                  className="absolute left-0 inset-y-0 w-1/2 rounded-l-2xl border-r border-amber-900/20 shadow-[inset_-10px_0_18px_rgba(120,90,60,0.12)] overflow-hidden"
+                >
+                  <div className="pointer-events-none absolute inset-2 border-y border-l border-amber-700/25 rounded-l-xl" />
+                  <div className="pointer-events-none absolute bottom-3 left-3 text-[9px] font-serif italic text-amber-900/45 tracking-widest">
+                    Wedding
+                  </div>
+                </motion.div>
+
+                {/* Right Cotton Paper Fold Wing */}
+                <motion.div
+                  initial={{ rotateY: 0, opacity: 1 }}
+                  exit={{ rotateY: 118, opacity: 0.12 }}
+                  transition={{ duration: 1.0, ease: [0.645, 0.045, 0.355, 1] }}
+                  style={{
+                    transformOrigin: 'right center',
+                    backgroundColor: '#FAF4E8',
+                    backgroundImage: 'url("/assets/backgrounds/curated/giay-my-thuat-kem-soi.jpg")',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'right center',
+                  }}
+                  className="absolute right-0 inset-y-0 w-1/2 rounded-r-2xl border-l border-amber-900/20 shadow-[inset_10px_0_18px_rgba(120,90,60,0.12)] overflow-hidden"
+                >
+                  <div className="pointer-events-none absolute inset-2 border-y border-r border-amber-700/25 rounded-r-xl" />
+                  <div className="pointer-events-none absolute bottom-3 right-3 text-[9px] font-serif italic text-amber-900/45 tracking-widest">
+                    Invitation
+                  </div>
+                </motion.div>
+
+                {/* Silk Belly Band & Embossed Gold Wax Seal */}
+                <motion.div
+                  initial={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 1.12, opacity: 0 }}
+                  transition={{ duration: 0.35 }}
+                  className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center"
+                >
+                  {/* Champagne Silk Ribbon Band */}
+                  <div
+                    className={`w-full ${
+                      contained ? 'h-6' : 'h-8'
+                    } bg-gradient-to-r from-[#D8B4A0]/85 via-[#EFE0D5]/95 to-[#D8B4A0]/85 border-y border-amber-800/20 shadow-sm flex items-center justify-between px-4`}
+                  >
+                    <span className="text-[8px] uppercase tracking-[0.25em] text-amber-950/60 font-semibold">
+                      Save The Date
+                    </span>
+                    <span className="text-[8px] uppercase tracking-[0.25em] text-amber-950/60 font-semibold">
+                      LoveStory
+                    </span>
+                  </div>
+
+                  {/* Gold Wax Seal Medallion */}
+                  <div
+                    className={`${
+                      contained ? '-mt-9 w-12 h-12' : '-mt-11 w-16 h-16'
+                    } rounded-full bg-gradient-to-br from-[#E2BA64] via-[#C3943E] to-[#916A24] border-2 border-[#FFF1C7] shadow-[0_8px_22px_rgba(0,0,0,0.35)] flex flex-col items-center justify-center text-white`}
+                  >
+                    <Heart className={`${contained ? 'w-4 h-4' : 'w-5 h-5'} fill-white/95 text-white`} />
+                    <span className="text-[7px] font-serif font-bold tracking-widest mt-0.5 text-white/95">
+                      LOVE
+                    </span>
+                  </div>
+
+                  <span className="mt-2.5 px-3.5 py-1 rounded-full bg-stone-900/85 text-amber-100 text-[10.5px] font-semibold border border-amber-300/35 shadow-md">
+                    Chạm để mở thiệp giấy
+                  </span>
+                </motion.div>
+              </div>
             </div>
           )}
         </motion.div>

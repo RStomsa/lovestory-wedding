@@ -249,7 +249,8 @@ export default function StudioLivePreviewPage() {
             onOpen={() => setEnvelopeDismissed(true)}
             onClose={() => router.push('/editor/studio')}
           />
-        ) : canvas.envelopeCover?.effectType === 'doors' ||
+        ) : canvas.envelopeCover?.effectType === 'paper_fold' ||
+          canvas.envelopeCover?.effectType === 'doors' ||
           canvas.envelopeCover?.effectType === 'fade' ||
           canvas.envelopeCover?.effectType === 'book' ? (
           <ExtraOpeningEffects

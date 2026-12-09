@@ -4007,6 +4007,7 @@ export default function StudioMobileBottomSheet() {
                         {[
                           { id: 'envelope', label: 'Phong bì 3D' },
                           { id: 'curtain', label: 'Rèm mở' },
+                          { id: 'paper_fold', label: 'Thiệp giấy' },
                           { id: 'doors', label: 'Cửa đôi Hỷ' },
                           { id: 'fade', label: 'Màn sương tan' },
                           { id: 'book', label: 'Lật trang' },
@@ -4020,7 +4021,7 @@ export default function StudioMobileBottomSheet() {
                                 setEnvelopeCover({
                                   ...canvas.envelopeCover,
                                   enabled: true,
-                                  effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
+                                  effectType: opt.id as 'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book',
                                   coverId: canvas.envelopeCover?.coverId || 'default',
                                 })
                               }
@@ -4171,6 +4172,7 @@ export default function StudioMobileBottomSheet() {
                         {[
                           { id: 'envelope', label: 'Phong bì 3D' },
                           { id: 'curtain', label: 'Rèm mở' },
+                          { id: 'paper_fold', label: 'Thiệp giấy' },
                           { id: 'doors', label: 'Cửa đôi Hỷ' },
                           { id: 'fade', label: 'Màn sương tan' },
                           { id: 'book', label: 'Lật trang' },
@@ -4184,7 +4186,7 @@ export default function StudioMobileBottomSheet() {
                                 setEnvelopeCover({
                                   ...canvas.envelopeCover,
                                   enabled: true,
-                                  effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
+                                  effectType: opt.id as 'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book',
                                   coverId: canvas.envelopeCover?.coverId || 'default',
                                 })
                               }

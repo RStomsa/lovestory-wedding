@@ -562,7 +562,8 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
                     }}
                     onClose={onClose}
                   />
-                ) : canvas.envelopeCover?.effectType === 'doors' ||
+                ) : canvas.envelopeCover?.effectType === 'paper_fold' ||
+                  canvas.envelopeCover?.effectType === 'doors' ||
                   canvas.envelopeCover?.effectType === 'fade' ||
                   canvas.envelopeCover?.effectType === 'book' ? (
                   <ExtraOpeningEffects

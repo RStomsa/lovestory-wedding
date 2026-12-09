@@ -172,7 +172,7 @@ export interface FallingEffectConfig {
 
 export interface EnvelopeCoverConfig {
   enabled: boolean;
-  effectType?: 'envelope' | 'curtain' | 'doors' | 'fade' | 'book';
+  effectType?: 'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book';
   curtainColor?: 'red' | 'blue' | 'pink';
   coverId: string; // 'default' | 'pink_clouds' | 'green_envelope' | 'white_envelope' | 'rose_garden' | 'red_garden' | 'pastel_garden' | 'blue_garden'
   coverName?: string;
@@ -225,6 +225,11 @@ export interface CanvasConfig {
   backgroundImageOpacity?: number; // 0..100, default 100
   backgroundImageSeed?: number;
   backgroundImageScale?: number; // 50..180, default 100
+  backgroundPatternImage?: string;
+  backgroundPatternMode?: 'scatter' | 'repeat';
+  backgroundPatternOpacity?: number; // 5..100, default 26
+  backgroundPatternScale?: number; // 50..170, default 100
+  backgroundPatternSeed?: number;
   backgroundOverlayOpacity?: number; // 0..85, default 0
   backgroundOverlayColor?: string;
   title: string;

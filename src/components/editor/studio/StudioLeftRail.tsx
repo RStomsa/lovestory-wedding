@@ -2607,6 +2607,7 @@ export default function StudioLeftRail() {
                     {[
                       { id: 'envelope', label: 'Phong bì 3D' },
                       { id: 'curtain', label: 'Rèm mở' },
+                      { id: 'paper_fold', label: 'Thiệp giấy' },
                       { id: 'doors', label: 'Cửa đôi Hỷ' },
                       { id: 'fade', label: 'Màn sương tan' },
                       { id: 'book', label: 'Lật trang' },
@@ -2620,7 +2621,7 @@ export default function StudioLeftRail() {
                             setEnvelopeCover({
                               ...canvas.envelopeCover,
                               enabled: true,
-                              effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
+                              effectType: opt.id as 'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book',
                               coverId: canvas.envelopeCover?.coverId || 'default',
                             })
                           }
@@ -2951,10 +2952,11 @@ export default function StudioLeftRail() {
                 <h4 className="text-xs font-bold text-stone-700 dark:text-stone-300 mb-2.5 flex items-center gap-1.5">
                   <span>✨</span> Kiểu hiệu ứng mở thiệp
                 </h4>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {[
                     { id: 'envelope', label: 'Phong bì 3D' },
                     { id: 'curtain', label: 'Rèm mở' },
+                    { id: 'paper_fold', label: 'Thiệp giấy' },
                     { id: 'doors', label: 'Cửa đôi Hỷ' },
                     { id: 'fade', label: 'Màn sương tan' },
                     { id: 'book', label: 'Lật trang' },
@@ -2968,7 +2970,7 @@ export default function StudioLeftRail() {
                           setEnvelopeCover({
                             ...canvas.envelopeCover,
                             enabled: true,
-                            effectType: opt.id as 'envelope' | 'curtain' | 'doors' | 'fade' | 'book',
+                            effectType: opt.id as 'envelope' | 'curtain' | 'paper_fold' | 'doors' | 'fade' | 'book',
                             coverId: canvas.envelopeCover?.coverId || 'default',
                           })
                         }

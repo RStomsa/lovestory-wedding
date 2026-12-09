@@ -12,6 +12,7 @@ import {
   X,
   Sparkles,
   Shuffle,
+  Flower2,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import {
@@ -56,9 +57,19 @@ function DiagonalColorSwatchIcon({ className = 'w-4 h-4' }: { className?: string
 export default function StudioBackgroundPicker({
   variant = 'mobile',
 }: StudioBackgroundPickerProps) {
-  const { canvas, elements, setCanvasBackground, setCanvasBackgroundImage } = useStudioStore();
-  const [subTab, setSubTab] = useState<'color' | 'image'>(() =>
-    canvas.backgroundImage ? 'image' : 'color'
+  const {
+    canvas,
+    elements,
+    setCanvasBackground,
+    setCanvasBackgroundImage,
+    setCanvasBackgroundPattern,
+  } = useStudioStore();
+  const [subTab, setSubTab] = useState<'color' | 'image' | 'pattern'>(() =>
+    canvas.backgroundPatternImage && !canvas.backgroundImage
+      ? 'pattern'
+      : canvas.backgroundImage
+      ? 'image'
+      : 'color'
   );
   const [isUploading, setIsUploading] = useState(false);
   const [myUploadedBgs, setMyUploadedBgs] = useState<string[]>(() => {
@@ -205,32 +216,49 @@ export default function StudioBackgroundPicker({
 
   return (
     <div className="space-y-3.5 select-none">
-      {/* 2-Tab Segmented Pill Switcher: Màu nền | Hình nền */}
-      <div className="p-1 rounded-full bg-stone-100 dark:bg-stone-800 grid grid-cols-2 gap-1">
+      {/* 3-Tab Segmented Pill Switcher: Màu nền | Hình nền | Hoa văn */}
+      <div className="p-1 rounded-full bg-stone-100 dark:bg-stone-800 grid grid-cols-3 gap-1">
         <button
           type="button"
           onClick={() => setSubTab('color')}
-          className={`py-2 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`py-2 px-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             subTab === 'color'
               ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
               : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
           }`}
         >
-          <DiagonalColorSwatchIcon className="w-4 h-4" />
+          <DiagonalColorSwatchIcon className="w-3.5 h-3.5" />
           <span>Màu nền</span>
         </button>
 
         <button
           type="button"
           onClick={() => setSubTab('image')}
-          className={`py-2 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`py-2 px-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             subTab === 'image'
               ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
               : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
           }`}
         >
-          <ImageIcon className="w-4 h-4" />
+          <ImageIcon className="w-3.5 h-3.5" />
           <span>Hình nền</span>
+          {hasActiveBgImage && <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSubTab('pattern')}
+          className={`py-2 px-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+            subTab === 'pattern'
+              ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+          }`}
+        >
+          <Flower2 className="w-3.5 h-3.5" />
+          <span>Hoa văn</span>
+          {Boolean(canvas.backgroundPatternImage) && (
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+          )}
         </button>
       </div>
 
@@ -369,7 +397,7 @@ export default function StudioBackgroundPicker({
             )}
           </div>
         </div>
-      ) : (
+      ) : subTab === 'image' ? (
         /* =====================================================================
             TAB 2: HÌNH NỀN (CHỌN ẢNH CỦA TÔI + HÌNH NỀN CÓ SẴN)
         ===================================================================== */
@@ -421,20 +449,6 @@ export default function StudioBackgroundPicker({
               </div>
             )}
           </div>
-
-          <BackgroundGraphicMotifPicker
-            currentSrc={canvas.backgroundImage}
-            onSelectMotif={({ src }) => {
-              const currentOpacity = canvas.backgroundImageOpacity ?? 100;
-              setCanvasBackgroundImage({
-                backgroundImage: src,
-                backgroundImageMode:
-                  canvas.backgroundImageMode === 'repeat' ? 'repeat' : 'scatter',
-                backgroundImageOpacity: currentOpacity >= 85 ? 26 : currentOpacity,
-              });
-              setShowImageTuning(true);
-            }}
-          />
 
           {/* Optional Fine-Tuning Bar when a background image is active */}
           {hasActiveBgImage && showImageTuning && (
@@ -749,6 +763,120 @@ export default function StudioBackgroundPicker({
                   <CanvasBackgroundImageControls />
                 </div>
               )}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* =====================================================================
+            TAB 3: HOA VĂN PHỦ LÊN NỀN (GIỮ NGUYÊN MÀU NỀN / ẢNH NỀN BÊN DƯỚI)
+        ===================================================================== */
+        <div className="space-y-3.5">
+          <div className="p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-[11px] text-rose-800 dark:text-rose-200 flex items-start justify-between gap-2">
+            <span>
+              Hoa văn được phủ tách biệt lên trên, <strong>giữ nguyên</strong> màu nền, gradient hoặc giấy cưới bạn đã chọn.
+            </span>
+            {canvas.backgroundPatternImage && (
+              <button
+                type="button"
+                onClick={() => setCanvasBackgroundPattern(null)}
+                className="text-rose-600 dark:text-rose-300 font-bold hover:underline shrink-0 flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Gỡ</span>
+              </button>
+            )}
+          </div>
+
+          <BackgroundGraphicMotifPicker
+            currentSrc={canvas.backgroundPatternImage}
+            onSelectMotif={({ src }) => {
+              setCanvasBackgroundPattern({
+                backgroundPatternImage: src,
+                backgroundPatternMode: canvas.backgroundPatternMode || 'scatter',
+                backgroundPatternOpacity: canvas.backgroundPatternOpacity ?? 26,
+                backgroundPatternScale: canvas.backgroundPatternScale ?? 100,
+              });
+            }}
+          />
+
+          {canvas.backgroundPatternImage && (
+            <div className="p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 space-y-2.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { value: 'scatter' as const, label: 'Rải hoa lật xoay' },
+                  { value: 'repeat' as const, label: 'Lặp hoa văn đều' },
+                ].map((m) => {
+                  const active = (canvas.backgroundPatternMode || 'scatter') === m.value;
+                  return (
+                    <button
+                      key={m.value}
+                      type="button"
+                      onClick={() => setCanvasBackgroundPattern({ backgroundPatternMode: m.value })}
+                      className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(canvas.backgroundPatternMode || 'scatter') === 'scatter' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCanvasBackgroundPattern({
+                      backgroundPatternSeed: (canvas.backgroundPatternSeed ?? 1) + 1,
+                    })
+                  }
+                  className="w-full py-1.5 px-2.5 rounded-lg bg-white dark:bg-stone-900 border border-rose-300 dark:border-rose-700 hover:bg-rose-100/60 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>Đổi bố cục rải hoa ngẫu nhiên</span>
+                </button>
+              )}
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-stone-500">
+                  <span>Độ rõ hoa văn</span>
+                  <span className="font-mono font-bold text-stone-700 dark:text-stone-200">
+                    {canvas.backgroundPatternOpacity ?? 26}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={100}
+                  value={canvas.backgroundPatternOpacity ?? 26}
+                  onChange={(e) =>
+                    setCanvasBackgroundPattern({ backgroundPatternOpacity: Number(e.target.value) })
+                  }
+                  className="w-full accent-rose-500 h-1.5 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-stone-500">
+                  <span>Kích thước hoa văn</span>
+                  <span className="font-mono font-bold text-stone-700 dark:text-stone-200">
+                    {canvas.backgroundPatternScale ?? 100}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={50}
+                  max={170}
+                  step={5}
+                  value={canvas.backgroundPatternScale ?? 100}
+                  onChange={(e) =>
+                    setCanvasBackgroundPattern({ backgroundPatternScale: Number(e.target.value) })
+                  }
+                  className="w-full accent-rose-500 h-1.5 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
+                />
+              </div>
             </div>
           )}
         </div>

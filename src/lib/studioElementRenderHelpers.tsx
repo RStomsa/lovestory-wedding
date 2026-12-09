@@ -28,26 +28,46 @@ export const BACKGROUND_IMAGE_MODES: Array<{
  * plus optional readability tint overlay across Editor, Preview Modal, New Tab, and Public Viewer.
  */
 export function CanvasBackgroundLayer({ canvas }: { canvas?: Partial<CanvasConfig> }) {
-  if (!canvas?.backgroundImage) return null;
-  const resolvedUrl = resolveStudioAssetUrl(canvas.backgroundImage);
-  if (!resolvedUrl) return null;
+  const resolvedUrl = canvas?.backgroundImage ? resolveStudioAssetUrl(canvas.backgroundImage) : '';
+  const resolvedPatternUrl = canvas?.backgroundPatternImage
+    ? resolveStudioAssetUrl(canvas.backgroundPatternImage)
+    : '';
+  const overlayOpacity = Math.max(0, Math.min(0.85, (canvas?.backgroundOverlayOpacity ?? 0) / 100));
 
-  const mode = canvas.backgroundImageMode || 'cover';
-  const rawOpacity = canvas.backgroundImageOpacity ?? 100;
+  if (!resolvedUrl && !resolvedPatternUrl && overlayOpacity <= 0) return null;
+
+  const mode = canvas?.backgroundImageMode || 'cover';
+  const rawOpacity = canvas?.backgroundImageOpacity ?? 100;
   const imgOpacity = Math.max(
     0.05,
     Math.min(1, rawOpacity > 0 && rawOpacity <= 1 ? rawOpacity : rawOpacity / 100)
   );
-  const overlayOpacity = Math.max(0, Math.min(0.85, (canvas.backgroundOverlayOpacity ?? 0) / 100));
-  const overlayColor = canvas.backgroundOverlayColor || '#FAF7F2';
+  const overlayColor = canvas?.backgroundOverlayColor || '#FAF7F2';
 
   const scatterPlacements =
-    mode === 'scatter'
+    resolvedUrl && mode === 'scatter'
       ? generateScatterMotifs({
-          canvasWidth: canvas.width || 420,
-          canvasHeight: canvas.height || 2400,
-          seed: canvas.backgroundImageSeed ?? 1,
-          scale: canvas.backgroundImageScale ?? 100,
+          canvasWidth: canvas?.width || 420,
+          canvasHeight: canvas?.height || 2400,
+          seed: canvas?.backgroundImageSeed ?? 1,
+          scale: canvas?.backgroundImageScale ?? 100,
+        })
+      : null;
+
+  const patternMode = canvas?.backgroundPatternMode || 'scatter';
+  const rawPatternOpacity = canvas?.backgroundPatternOpacity ?? 26;
+  const patternOpacity = Math.max(
+    0.05,
+    Math.min(1, rawPatternOpacity > 0 && rawPatternOpacity <= 1 ? rawPatternOpacity : rawPatternOpacity / 100)
+  );
+  const patternScale = Math.max(50, Math.min(170, canvas?.backgroundPatternScale ?? 100));
+  const patternPlacements =
+    resolvedPatternUrl && patternMode === 'scatter'
+      ? generateScatterMotifs({
+          canvasWidth: canvas?.width || 420,
+          canvasHeight: canvas?.height || 2400,
+          seed: canvas?.backgroundPatternSeed ?? 1,
+          scale: patternScale,
         })
       : null;
 
@@ -78,41 +98,88 @@ export function CanvasBackgroundLayer({ canvas }: { canvas?: Partial<CanvasConfi
 
   return (
     <>
-      {mode === 'scatter' && scatterPlacements ? (
-        <div
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-          style={{ opacity: imgOpacity }}
-        >
-          {scatterPlacements.map((item) => (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              key={item.id}
-              src={resolvedUrl}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              loading="lazy"
-              decoding="async"
-              className="pointer-events-none select-none absolute max-w-none"
-              style={{
-                left: `${item.x}px`,
-                top: `${item.y}px`,
-                width: `${item.size}px`,
-                height: `${item.size}px`,
-                objectFit: 'contain',
-                opacity: item.opacityFactor,
-                transform: `translate(-50%, -50%) rotate(${item.rotate}deg) scale(${item.flipX}, ${item.flipY})`,
-              }}
-            />
-          ))}
-        </div>
-      ) : mode === 'fixed' ? (
-        <div className="pointer-events-none sticky top-0 w-full h-0 z-0 overflow-visible">
-          <div className="w-full h-[850px] min-h-screen" style={bgStyle} />
-        </div>
-      ) : (
-        <div className="pointer-events-none absolute inset-0 z-0" style={bgStyle} />
-      )}
+      {/* Layer 1: Base Background Image / Paper Texture */}
+      {resolvedUrl &&
+        (mode === 'scatter' && scatterPlacements ? (
+          <div
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+            style={{ opacity: imgOpacity }}
+          >
+            {scatterPlacements.map((item) => (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                key={item.id}
+                src={resolvedUrl}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                loading="lazy"
+                decoding="async"
+                className="pointer-events-none select-none absolute max-w-none"
+                style={{
+                  left: `${item.x}px`,
+                  top: `${item.y}px`,
+                  width: `${item.size}px`,
+                  height: `${item.size}px`,
+                  objectFit: 'contain',
+                  opacity: item.opacityFactor,
+                  transform: `translate(-50%, -50%) rotate(${item.rotate}deg) scale(${item.flipX}, ${item.flipY})`,
+                }}
+              />
+            ))}
+          </div>
+        ) : mode === 'fixed' ? (
+          <div className="pointer-events-none sticky top-0 w-full h-0 z-0 overflow-visible">
+            <div className="w-full h-[850px] min-h-screen" style={bgStyle} />
+          </div>
+        ) : (
+          <div className="pointer-events-none absolute inset-0 z-0" style={bgStyle} />
+        ))}
+
+      {/* Layer 2: Independent Stacked Floral / Graphic Motif Pattern */}
+      {resolvedPatternUrl &&
+        (patternMode === 'scatter' && patternPlacements ? (
+          <div
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+            style={{ opacity: patternOpacity }}
+          >
+            {patternPlacements.map((item) => (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                key={`pat-${item.id}`}
+                src={resolvedPatternUrl}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                loading="lazy"
+                decoding="async"
+                className="pointer-events-none select-none absolute max-w-none"
+                style={{
+                  left: `${item.x}px`,
+                  top: `${item.y}px`,
+                  width: `${item.size}px`,
+                  height: `${item.size}px`,
+                  objectFit: 'contain',
+                  opacity: item.opacityFactor,
+                  transform: `translate(-50%, -50%) rotate(${item.rotate}deg) scale(${item.flipX}, ${item.flipY})`,
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div
+            className="pointer-events-none absolute inset-0 z-0"
+            style={{
+              backgroundImage: `url("${resolvedPatternUrl}")`,
+              backgroundRepeat: 'repeat',
+              backgroundSize: `${Math.round(220 * (patternScale / 100))}px auto`,
+              backgroundPosition: 'top center',
+              opacity: patternOpacity,
+            }}
+          />
+        ))}
+
+      {/* Layer 3: Readability Tint Overlay */}
       {overlayOpacity > 0 && (
         <div
           className="pointer-events-none absolute inset-0 z-0"

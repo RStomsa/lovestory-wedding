@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, UploadCloud, Trash2, Loader2, Layers, BookmarkPlus, Check, X, Shuffle } from 'lucide-react';
+import { Image as ImageIcon, UploadCloud, Trash2, Loader2, Layers, BookmarkPlus, Check, X, Shuffle, Flower2 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import type { CanvasConfig } from './studioTypes';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
@@ -72,7 +72,7 @@ async function uploadDataUrlIfPossible(dataUrl: string, filename: string): Promi
  * choose display mode (cover/fixed/repeat), and tune opacity & readability tint.
  */
 export default function CanvasBackgroundImageControls() {
-  const { canvas, elements, setCanvasBackgroundImage } = useStudioStore();
+  const { canvas, elements, setCanvasBackgroundImage, setCanvasBackgroundPattern } = useStudioStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const multiFileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -485,21 +485,6 @@ export default function CanvasBackgroundImageControls() {
         </div>
       )}
 
-      <BackgroundGraphicMotifPicker
-        compact
-        currentSrc={canvas.backgroundImage}
-        onSelectMotif={({ src, name }) => {
-          const currentOpacity = canvas.backgroundImageOpacity ?? 100;
-          setCanvasBackgroundImage({
-            backgroundImage: src,
-            backgroundImageMode:
-              canvas.backgroundImageMode === 'repeat' ? 'repeat' : 'scatter',
-            backgroundImageOpacity: currentOpacity >= 85 ? 26 : currentOpacity,
-          });
-          showTempStatus(`Đã chọn hoa văn "${name}" làm nền!`);
-        }}
-      />
-
       {canvas.backgroundImage && (
         <div className="space-y-2.5 pt-2 border-t border-stone-200/80 dark:border-stone-700">
           <div className="grid grid-cols-2 gap-1">
@@ -534,12 +519,12 @@ export default function CanvasBackgroundImageControls() {
                 className="w-full py-1.5 px-2.5 rounded-lg bg-white dark:bg-stone-900 border border-rose-300 dark:border-rose-700 hover:bg-rose-100/60 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Shuffle className="w-3.5 h-3.5" />
-                <span>Xoay / rải hoa ngẫu nhiên kiểu khác</span>
+                <span>Xoay / rải ngẫu nhiên kiểu khác</span>
               </button>
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[10px] text-stone-600 dark:text-stone-300">
-                  <span>Kích thước hoa văn</span>
+                  <span>Kích thước</span>
                   <span className="font-mono font-bold">
                     {canvas.backgroundImageScale ?? 100}%
                   </span>
@@ -577,46 +562,160 @@ export default function CanvasBackgroundImageControls() {
               className="w-full accent-rose-500 h-1 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
             />
           </div>
+        </div>
+      )}
 
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[10px] text-stone-500">
-              <span>Lớp phủ dịu (dễ đọc chữ)</span>
-              <span className="font-mono font-bold text-stone-700 dark:text-stone-200">
-                {canvas.backgroundOverlayOpacity ?? 0}%
-              </span>
+      {/* SECTION 2: INDEPENDENT FLORAL / GRAPHIC PATTERN LAYER */}
+      <div className="space-y-2.5 pt-2.5 border-t border-stone-200/80 dark:border-stone-700">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
+            <Flower2 className="w-3.5 h-3.5 text-rose-500" />
+            <span>Hoa văn phủ lên nền</span>
+          </span>
+          {canvas.backgroundPatternImage && (
+            <button
+              type="button"
+              onClick={() => setCanvasBackgroundPattern(null)}
+              className="text-[10.5px] font-semibold text-red-600 hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Xoá hoa văn</span>
+            </button>
+          )}
+        </div>
+
+        <BackgroundGraphicMotifPicker
+          compact
+          currentSrc={canvas.backgroundPatternImage}
+          onSelectMotif={({ src, name }) => {
+            setCanvasBackgroundPattern({
+              backgroundPatternImage: src,
+              backgroundPatternMode: canvas.backgroundPatternMode || 'scatter',
+              backgroundPatternOpacity: canvas.backgroundPatternOpacity ?? 26,
+              backgroundPatternScale: canvas.backgroundPatternScale ?? 100,
+            });
+            showTempStatus(`Đã phủ hoa văn "${name}" lên nền!`);
+          }}
+        />
+
+        {canvas.backgroundPatternImage && (
+          <div className="p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-2">
+            <div className="grid grid-cols-2 gap-1">
+              {[
+                { value: 'scatter' as const, label: 'Rải hoa lật xoay' },
+                { value: 'repeat' as const, label: 'Lặp hoa văn đều' },
+              ].map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => setCanvasBackgroundPattern({ backgroundPatternMode: m.value })}
+                  className={`py-1.5 px-2 rounded-lg text-[10.5px] font-semibold border transition-colors cursor-pointer ${
+                    (canvas.backgroundPatternMode || 'scatter') === m.value
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
-            <input
-              type="range"
-              min={0}
-              max={85}
-              value={canvas.backgroundOverlayOpacity ?? 0}
-              onChange={(e) =>
-                setCanvasBackgroundImage({
-                  backgroundOverlayOpacity: Number(e.target.value),
-                  backgroundOverlayColor: canvas.backgroundOverlayColor || '#FAF7F2',
-                })
-              }
-              className="w-full accent-rose-500 h-1 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
-            />
-            {(canvas.backgroundOverlayOpacity ?? 0) > 0 && (
-              <div className="flex items-center gap-1.5 pt-1">
-                {['#FAF7F2', '#FFFFFF', '#FFF1F2', '#1C1917', '#4C0519'].map((col) => (
-                  <button
-                    key={col}
-                    type="button"
-                    onClick={() => setCanvasBackgroundImage({ backgroundOverlayColor: col })}
-                    className={`w-5 h-5 rounded-full border cursor-pointer ${
-                      (canvas.backgroundOverlayColor || '#FAF7F2').toUpperCase() === col
-                        ? 'ring-2 ring-rose-500 border-white scale-110'
-                        : 'border-stone-300'
-                    }`}
-                    style={{ backgroundColor: col }}
-                    title={`Màu lớp phủ: ${col}`}
-                  />
-                ))}
-              </div>
+
+            {(canvas.backgroundPatternMode || 'scatter') === 'scatter' && (
+              <button
+                type="button"
+                onClick={() =>
+                  setCanvasBackgroundPattern({
+                    backgroundPatternSeed: (canvas.backgroundPatternSeed ?? 1) + 1,
+                  })
+                }
+                className="w-full py-1.5 px-2.5 rounded-lg bg-white dark:bg-stone-900 border border-rose-300 dark:border-rose-700 hover:bg-rose-100/60 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>Xoay / rải hoa ngẫu nhiên kiểu khác</span>
+              </button>
             )}
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] text-stone-600 dark:text-stone-300">
+                <span>Độ rõ hoa văn</span>
+                <span className="font-mono font-bold">
+                  {canvas.backgroundPatternOpacity ?? 26}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={100}
+                value={canvas.backgroundPatternOpacity ?? 26}
+                onChange={(e) =>
+                  setCanvasBackgroundPattern({ backgroundPatternOpacity: Number(e.target.value) })
+                }
+                className="w-full accent-rose-500 h-1 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] text-stone-600 dark:text-stone-300">
+                <span>Kích thước hoa văn</span>
+                <span className="font-mono font-bold">
+                  {canvas.backgroundPatternScale ?? 100}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={170}
+                step={5}
+                value={canvas.backgroundPatternScale ?? 100}
+                onChange={(e) =>
+                  setCanvasBackgroundPattern({ backgroundPatternScale: Number(e.target.value) })
+                }
+                className="w-full accent-rose-500 h-1 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
+              />
+            </div>
           </div>
+        )}
+      </div>
+
+      {(canvas.backgroundImage || canvas.backgroundPatternImage) && (
+        <div className="space-y-1 pt-2 border-t border-stone-200/80 dark:border-stone-700">
+          <div className="flex items-center justify-between text-[10px] text-stone-500">
+            <span>Lớp phủ dịu (dễ đọc chữ)</span>
+            <span className="font-mono font-bold text-stone-700 dark:text-stone-200">
+              {canvas.backgroundOverlayOpacity ?? 0}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={85}
+            value={canvas.backgroundOverlayOpacity ?? 0}
+            onChange={(e) =>
+              setCanvasBackgroundImage({
+                backgroundOverlayOpacity: Number(e.target.value),
+                backgroundOverlayColor: canvas.backgroundOverlayColor || '#FAF7F2',
+              })
+            }
+            className="w-full accent-rose-500 h-1 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
+          />
+          {(canvas.backgroundOverlayOpacity ?? 0) > 0 && (
+            <div className="flex items-center gap-1.5 pt-1">
+              {['#FAF7F2', '#FFFFFF', '#FFF1F2', '#1C1917', '#4C0519'].map((col) => (
+                <button
+                  key={col}
+                  type="button"
+                  onClick={() => setCanvasBackgroundImage({ backgroundOverlayColor: col })}
+                  className={`w-5 h-5 rounded-full border cursor-pointer ${
+                    (canvas.backgroundOverlayColor || '#FAF7F2').toUpperCase() === col
+                      ? 'ring-2 ring-rose-500 border-white scale-110'
+                      : 'border-stone-300'
+                  }`}
+                  style={{ backgroundColor: col }}
+                  title={`Màu lớp phủ: ${col}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
