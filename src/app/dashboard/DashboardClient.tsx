@@ -196,27 +196,27 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
   const renderUserPlanBadge = () => {
     if (initialUser?.role === 'ADMIN') {
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-purple-500/15 text-purple-400 border border-purple-500/30 text-xs font-bold">
+        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 text-xs font-bold">
           <ShieldCheck className="w-3.5 h-3.5" /> Quản Trị Viên (Admin)
         </span>
       );
     }
     if (initialUser?.plan === 'LIFETIME_VIP_200K') {
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold">
-          <Crown className="w-3.5 h-3.5" /> Gói VIP Trọn Đời (Không giới hạn)
+        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-bold">
+          <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Gói VIP Trọn Đời (Không giới hạn)
         </span>
       );
     }
     if (initialUser?.plan === 'ANNUAL_50K') {
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-bold">
+        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-bold">
           <Zap className="w-3.5 h-3.5" /> Gói Chuẩn 1 Năm (Không giới hạn views)
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-700 text-xs font-semibold">
+      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700 text-xs font-semibold shadow-2xs">
         <span>🎁 Gói Miễn Phí (Tối đa 300 views)</span>
       </span>
     );
@@ -225,25 +225,25 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
   return (
     <div className="space-y-8 animate-fade-in">
       {/* 1. Header Hero Welcome */}
-      <div className="bg-gradient-to-r from-rose-900/40 via-stone-900/60 to-amber-950/30 border border-rose-500/20 rounded-3xl p-6 sm:p-8 relative overflow-hidden backdrop-blur-md">
+      <div className="bg-gradient-to-br from-rose-50 via-[#FFFBF7] to-amber-50/80 dark:from-rose-950/40 dark:via-stone-900 dark:to-amber-950/30 border border-rose-200/80 dark:border-rose-900/50 rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-sm">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase tracking-widest text-rose-400 font-bold">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs uppercase tracking-widest text-rose-600 dark:text-rose-400 font-bold">
                 Bảng Điều Khiển Cặp Đôi
               </span>
-              <span className="text-stone-500">•</span>
+              <span className="text-stone-300 dark:text-stone-600">•</span>
               {renderUserPlanBadge()}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white">
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 dark:text-white">
               Chào mừng, {initialUser?.name || 'Cặp đôi LoveStory'}!
             </h1>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-300">
-              <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 font-mono text-rose-200">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-600 dark:text-stone-300">
+              <span className="px-2.5 py-1 rounded-full bg-white/90 dark:bg-stone-800/80 border border-rose-200/80 dark:border-rose-800/60 font-mono text-rose-700 dark:text-rose-200 shadow-2xs">
                 Mã kênh thiệp riêng: /thiep/{accountHandle}/...
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-stone-300 max-w-2xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 max-w-2xl leading-relaxed">
               Theo dõi lượt xem thiệp cưới thực tế, quản lý khách mời xác nhận dự tiệc (RSVP) và lưu giữ những lời chúc ngọt ngào nhất.
             </p>
           </div>
@@ -251,7 +251,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
           <div className="flex items-center gap-3 shrink-0">
             <Link
               href="/templates"
-              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-bold shadow-lg shadow-rose-600/25 flex items-center gap-2 transition-transform active:scale-95"
+              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-bold shadow-md shadow-rose-600/20 flex items-center gap-2 transition-transform active:scale-95"
             >
               <Plus className="w-4 h-4" />
               <span>Tạo Thiệp Cưới Mới</span>
@@ -261,9 +261,9 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
               <button
                 type="button"
                 onClick={() => openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' })}
-                className="px-4 py-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                className="px-4 py-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
               >
-                <Crown className="w-4 h-4 text-amber-400" />
+                <Crown className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span>Nâng Cấp VIP</span>
               </button>
             )}
@@ -597,7 +597,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                 Tổng hợp phản hồi khách mời từ tất cả thiệp cưới của bạn.
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
+            <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 text-xs font-bold">
               {totalAttending} người tham gia
             </span>
           </div>
@@ -641,11 +641,11 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                           </td>
                           <td className="py-3.5 px-4">
                             {rsvp.attending ? (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold text-[10px]">
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold text-[10px]">
                                 ✓ Sẽ tham gia
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 font-semibold text-[10px]">
+                              <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold text-[10px]">
                                 ✕ Rất tiếc không thể đến
                               </span>
                             )}
@@ -685,7 +685,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                 Những lời chúc phúc ngọt ngào từ bạn bè và người thân gửi tặng hai bạn.
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-xs font-bold">
+            <span className="px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30 text-xs font-bold">
               {totalWishes} lời chúc
             </span>
           </div>
@@ -802,7 +802,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                 <span className="text-xs text-stone-400">Thời hạn 365 ngày</span>
               </div>
               <ul className="space-y-2 text-xs text-stone-600 dark:text-stone-300">
-                <li className="flex items-center gap-2 font-semibold text-blue-400">
+                <li className="flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400">
                   ✓ KHÔNG GIỚI HẠN lượt xem
                 </li>
                 <li className="flex items-center gap-2">✓ Thời hạn mở công khai 365 ngày</li>
@@ -819,24 +819,24 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
             </div>
 
             {/* 200k VIP */}
-            <div className="bg-gradient-to-b from-stone-900 to-amber-950/40 border-2 border-amber-500/60 rounded-3xl p-6 space-y-4 relative shadow-xl text-white">
-              <span className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-amber-500 text-black text-[10px] font-bold">
+            <div className="bg-gradient-to-b from-[#FFFDF7] via-amber-50/70 to-rose-50/50 dark:from-stone-900 dark:to-amber-950/60 border-2 border-amber-400 rounded-3xl p-6 space-y-4 relative shadow-lg text-stone-900 dark:text-white">
+              <span className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-amber-500 text-white text-[10px] font-bold shadow-xs">
                 VIP TRỌN ĐỜI
               </span>
-              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+              <span className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                 Gói VIP Độc Quyền
               </span>
               <div>
-                <h3 className="text-2xl font-serif font-bold text-white">
+                <h3 className="text-2xl font-serif font-bold text-stone-900 dark:text-white">
                   200.000 đ
                 </h3>
-                <span className="text-xs text-amber-300/80">Lưu trữ vĩnh viễn trọn đời</span>
+                <span className="text-xs text-amber-700/90 dark:text-amber-300/80">Lưu trữ vĩnh viễn trọn đời</span>
               </div>
-              <ul className="space-y-2 text-xs text-stone-200">
-                <li className="flex items-center gap-2 font-bold text-amber-300">
+              <ul className="space-y-2 text-xs text-stone-700 dark:text-stone-200">
+                <li className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
                   ✓ KHÔNG GIỚI HẠN lượt xem trọn đời
                 </li>
-                <li className="flex items-center gap-2 font-bold text-amber-300">
+                <li className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
                   ✓ Sử dụng TOÀN BỘ kho Template VIP
                 </li>
                 <li className="flex items-center gap-2">✓ Lưu trữ vĩnh viễn không bao giờ hết hạn</li>
@@ -845,7 +845,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
               <button
                 type="button"
                 onClick={() => openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' })}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-stone-950 text-xs font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-95"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-white text-xs font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-95 cursor-pointer"
               >
                 {initialUser?.plan === 'LIFETIME_VIP_200K' ? 'Đã kích hoạt VIP trọn đời' : 'Sở hữu VIP Trọn Đời (200k)'}
               </button>

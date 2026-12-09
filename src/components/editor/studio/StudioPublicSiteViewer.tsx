@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   X,
   Palette,
+  Home,
 } from 'lucide-react';
 import { CanvasConfig, CanvasElement, WeddingProfileData } from './studioTypes';
 import StudioFallingOverlay from './StudioFallingOverlay';
@@ -347,6 +348,7 @@ export default function StudioPublicSiteViewer({
             guestName={guestName}
             subtitle={`${groomName} & ${brideName}`}
             onOpen={() => setEnvelopeDismissed(true)}
+            onClose={demoSwitcher ? () => router.push('/') : undefined}
           />
         ) : canvas.envelopeCover?.effectType === 'paper_fold' ||
           canvas.envelopeCover?.effectType === 'doors' ||
@@ -358,6 +360,7 @@ export default function StudioPublicSiteViewer({
             groomName={groomName}
             brideName={brideName}
             onOpen={() => setEnvelopeDismissed(true)}
+            onClose={demoSwitcher ? () => router.push('/') : undefined}
           />
         ) : (
           <EnvelopeOpeningEffect
@@ -367,8 +370,32 @@ export default function StudioPublicSiteViewer({
             coverId={canvas.envelopeCover?.coverId || 'default'}
             autoOpen={canvas.envelopeCover?.autoOpen ?? false}
             onOpen={() => setEnvelopeDismissed(true)}
+            onClose={demoSwitcher ? () => router.push('/') : undefined}
           />
         ))}
+
+      {/* 1.0. Back to Home & Close Floating Buttons on Demo Template Preview */}
+      {demoSwitcher && (
+        <>
+          <Link
+            href="/"
+            className="fixed top-4 left-4 z-50 h-10 px-3.5 rounded-full bg-stone-900/90 hover:bg-stone-800 text-white border border-stone-700/80 backdrop-blur-md shadow-xl text-xs font-semibold flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95"
+            title="Quay về trang chủ LoveStory"
+          >
+            <Home className="w-3.5 h-3.5 text-rose-500" />
+            <span>Trang chủ</span>
+          </Link>
+
+          <Link
+            href="/"
+            aria-label="Đóng xem mẫu và về trang chủ"
+            title="Đóng xem mẫu và về trang chủ"
+            className="fixed top-4 right-4 z-50 w-10 h-10 rounded-full bg-stone-900/90 hover:bg-rose-600 text-white border border-stone-700/80 backdrop-blur-md shadow-xl flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+          >
+            <X className="w-4 h-4" />
+          </Link>
+        </>
+      )}
 
       {/* 1.1. Personalized Guest Welcoming Pill */}
       {guestName && (
