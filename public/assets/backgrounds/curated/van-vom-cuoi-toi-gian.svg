@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <pattern id="weddingArch" width="80" height="120" patternUnits="userSpaceOnUse">
+      <rect width="80" height="120" fill="#FCF9F2" />
+      <g stroke="#E3D3B8" stroke-width="0.9" fill="none" opacity="0.78">
+        <path d="M10 120 V48 C10 26 24 12 40 12 C56 12 70 26 70 48 V120" />
+        <path d="M18 120 V50 C18 32 28 20 40 20 C52 20 62 32 62 50 V120" stroke-width="0.6" opacity="0.7" />
+        <circle cx="40" cy="40" r="3" />
+      </g>
+    </pattern>
+  </defs>
+  <rect width="240" height="240" fill="url(#weddingArch)" />
+</svg>

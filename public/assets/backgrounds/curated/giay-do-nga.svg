@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <defs>
+    <filter id="doGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="11" result="noise" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0.78  0 0 0 0 0.72  0 0 0 0 0.62  0 0 0 0.085 0" />
+    </filter>
+  </defs>
+  <rect width="320" height="320" fill="#FBF7EE" />
+  <rect width="320" height="320" filter="url(#doGrain)" />
+  <g stroke="#C8B9A1" stroke-width="0.7" stroke-linecap="round" fill="none" opacity="0.32">
+    <path d="M18 32 Q40 24 62 36" />
+    <path d="M210 18 C226 30 238 22 254 34" />
+    <path d="M124 88 Q144 96 164 84" />
+    <path d="M268 112 Q284 126 274 148" />
+    <path d="M44 168 C60 156 76 172 94 162" />
+    <path d="M168 206 Q192 198 208 216" />
+    <path d="M76 266 Q94 252 114 268" />
+    <path d="M244 274 C260 286 280 270 296 284" />
+  </g>
+  <g fill="#B8A68C" opacity="0.24">
+    <circle cx="88" cy="54" r="1.1" />
+    <circle cx="290" cy="72" r="0.9" />
+    <circle cx="142" cy="146" r="1.2" />
+    <circle cx="32" cy="238" r="1" />
+    <circle cx="218" cy="244" r="1.1" />
+  </g>
+</svg>

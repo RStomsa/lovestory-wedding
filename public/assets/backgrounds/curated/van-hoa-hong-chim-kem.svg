@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <pattern id="roseEmbossed" width="120" height="120" patternUnits="userSpaceOnUse">
+      <rect width="120" height="120" fill="#FCF8F1" />
+      <g stroke="#E5D5C3" stroke-width="1.05" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.72">
+        <!-- Center soft rose -->
+        <path d="M60 44 C52 44 48 51 52 57 C56 62 65 62 68 56 C71 50 66 43 59 44" />
+        <path d="M56 50 C59 47 64 50 62 54 C60 57 55 55 56 50" />
+        <path d="M46 53 C42 46 49 36 60 36 C71 36 78 46 74 56 C71 65 63 69 55 67" />
+        <!-- Leaves -->
+        <path d="M45 58 C36 59 31 66 33 72 C40 72 46 66 45 58 Z" />
+        <path d="M74 58 C83 59 88 66 86 72 C79 72 73 66 74 58 Z" />
+        <path d="M60 67 V82" />
+      </g>
+      <!-- Corner staggered micro-bud -->
+      <g stroke="#E9DBC9" stroke-width="0.95" fill="none" stroke-linecap="round" opacity="0.68">
+        <path d="M12 108 C8 103 10 95 16 95 C22 95 24 103 19 108" />
+        <path d="M16 108 V116" />
+        <path d="M104 18 C100 13 102 6 108 6 C114 6 116 13 111 18" />
+      </g>
+    </pattern>
+  </defs>
+  <rect width="240" height="240" fill="url(#roseEmbossed)" />
+</svg>

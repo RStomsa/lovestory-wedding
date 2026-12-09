@@ -5,6 +5,22 @@ import { STUDIO_FONTS, StudioFont } from '@/lib/studioFonts';
 import { GRAPHICS_CATALOG, GraphicSticker } from '@/data/graphicsCatalog';
 import defaultMusicCatalog from '@/data/weddingMusicCatalog.json';
 import defaultStockCatalog from '@/data/stockGraphicsCatalog.json';
+import { STUDIO_PRESET_BACKGROUND_TEXTURES } from '@/data/studioBackgroundPresets';
+
+export type BackgroundAssetMode = 'tile' | 'cover' | 'repeat' | 'fixed' | 'scatter';
+
+export interface SystemBackgroundItem {
+  id: string;
+  name: string;
+  src: string;
+  thumb: string;
+  category: string;
+  defaultMode: BackgroundAssetMode;
+  defaultOpacity: number;
+  isActive: boolean;
+  isCustom?: boolean;
+  createdAt?: string;
+}
 
 const DATA_DIR = path.join(process.cwd(), 'src', 'data');
 const CUSTOM_FONTS_FILE = path.join(DATA_DIR, 'customFonts.json');
@@ -459,4 +475,158 @@ export function deleteCustomMusic(id: string): boolean {
     return true;
   }
   return false;
+}
+
+// ==========================================
+// 4. BACKGROUNDS SERVICE (Prisma PostgreSQL)
+// ==========================================
+const VALID_BG_MODES = new Set<BackgroundAssetMode>([
+  'tile',
+  'cover',
+  'repeat',
+  'fixed',
+  'scatter',
+]);
+
+function normalizeBgMode(mode?: string | null): BackgroundAssetMode {
+  if (mode && VALID_BG_MODES.has(mode as BackgroundAssetMode)) {
+    return mode as BackgroundAssetMode;
+  }
+  return 'tile';
+}
+
+export async function getCustomBackgrounds(
+  includeInactive = false
+): Promise<SystemBackgroundItem[]> {
+  try {
+    const rows = await prisma.customBackground.findMany({
+      where: includeInactive ? undefined : { isActive: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      src: row.src,
+      thumb: row.src,
+      category: row.category,
+      defaultMode: normalizeBgMode(row.defaultMode),
+      defaultOpacity: Math.max(10, Math.min(100, row.defaultOpacity)),
+      isActive: row.isActive,
+      isCustom: true,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  } catch (err) {
+    console.warn('Error querying Prisma custom backgrounds:', err);
+    return [];
+  }
+}
+
+export function getBuiltInBackgrounds(): SystemBackgroundItem[] {
+  return STUDIO_PRESET_BACKGROUND_TEXTURES.map((tex) => ({
+    id: tex.id,
+    name: tex.name,
+    src: tex.src,
+    thumb: tex.thumb,
+    category: tex.category || 'Cổ điển',
+    defaultMode: normalizeBgMode(tex.defaultMode),
+    defaultOpacity: 100,
+    isActive: true,
+    isCustom: false,
+  }));
+}
+
+export async function addCustomBackground(data: {
+  name: string;
+  src: string;
+  category?: string;
+  defaultMode?: string;
+  defaultOpacity?: number;
+  userId?: string;
+}): Promise<SystemBackgroundItem> {
+  const cleanName = data.name.trim();
+  const cleanSrc = data.src.trim();
+  const category = data.category?.trim() || 'Giấy cưới';
+  const defaultMode = normalizeBgMode(data.defaultMode);
+  const defaultOpacity = Math.max(10, Math.min(100, Math.round(data.defaultOpacity ?? 100)));
+
+  const created = await prisma.customBackground.create({
+    data: {
+      name: cleanName,
+      src: cleanSrc,
+      category,
+      defaultMode,
+      defaultOpacity,
+      isActive: true,
+      userId: data.userId || null,
+    },
+  });
+
+  return {
+    id: created.id,
+    name: created.name,
+    src: created.src,
+    thumb: created.src,
+    category: created.category,
+    defaultMode: normalizeBgMode(created.defaultMode),
+    defaultOpacity: created.defaultOpacity,
+    isActive: created.isActive,
+    isCustom: true,
+    createdAt: created.createdAt.toISOString(),
+  };
+}
+
+export async function updateCustomBackground(
+  id: string,
+  patch: {
+    name?: string;
+    category?: string;
+    defaultMode?: string;
+    defaultOpacity?: number;
+    isActive?: boolean;
+  }
+): Promise<SystemBackgroundItem | null> {
+  try {
+    const updated = await prisma.customBackground.update({
+      where: { id },
+      data: {
+        ...(typeof patch.name === 'string' && patch.name.trim()
+          ? { name: patch.name.trim() }
+          : {}),
+        ...(typeof patch.category === 'string' && patch.category.trim()
+          ? { category: patch.category.trim() }
+          : {}),
+        ...(patch.defaultMode !== undefined
+          ? { defaultMode: normalizeBgMode(patch.defaultMode) }
+          : {}),
+        ...(typeof patch.defaultOpacity === 'number'
+          ? { defaultOpacity: Math.max(10, Math.min(100, Math.round(patch.defaultOpacity))) }
+          : {}),
+        ...(typeof patch.isActive === 'boolean' ? { isActive: patch.isActive } : {}),
+      },
+    });
+    return {
+      id: updated.id,
+      name: updated.name,
+      src: updated.src,
+      thumb: updated.src,
+      category: updated.category,
+      defaultMode: normalizeBgMode(updated.defaultMode),
+      defaultOpacity: updated.defaultOpacity,
+      isActive: updated.isActive,
+      isCustom: true,
+      createdAt: updated.createdAt.toISOString(),
+    };
+  } catch (err) {
+    console.warn('Error updating Prisma custom background:', err);
+    return null;
+  }
+}
+
+export async function deleteCustomBackground(id: string): Promise<boolean> {
+  try {
+    await prisma.customBackground.delete({ where: { id } });
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -38,6 +38,7 @@ import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { GRAPHICS_CATALOG, GraphicSticker } from '@/data/graphicsCatalog';
 import weddingMusicCatalog from '@/data/weddingMusicCatalog.json';
 import StudioBackgroundPicker from './StudioBackgroundPicker';
+import OpeningEffectLivePreview from './OpeningEffectLivePreview';
 import minviteTemplates from '@/data/minvite_templates.json';
 import { resolveFontFamily } from '@/lib/studioFonts';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
@@ -2670,6 +2671,18 @@ export default function StudioLeftRail() {
                       })}
                     </div>
                   )}
+
+                  <OpeningEffectLivePreview
+                    compact
+                    effectType={canvas.envelopeCover?.effectType || 'envelope'}
+                    coverId={canvas.envelopeCover?.coverId || 'default'}
+                    curtainColor={canvas.envelopeCover?.curtainColor || 'red'}
+                    groomName={canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'}
+                    brideName={canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}
+                    weddingDate={canvas.weddingProfile?.ceremonies?.find((c) => c.isMain)?.date || '28/11/2026'}
+                    cardBackground={canvas.background}
+                    cardBackgroundImage={canvas.backgroundImage}
+                  />
                 </div>
               )}
 
@@ -3007,6 +3020,20 @@ export default function StudioLeftRail() {
                 )}
               </div>
 
+              {/* Live Interactive Opening Effect Preview right below effect selector */}
+              <div className="mb-5">
+                <OpeningEffectLivePreview
+                  effectType={canvas.envelopeCover?.effectType || 'envelope'}
+                  coverId={canvas.envelopeCover?.coverId || 'default'}
+                  curtainColor={canvas.envelopeCover?.curtainColor || 'red'}
+                  groomName={canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'}
+                  brideName={canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}
+                  weddingDate={canvas.weddingProfile?.ceremonies?.find((c) => c.isMain)?.date || '28/11/2026'}
+                  cardBackground={canvas.background}
+                  cardBackgroundImage={canvas.backgroundImage}
+                />
+              </div>
+
               {/* Section 1: Chọn bìa có sẵn */}
               <div className="space-y-3">
                 <span className="text-xs font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
@@ -3022,7 +3049,9 @@ export default function StudioLeftRail() {
                         type="button"
                         onClick={() =>
                           setEnvelopeCover({
+                            ...canvas.envelopeCover,
                             enabled: true,
+                            effectType: 'envelope',
                             coverId: cover.id,
                             rememberOpened: canvas.envelopeCover?.rememberOpened ?? false,
                             autoOpen: canvas.envelopeCover?.autoOpen ?? false,

@@ -12,6 +12,7 @@ interface CurtainOpeningEffectProps {
   guestName?: string;
   onOpen?: () => void;
   onClose?: () => void;
+  contained?: boolean;
 }
 
 export default function CurtainOpeningEffect({
@@ -21,11 +22,12 @@ export default function CurtainOpeningEffect({
   guestName,
   onOpen,
   onClose,
+  contained = false,
 }: CurtainOpeningEffectProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (!onClose || isOpen) return;
+    if (contained || !onClose || isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
@@ -33,7 +35,7 @@ export default function CurtainOpeningEffect({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, isOpen]);
+  }, [contained, onClose, isOpen]);
 
   const leftCurtain = `/assets/wedding/opening-effects/curtain-${color}-left.webp`;
   const rightCurtain = `/assets/wedding/opening-effects/curtain-${color}-right.webp`;
@@ -55,9 +57,9 @@ export default function CurtainOpeningEffect({
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.8, delay: 0.7 }}
-          className="fixed inset-0 z-50 overflow-hidden pointer-events-auto flex items-center justify-center select-none"
+          className={`${contained ? 'absolute inset-0 z-20' : 'fixed inset-0 z-50'} overflow-hidden pointer-events-auto flex items-center justify-center select-none`}
         >
-          {onClose && !isOpen && (
+          {onClose && !isOpen && !contained && (
             <button
               type="button"
               onClick={(e) => {
@@ -110,7 +112,7 @@ export default function CurtainOpeningEffect({
               onClick={handleOpen}
               className="cursor-pointer group flex flex-col items-center gap-3 transition-transform active:scale-95 hover:scale-105"
             >
-              <div className="relative w-24 h-24 drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)]">
+              <div className={`relative ${contained ? 'w-14 h-14' : 'w-24 h-24'} drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)]`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/assets/wedding/plugins/wax-seal.webp"
@@ -119,7 +121,7 @@ export default function CurtainOpeningEffect({
                 />
               </div>
 
-              <div className="bg-black/60 backdrop-blur-md px-5 py-2.5 rounded-full border border-amber-300/40 shadow-xl text-center">
+              <div className="bg-black/60 backdrop-blur-md px-5 py-2 rounded-full border border-amber-300/40 shadow-xl text-center">
                 <span className="text-amber-200 text-xs font-serif tracking-widest uppercase block font-semibold">
                   Chạm để mở thiệp
                 </span>
@@ -127,11 +129,11 @@ export default function CurtainOpeningEffect({
             </div>
 
             {/* Couple names & guest mention */}
-            <div className="mt-4 space-y-1">
+            <div className="mt-3 space-y-1">
               <span className="text-[11px] uppercase tracking-widest text-amber-100/80 font-medium">
                 {title}
               </span>
-              <h2 className="font-serif text-2xl text-white font-bold drop-shadow-md">
+              <h2 className={`font-serif ${contained ? 'text-lg' : 'text-2xl'} text-white font-bold drop-shadow-md`}>
                 {subtitle}
               </h2>
               {guestName && (

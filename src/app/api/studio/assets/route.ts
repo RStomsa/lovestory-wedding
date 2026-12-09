@@ -4,16 +4,18 @@ import {
   getAllSystemGraphics,
   getGraphicFolders,
   getAllSystemMusic,
+  getCustomBackgrounds,
 } from '@/lib/systemAssetsService';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const [fonts, graphics, folders] = await Promise.all([
+    const [fonts, graphics, folders, backgrounds] = await Promise.all([
       getAllSystemFonts(),
       getAllSystemGraphics(),
       getGraphicFolders(),
+      getCustomBackgrounds(false),
     ]);
     const music = getAllSystemMusic();
 
@@ -23,6 +25,7 @@ export async function GET() {
       graphics,
       folders,
       music,
+      backgrounds,
     });
   } catch (error) {
     console.error('Error fetching studio assets:', error);

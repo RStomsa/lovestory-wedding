@@ -30,13 +30,21 @@ import {
 } from 'lucide-react';
 import { StudioFont, resolveFontFamily } from '@/lib/studioFonts';
 import { GraphicSticker } from '@/data/graphicsCatalog';
-import { MusicTrack, GraphicFolder } from '@/lib/systemAssetsService';
+import {
+  MusicTrack,
+  GraphicFolder,
+  SystemBackgroundItem,
+  BackgroundAssetMode,
+} from '@/lib/systemAssetsService';
+import { BACKGROUND_IMAGE_MODES } from '@/lib/studioElementRenderHelpers';
 
 interface Props {
   initialFonts: (StudioFont & { isCustom?: boolean })[];
   initialGraphics: (GraphicSticker & { isCustom?: boolean })[];
   initialFolders?: GraphicFolder[];
   initialMusic: MusicTrack[];
+  initialCustomBackgrounds?: SystemBackgroundItem[];
+  initialBuiltInBackgrounds?: SystemBackgroundItem[];
 }
 
 export default function AssetsManagerClient({
@@ -44,8 +52,10 @@ export default function AssetsManagerClient({
   initialGraphics,
   initialFolders = [],
   initialMusic,
+  initialCustomBackgrounds = [],
+  initialBuiltInBackgrounds = [],
 }: Props) {
-  const [activeTab, setActiveTab] = useState<'fonts' | 'graphics' | 'music'>('fonts');
+  const [activeTab, setActiveTab] = useState<'fonts' | 'graphics' | 'backgrounds' | 'music'>('fonts');
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   // ==========================================
@@ -494,6 +504,185 @@ export default function AssetsManagerClient({
     (m.artist && m.artist.toLowerCase().includes(searchMusic.toLowerCase()))
   );
 
+  // ==========================================
+  // 4. BACKGROUNDS STATE & HANDLERS
+  // ==========================================
+  const [customBackgrounds, setCustomBackgrounds] = useState<SystemBackgroundItem[]>(
+    initialCustomBackgrounds
+  );
+  const builtInBackgrounds = initialBuiltInBackgrounds;
+  const [searchBg, setSearchBg] = useState('');
+  const [bgCategoryFilter, setBgCategoryFilter] = useState<string>('all');
+  const [showAddBgModal, setShowAddBgModal] = useState(false);
+  const [newBgName, setNewBgName] = useState('');
+  const [newBgSrc, setNewBgSrc] = useState('');
+  const [newBgCategory, setNewBgCategory] = useState<string>('Giấy cưới');
+  const [newBgMode, setNewBgMode] = useState<BackgroundAssetMode>('tile');
+  const [newBgOpacity, setNewBgOpacity] = useState<number>(100);
+  const [isUploadingBg, setIsUploadingBg] = useState(false);
+  const [isSubmittingBg, setIsSubmittingBg] = useState(false);
+  const [togglingBgId, setTogglingBgId] = useState<string | null>(null);
+  const bgFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUploadBgFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingBg(true);
+    setMessage(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'backgrounds');
+
+      const res = await fetch('/api/admin/assets/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Tải ảnh nền thất bại');
+      }
+
+      setNewBgSrc(data.url);
+      if (!newBgName.trim()) {
+        const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+        setNewBgName(cleanName);
+      }
+      setMessage({ text: 'Tải hình nền lên máy chủ thành công!', type: 'success' });
+      setTimeout(() => setMessage(null), 3000);
+    } catch (err: unknown) {
+      setMessage({
+        text: (err instanceof Error ? err.message : String(err)) || 'Lỗi tải hình nền',
+        type: 'error',
+      });
+    } finally {
+      setIsUploadingBg(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddBackground = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBgName.trim() || !newBgSrc.trim()) {
+      setMessage({ text: 'Vui lòng nhập tên và chọn ảnh nền', type: 'error' });
+      return;
+    }
+
+    setIsSubmittingBg(true);
+    setMessage(null);
+
+    try {
+      const res = await fetch('/api/admin/assets/backgrounds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newBgName.trim(),
+          src: newBgSrc.trim(),
+          category: newBgCategory,
+          defaultMode: newBgMode,
+          defaultOpacity: newBgOpacity,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Thêm hình nền thất bại');
+      }
+
+      setCustomBackgrounds((prev) => [data.background, ...prev]);
+      setShowAddBgModal(false);
+      setNewBgName('');
+      setNewBgSrc('');
+      setNewBgCategory('Giấy cưới');
+      setNewBgMode('tile');
+      setNewBgOpacity(100);
+      setMessage({ text: data.message, type: 'success' });
+      setTimeout(() => setMessage(null), 3500);
+    } catch (err: unknown) {
+      setMessage({
+        text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi thêm hình nền',
+        type: 'error',
+      });
+    } finally {
+      setIsSubmittingBg(false);
+    }
+  };
+
+  const handleToggleBackgroundActive = async (bg: SystemBackgroundItem) => {
+    setTogglingBgId(bg.id);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/admin/assets/backgrounds', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: bg.id, isActive: !bg.isActive }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Cập nhật trạng thái thất bại');
+      }
+      setCustomBackgrounds((prev) =>
+        prev.map((item) => (item.id === bg.id ? data.background : item))
+      );
+      setMessage({
+        text: `${data.background.isActive ? 'Đã hiển thị' : 'Đã tạm ẩn'} nền "${bg.name}"`,
+        type: 'success',
+      });
+      setTimeout(() => setMessage(null), 2500);
+    } catch (err: unknown) {
+      setMessage({
+        text: (err instanceof Error ? err.message : String(err)) || 'Lỗi cập nhật trạng thái',
+        type: 'error',
+      });
+    } finally {
+      setTogglingBgId(null);
+    }
+  };
+
+  const handleDeleteBackground = async (id: string, name: string) => {
+    if (!confirm(`Bạn có chắc muốn xóa hình nền "${name}" khỏi kho hệ thống?`)) return;
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/admin/assets/backgrounds?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Xóa hình nền thất bại');
+      }
+      setCustomBackgrounds((prev) => prev.filter((item) => item.id !== id));
+      setMessage({ text: `Đã xóa hình nền "${name}" thành công`, type: 'success' });
+      setTimeout(() => setMessage(null), 3000);
+    } catch (err: unknown) {
+      setMessage({
+        text: (err instanceof Error ? err.message : String(err)) || 'Lỗi khi xóa hình nền',
+        type: 'error',
+      });
+    }
+  };
+
+  const filteredCustomBackgrounds = customBackgrounds.filter((bg) => {
+    const matchSearch =
+      bg.name.toLowerCase().includes(searchBg.toLowerCase()) ||
+      bg.category.toLowerCase().includes(searchBg.toLowerCase());
+    if (!matchSearch) return false;
+    if (bgCategoryFilter === 'all' || bgCategoryFilter === 'admin') return true;
+    return bg.category === bgCategoryFilter;
+  });
+
+  const filteredBuiltInBackgrounds = builtInBackgrounds.filter((bg) => {
+    if (bgCategoryFilter === 'admin') return false;
+    const matchSearch =
+      bg.name.toLowerCase().includes(searchBg.toLowerCase()) ||
+      bg.category.toLowerCase().includes(searchBg.toLowerCase());
+    if (!matchSearch) return false;
+    if (bgCategoryFilter === 'all') return true;
+    return bg.category === bgCategoryFilter;
+  });
+
   return (
     <div className="space-y-6">
       <audio ref={audioPlayerRef} onEnded={() => setPlayingTrackId(null)} />
@@ -572,6 +761,18 @@ export default function AssetsManagerClient({
         >
           <Palette className="w-3.5 h-3.5" />
           <span>Đồ Họa &amp; Sticker ({graphics.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('backgrounds')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'backgrounds'
+              ? 'bg-stone-900 text-white shadow-2xs font-semibold'
+              : 'bg-white text-stone-500 hover:text-white hover:bg-stone-800'
+          }`}
+        >
+          <ImageIcon className="w-3.5 h-3.5" />
+          <span>Hình Nền Thiệp ({customBackgrounds.length + builtInBackgrounds.length})</span>
         </button>
 
         <button
@@ -1159,6 +1360,215 @@ export default function AssetsManagerClient({
       )}
 
       {/* =========================================================================
+          TAB: HÌNH NỀN THIỆP (ADMIN UPLOADED + BUILT-IN PAPERS & PATTERNS)
+      ========================================================================= */}
+      {activeTab === 'backgrounds' && (
+        <div className="space-y-6">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-stone-200/90">
+            {/* Search */}
+            <div className="relative flex-1 max-w-sm">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" />
+              <input
+                type="text"
+                value={searchBg}
+                onChange={(e) => setSearchBg(e.target.value)}
+                placeholder="Tìm hình nền theo tên hoặc danh mục..."
+                className="w-full pl-9 pr-3 py-1.5 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-900"
+              />
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {[
+                { id: 'all', label: 'Tất cả' },
+                { id: 'admin', label: `Admin tải lên (${customBackgrounds.length})` },
+                { id: 'Giấy cưới', label: 'Giấy cưới' },
+                { id: 'Nền trơn hoa văn', label: 'Nền trơn hoa văn' },
+                { id: 'Nền hoa lá', label: 'Nền hoa lá' },
+                { id: 'Cổ điển', label: 'Cổ điển' },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setBgCategoryFilter(cat.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all ${
+                    bgCategoryFilter === cat.id
+                      ? 'bg-stone-900 text-white shadow-2xs'
+                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Add Background Button */}
+            <button
+              type="button"
+              onClick={() => setShowAddBgModal(true)}
+              className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-rose-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tải Lên Hình Nền Mới</span>
+            </button>
+          </div>
+
+          {/* SECTION 1: KHO NỀN DO ADMIN TẢI LÊN (DATABASE THẬT) */}
+          <div className="space-y-3 bg-white p-5 rounded-3xl border border-stone-200/90">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-rose-500" />
+                  <span>Kho Nền Do Admin Tải Lên ({filteredCustomBackgrounds.length})</span>
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Lưu trực tiếp trong PostgreSQL. Mọi hình nền đang bật sẽ xuất hiện ngay trong Studio thiết kế của người dùng.
+                </p>
+              </div>
+            </div>
+
+            {filteredCustomBackgrounds.length === 0 ? (
+              <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 space-y-2.5">
+                <p className="text-xs font-medium text-stone-600">
+                  {customBackgrounds.length === 0
+                    ? 'Chưa có hình nền nào do Admin tải lên trong cơ sở dữ liệu.'
+                    : 'Không tìm thấy hình nền Admin tải lên khớp bộ lọc hiện tại.'}
+                </p>
+                {customBackgrounds.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBgModal(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Tải lên hình nền đầu tiên</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+                {filteredCustomBackgrounds.map((bg) => {
+                  const modeLabel =
+                    BACKGROUND_IMAGE_MODES.find((m) => m.value === bg.defaultMode)?.label || bg.defaultMode;
+                  return (
+                    <div
+                      key={bg.id}
+                      className={`rounded-2xl border overflow-hidden flex flex-col justify-between transition-all ${
+                        bg.isActive
+                          ? 'bg-white border-stone-200 shadow-2xs'
+                          : 'bg-stone-50 border-stone-200/70 opacity-65'
+                      }`}
+                    >
+                      <div className="relative aspect-[4/3] bg-stone-100 overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={bg.thumb}
+                          alt={bg.name}
+                          className="w-full h-full object-cover"
+                        />
+                        <span
+                          className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            bg.isActive
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-stone-700 text-stone-100'
+                          }`}
+                        >
+                          {bg.isActive ? 'Đang bật' : 'Đang ẩn'}
+                        </span>
+                      </div>
+
+                      <div className="p-3 space-y-2">
+                        <div>
+                          <div className="text-xs font-bold text-stone-900 truncate" title={bg.name}>
+                            {bg.name}
+                          </div>
+                          <div className="flex items-center gap-1 mt-1 flex-wrap">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold border border-rose-200/80">
+                              {bg.category}
+                            </span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 font-medium">
+                              {modeLabel}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-stone-100">
+                          <button
+                            type="button"
+                            disabled={togglingBgId === bg.id}
+                            onClick={() => handleToggleBackgroundActive(bg)}
+                            className="flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold border border-stone-200 hover:bg-stone-100 text-stone-700 transition-colors disabled:opacity-50"
+                          >
+                            {bg.isActive ? 'Tạm ẩn' : 'Bật lại'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBackground(bg.id, bg.name)}
+                            className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            title="Xóa hình nền"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* SECTION 2: KHO NỀN MẪU HỆ THỐNG (GIẤY CƯỚI & HOA VĂN CHÌM) */}
+          {bgCategoryFilter !== 'admin' && (
+            <div className="space-y-3 bg-white p-5 rounded-3xl border border-stone-200/90">
+              <div>
+                <h2 className="text-sm font-bold text-stone-900">
+                  Kho Nền Mẫu Hệ Thống ({filteredBuiltInBackgrounds.length})
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Bao gồm giấy cưới mỹ thuật, nền trơn hoa văn chìm và kho nền cổ điển tích hợp sẵn trong Studio.
+                </p>
+              </div>
+
+              {filteredBuiltInBackgrounds.length === 0 ? (
+                <p className="text-xs text-stone-500 py-6 text-center">
+                  Không có nền mẫu hệ thống nào khớp từ khóa tìm kiếm.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                  {filteredBuiltInBackgrounds.map((bg) => (
+                    <div
+                      key={bg.id}
+                      className="rounded-2xl border border-stone-200/90 overflow-hidden bg-stone-50/40"
+                    >
+                      <div className="relative aspect-[4/3] bg-stone-100 overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={bg.thumb}
+                          alt={bg.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-stone-900/75 text-white text-[9px] font-semibold">
+                          {bg.category}
+                        </span>
+                      </div>
+                      <div className="p-2">
+                        <div className="text-[11px] font-semibold text-stone-800 truncate" title={bg.name}>
+                          {bg.name}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =========================================================================
           MODAL: THÊM PHÔNG CHỮ MỚI
       ========================================================================= */}
       {showAddFontModal && (
@@ -1686,6 +2096,159 @@ export default function AssetsManagerClient({
                   className="px-5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50"
                 >
                   {isSubmittingMusic ? 'Đang thêm...' : 'Lưu Bài Hát'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: TẢI LÊN HÌNH NỀN THIỆP MỚI
+      ========================================================================= */}
+      {showAddBgModal && (
+        <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="bg-white border border-stone-200 rounded-3xl w-full max-w-md p-6 relative shadow-2xl text-stone-900 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 mb-4">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-stone-500 tracking-wider">
+                  Kho Hình Nền LoveStory
+                </span>
+                <h3 className="text-lg font-serif font-bold text-stone-900">
+                  Thêm Hình Nền Thiệp Mới
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddBgModal(false)}
+                className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddBackground} className="space-y-3.5">
+              <div className="p-3.5 bg-stone-50 rounded-2xl border border-dashed border-stone-200 hover:border-stone-400 transition-colors">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-stone-500" />
+                    Tải ảnh giấy cưới / hoa văn / ảnh nền
+                  </span>
+                  {newBgSrc && (
+                    <span className="text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      ✓ Đã chọn ảnh
+                    </span>
+                  )}
+                </div>
+                <input
+                  ref={bgFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadBgFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => bgFileInputRef.current?.click()}
+                  disabled={isUploadingBg}
+                  className="w-full py-2 px-3 rounded-xl bg-white border border-stone-200 hover:border-stone-400 text-xs font-semibold text-stone-700 transition-colors disabled:opacity-50"
+                >
+                  {isUploadingBg ? 'Đang tải ảnh lên máy chủ...' : 'Chọn tệp ảnh từ máy tính'}
+                </button>
+              </div>
+
+              {newBgSrc && (
+                <div className="relative aspect-[16/9] rounded-2xl overflow-hidden border border-stone-200 bg-stone-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={newBgSrc} alt="Xem trước hình nền" className="w-full h-full object-cover" />
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs text-stone-700 block mb-1 font-semibold">Tên Hình Nền *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ví dụ: Giấy kem sợi cotton, Hoa nhí pastel..."
+                  value={newBgName}
+                  onChange={(e) => setNewBgName(e.target.value)}
+                  className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:border-stone-900"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-stone-700 block mb-1 font-semibold">Đường Dẫn Ảnh (URL) *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="/assets/uploads/backgrounds/... hoặc https://..."
+                  value={newBgSrc}
+                  onChange={(e) => setNewBgSrc(e.target.value)}
+                  className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 font-mono placeholder:text-stone-400 focus:bg-white focus:outline-none focus:border-stone-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-stone-700 block mb-1 font-semibold">Danh Mục</label>
+                  <select
+                    value={newBgCategory}
+                    onChange={(e) => setNewBgCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900"
+                  >
+                    <option value="Giấy cưới">Giấy cưới</option>
+                    <option value="Nền trơn hoa văn">Nền trơn hoa văn</option>
+                    <option value="Nền hoa lá">Nền hoa lá</option>
+                    <option value="Nền Admin tải lên">Nền Admin tải lên</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs text-stone-700 block mb-1 font-semibold">Kiểu Hiển Thị Mặc Định</label>
+                  <select
+                    value={newBgMode}
+                    onChange={(e) => setNewBgMode(e.target.value as BackgroundAssetMode)}
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900"
+                  >
+                    {BACKGROUND_IMAGE_MODES.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs text-stone-700 font-semibold mb-1">
+                  <span>Độ rõ mặc định</span>
+                  <span className="font-mono">{newBgOpacity}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={15}
+                  max={100}
+                  value={newBgOpacity}
+                  onChange={(e) => setNewBgOpacity(Number(e.target.value))}
+                  className="w-full accent-rose-600 h-1.5 bg-stone-200 rounded-lg cursor-pointer"
+                />
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddBgModal(false)}
+                  className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingBg || isUploadingBg}
+                  className="px-5 py-2 rounded-xl bg-stone-900 hover:bg-rose-600 text-white text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50"
+                >
+                  {isSubmittingBg ? 'Đang lưu...' : 'Lưu Hình Nền'}
                 </button>
               </div>
             </form>

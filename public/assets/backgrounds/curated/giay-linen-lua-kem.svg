@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <defs>
+    <pattern id="linenWeave" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#FAF5EB" />
+      <path d="M0 4 H16 M0 12 H16" stroke="#E8DEC9" stroke-width="0.8" opacity="0.65" />
+      <path d="M4 0 V16 M12 0 V16" stroke="#EAE1CE" stroke-width="0.7" opacity="0.55" />
+      <path d="M0 8 H16 M8 0 V16" stroke="#FFFDF9" stroke-width="0.5" opacity="0.7" />
+    </pattern>
+  </defs>
+  <rect width="160" height="160" fill="url(#linenWeave)" />
+</svg>

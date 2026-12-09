@@ -46,13 +46,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Determine subfolder based on file type
-    let subfolder: 'fonts' | 'graphics' | 'music' | 'videos' = 'graphics';
+    const requestedFolder = String(formData.get('folder') || '').trim();
+    let subfolder: 'fonts' | 'graphics' | 'music' | 'videos' | 'backgrounds' = 'graphics';
     if (fontExts.includes(ext)) {
       subfolder = 'fonts';
     } else if (audioExts.includes(ext)) {
       subfolder = 'music';
     } else if (videoExts.includes(ext)) {
       subfolder = 'videos';
+    } else if (imageExts.includes(ext) && requestedFolder === 'backgrounds') {
+      subfolder = 'backgrounds';
     }
 
     const result = await uploadAsset(buffer, originalName, subfolder);

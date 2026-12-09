@@ -2,13 +2,18 @@ export interface StudioGradientPreset {
   id: string;
   name: string;
   css: string;
+  group?: 'pastel' | 'classic';
 }
+
+export type BuiltInBackgroundCategory = 'Giấy cưới' | 'Nền trơn hoa văn' | 'Cổ điển';
 
 export interface StudioBackgroundTexturePreset {
   id: string;
   name: string;
   src: string;
   thumb: string;
+  category?: BuiltInBackgroundCategory;
+  defaultMode?: 'tile' | 'cover' | 'repeat' | 'fixed' | 'scatter';
 }
 
 export const STUDIO_SOLID_BACKGROUND_COLORS: string[] = [
@@ -22,24 +27,247 @@ export const STUDIO_SOLID_BACKGROUND_COLORS: string[] = [
 ];
 
 export const STUDIO_GRADIENT_BACKGROUNDS: StudioGradientPreset[] = [
-  { id: 'grad-01', name: 'Đỏ Cam San Hô', css: 'linear-gradient(90deg, #FF4B2B 0%, #FF416C 100%)' },
-  { id: 'grad-02', name: 'Cam Đào Ánh Nắng', css: 'linear-gradient(135deg, #F7CE68 0%, #FBAB7E 100%)' },
-  { id: 'grad-03', name: 'Xanh Băng Tuyết', css: 'linear-gradient(135deg, #A1C4FD 0%, #C2E9FB 100%)' },
-  { id: 'grad-04', name: 'Cam Hồng Hoàng Hôn', css: 'linear-gradient(45deg, #FF6B6B 0%, #FF8E53 100%)' },
-  { id: 'grad-05', name: 'Tím Lam Chiều Tà', css: 'linear-gradient(45deg, #9357B4 0%, #3A95D9 100%)' },
-  { id: 'grad-06', name: 'Xanh Ngọc Đại Dương', css: 'linear-gradient(45deg, #4A95E1 0%, #52E0C4 100%)' },
-  { id: 'grad-07', name: 'Xanh Mint Tươi Mát', css: 'linear-gradient(45deg, #43E97B 0%, #38F9D7 100%)' },
-  { id: 'grad-08', name: 'Xanh Bơ Pastel', css: 'linear-gradient(45deg, #A8E6CF 0%, #DCEDC1 100%)' },
-  { id: 'grad-09', name: 'Hồng Đào Lãng Mạn', css: 'linear-gradient(45deg, #FFCDA5 0%, #FF6B8B 100%)' },
-  { id: 'grad-10', name: 'Tím Hoàng Gia', css: 'linear-gradient(45deg, #8E2DE2 0%, #4A00E0 100%)' },
-  { id: 'grad-11', name: 'Hồng Sen Quyến Rũ', css: 'linear-gradient(45deg, #F551C4 0%, #BC1E78 100%)' },
-  { id: 'grad-12', name: 'Xanh Biển Sâu', css: 'linear-gradient(45deg, #02B3DC 0%, #0085AD 100%)' },
-  { id: 'grad-13', name: 'Vàng Hổ Phách', css: 'linear-gradient(45deg, #F7971E 0%, #FFD200 100%)' },
-  { id: 'grad-14', name: 'Xanh Thiên Thanh', css: 'linear-gradient(45deg, #56CCF2 0%, #2F80ED 100%)' },
-  { id: 'grad-15', name: 'Tím Oải Hương', css: 'linear-gradient(45deg, #A770EF 0%, #CF8BF3 100%)' },
+  // Hot Pastel Wedding Gradients
+  {
+    id: 'pastel-01',
+    name: 'Hồng Phấn Sương Mai',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #FFF5F7 0%, #FFE4EC 52%, #FAD0E0 100%)',
+  },
+  {
+    id: 'pastel-02',
+    name: 'Đào Kem Ngọt Ngào',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #FFF8F1 0%, #FFE8D6 50%, #FFD6C2 100%)',
+  },
+  {
+    id: 'pastel-03',
+    name: 'Anh Đào Mộng Mơ',
+    group: 'pastel',
+    css: 'radial-gradient(circle at 20% 20%, #FFEAF2 0%, transparent 55%), radial-gradient(circle at 80% 80%, #FCE1FF 0%, transparent 55%), linear-gradient(135deg, #FFF7FA 0%, #FFE4EE 100%)',
+  },
+  {
+    id: 'pastel-04',
+    name: 'Xanh Bơ Sương Mù',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #F4FBF6 0%, #E1F4E8 52%, #D2EBD9 100%)',
+  },
+  {
+    id: 'pastel-05',
+    name: 'Oải Hương Sữa',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #FAF6FF 0%, #EFE4FF 52%, #E4D4FC 100%)',
+  },
+  {
+    id: 'pastel-06',
+    name: 'Champagne Ngọc Trai',
+    group: 'pastel',
+    css: 'linear-gradient(145deg, #FFFDF8 0%, #FAF0DF 52%, #F2E2CA 100%)',
+  },
+  {
+    id: 'pastel-07',
+    name: 'Bình Minh Kẹo Bông',
+    group: 'pastel',
+    css: 'linear-gradient(125deg, #FFE4EC 0%, #FFF2DE 50%, #E2F2FF 100%)',
+  },
+  {
+    id: 'pastel-08',
+    name: 'Trà Sữa Matcha',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #F9FAF3 0%, #EBF2DF 52%, #DCE8CB 100%)',
+  },
+  {
+    id: 'pastel-09',
+    name: 'Xanh Trời Mây Trắng',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #F4FAFF 0%, #E1F2FF 52%, #D0E8FF 100%)',
+  },
+  {
+    id: 'pastel-10',
+    name: 'Hồng Thạch Anh Lụa',
+    group: 'pastel',
+    css: 'radial-gradient(circle at 80% 15%, #FFE3E9 0%, transparent 52%), radial-gradient(circle at 18% 85%, #FFF0E1 0%, transparent 55%), linear-gradient(160deg, #FFF9FA 0%, #FCE6EC 100%)',
+  },
+  {
+    id: 'pastel-11',
+    name: 'Hoàng Hôn Pastel',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #FFE6DE 0%, #FFD6E8 50%, #EAE2FF 100%)',
+  },
+  {
+    id: 'pastel-12',
+    name: 'Bạc Hà Ngọt',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #F2FCF9 0%, #DCF7EE 52%, #CBEFE4 100%)',
+  },
+  {
+    id: 'pastel-13',
+    name: 'Tím Tử Đinh Hương',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #FDF4FA 0%, #F5E1F6 52%, #E8CFF3 100%)',
+  },
+  {
+    id: 'pastel-14',
+    name: 'Kem Bơ Nắng Sớm',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #FFFCF0 0%, #FFF5CF 52%, #FCEBB6 100%)',
+  },
+  {
+    id: 'pastel-15',
+    name: 'Hồng Cánh Sen Nhạt',
+    group: 'pastel',
+    css: 'linear-gradient(160deg, #FFF9FB 0%, #FFEBF2 48%, #F8D4E2 100%)',
+  },
+  {
+    id: 'pastel-16',
+    name: 'Ánh Ngọc Hồng Lam',
+    group: 'pastel',
+    css: 'radial-gradient(circle at 25% 25%, #E3F5FF 0%, transparent 55%), radial-gradient(circle at 82% 78%, #FFE4F0 0%, transparent 55%), linear-gradient(135deg, #F9FCFF 0%, #F5ECFA 100%)',
+  },
+  {
+    id: 'pastel-17',
+    name: 'Lụa Kem Hồng Đào',
+    group: 'pastel',
+    css: 'linear-gradient(135deg, #FDF8F3 0%, #FBEAE2 52%, #F6D8CE 100%)',
+  },
+  {
+    id: 'pastel-18',
+    name: 'Sương Mù Xanh Ngọc',
+    group: 'pastel',
+    css: 'radial-gradient(circle at 75% 20%, #DFF7F2 0%, transparent 50%), radial-gradient(circle at 20% 80%, #EAF3FF 0%, transparent 50%), linear-gradient(145deg, #F7FCFB 0%, #E7F5F2 100%)',
+  },
+  // Classic Gradients
+  { id: 'grad-01', name: 'Đỏ Cam San Hô', group: 'classic', css: 'linear-gradient(90deg, #FF4B2B 0%, #FF416C 100%)' },
+  { id: 'grad-02', name: 'Cam Đào Ánh Nắng', group: 'classic', css: 'linear-gradient(135deg, #F7CE68 0%, #FBAB7E 100%)' },
+  { id: 'grad-03', name: 'Xanh Băng Tuyết', group: 'classic', css: 'linear-gradient(135deg, #A1C4FD 0%, #C2E9FB 100%)' },
+  { id: 'grad-04', name: 'Cam Hồng Hoàng Hôn', group: 'classic', css: 'linear-gradient(45deg, #FF6B6B 0%, #FF8E53 100%)' },
+  { id: 'grad-05', name: 'Tím Lam Chiều Tà', group: 'classic', css: 'linear-gradient(45deg, #9357B4 0%, #3A95D9 100%)' },
+  { id: 'grad-06', name: 'Xanh Ngọc Đại Dương', group: 'classic', css: 'linear-gradient(45deg, #4A95E1 0%, #52E0C4 100%)' },
+  { id: 'grad-07', name: 'Xanh Mint Tươi Mát', group: 'classic', css: 'linear-gradient(45deg, #43E97B 0%, #38F9D7 100%)' },
+  { id: 'grad-08', name: 'Xanh Bơ Pastel Cổ Điển', group: 'classic', css: 'linear-gradient(45deg, #A8E6CF 0%, #DCEDC1 100%)' },
+  { id: 'grad-09', name: 'Hồng Đào Lãng Mạn', group: 'classic', css: 'linear-gradient(45deg, #FFCDA5 0%, #FF6B8B 100%)' },
+  { id: 'grad-10', name: 'Tím Hoàng Gia', group: 'classic', css: 'linear-gradient(45deg, #8E2DE2 0%, #4A00E0 100%)' },
+  { id: 'grad-11', name: 'Hồng Sen Quyến Rũ', group: 'classic', css: 'linear-gradient(45deg, #F551C4 0%, #BC1E78 100%)' },
+  { id: 'grad-12', name: 'Xanh Biển Sâu', group: 'classic', css: 'linear-gradient(45deg, #02B3DC 0%, #0085AD 100%)' },
+  { id: 'grad-13', name: 'Vàng Hổ Phách', group: 'classic', css: 'linear-gradient(45deg, #F7971E 0%, #FFD200 100%)' },
+  { id: 'grad-14', name: 'Xanh Thiên Thanh', group: 'classic', css: 'linear-gradient(45deg, #56CCF2 0%, #2F80ED 100%)' },
+  { id: 'grad-15', name: 'Tím Oải Hương', group: 'classic', css: 'linear-gradient(45deg, #A770EF 0%, #CF8BF3 100%)' },
 ];
 
 export const STUDIO_PRESET_BACKGROUND_TEXTURES: StudioBackgroundTexturePreset[] = [
+  // Curated Wedding Papers & Subtle Embossed Patterns
+  {
+    id: 'curated-paper-01',
+    name: 'Giấy mỹ thuật kem sợi',
+    src: '/assets/backgrounds/curated/giay-my-thuat-kem-soi.jpg',
+    thumb: '/assets/backgrounds/curated/giay-my-thuat-kem-soi.jpg',
+    category: 'Giấy cưới',
+    defaultMode: 'tile',
+  },
+  {
+    id: 'curated-paper-02',
+    name: 'Giấy Dó ngà thủ công',
+    src: '/assets/backgrounds/curated/giay-do-nga.svg',
+    thumb: '/assets/backgrounds/curated/giay-do-nga.svg',
+    category: 'Giấy cưới',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-paper-03',
+    name: 'Giấy Linen lụa kem',
+    src: '/assets/backgrounds/curated/giay-linen-lua-kem.svg',
+    thumb: '/assets/backgrounds/curated/giay-linen-lua-kem.svg',
+    category: 'Giấy cưới',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-paper-04',
+    name: 'Giấy phấn hồng pastel',
+    src: '/assets/backgrounds/curated/giay-phan-hong-pastel.svg',
+    thumb: '/assets/backgrounds/curated/giay-phan-hong-pastel.svg',
+    category: 'Giấy cưới',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-paper-05',
+    name: 'Giấy xanh Sage mịn',
+    src: '/assets/backgrounds/curated/giay-xanh-sage-min.svg',
+    thumb: '/assets/backgrounds/curated/giay-xanh-sage-min.svg',
+    category: 'Giấy cưới',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-paper-06',
+    name: 'Giấy ánh kim Champagne',
+    src: '/assets/backgrounds/curated/giay-anh-kim-champagne.svg',
+    thumb: '/assets/backgrounds/curated/giay-anh-kim-champagne.svg',
+    category: 'Giấy cưới',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-01',
+    name: 'Vân hoa hồng chìm kem',
+    src: '/assets/backgrounds/curated/van-hoa-hong-chim-kem.svg',
+    thumb: '/assets/backgrounds/curated/van-hoa-hong-chim-kem.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-02',
+    name: 'Vân lá bạch đàn chìm',
+    src: '/assets/backgrounds/curated/van-la-bach-dan-chim.svg',
+    thumb: '/assets/backgrounds/curated/van-la-bach-dan-chim.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-03',
+    name: 'Vân vòm cưới tối giản',
+    src: '/assets/backgrounds/curated/van-vom-cuoi-toi-gian.svg',
+    thumb: '/assets/backgrounds/curated/van-vom-cuoi-toi-gian.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-04',
+    name: 'Hoa văn Damask cổ điển',
+    src: '/assets/backgrounds/curated/hoa-van-damask-co-dien.svg',
+    thumb: '/assets/backgrounds/curated/hoa-van-damask-co-dien.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-05',
+    name: 'Họa tiết chữ Hỷ chìm',
+    src: '/assets/backgrounds/curated/hoa-tiet-chu-hy-chim.svg',
+    thumb: '/assets/backgrounds/curated/hoa-tiet-chu-hy-chim.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-06',
+    name: 'Chấm kim tuyến nhũ vàng',
+    src: '/assets/backgrounds/curated/cham-kim-tuyen-nhu-vang.svg',
+    thumb: '/assets/backgrounds/curated/cham-kim-tuyen-nhu-vang.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-07',
+    name: 'Vân lụa sóng nước ngọc',
+    src: '/assets/backgrounds/curated/van-lua-song-nuoc-ngoc.svg',
+    thumb: '/assets/backgrounds/curated/van-lua-song-nuoc-ngoc.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
+  {
+    id: 'curated-pattern-08',
+    name: 'Kẻ caro mảnh kiểu Hàn',
+    src: '/assets/backgrounds/curated/ke-caro-manh-kieu-han.svg',
+    thumb: '/assets/backgrounds/curated/ke-caro-manh-kieu-han.svg',
+    category: 'Nền trơn hoa văn',
+    defaultMode: 'repeat',
+  },
   {
     "id": "preset-bg-01",
     "name": "Nền nhung đỏ",
@@ -50,25 +278,29 @@ export const STUDIO_PRESET_BACKGROUND_TEXTURES: StudioBackgroundTexturePreset[] 
     "id": "preset-bg-02",
     "name": "Nền giấy kem",
     "src": "/assets/backgrounds/presets/mldw1mdn28infjta.webp",
-    "thumb": "/assets/backgrounds/presets/thumbs/mldw1mdn28infjta.webp"
+    "thumb": "/assets/backgrounds/presets/thumbs/mldw1mdn28infjta.webp",
+    "category": "Giấy cưới"
   },
   {
     "id": "preset-bg-03",
     "name": "Nền giấy vân kem",
     "src": "/assets/backgrounds/presets/mkskz4ny8ruhppa9.webp",
-    "thumb": "/assets/backgrounds/presets/thumbs/mkskz4ny8ruhppa9.webp"
+    "thumb": "/assets/backgrounds/presets/thumbs/mkskz4ny8ruhppa9.webp",
+    "category": "Giấy cưới"
   },
   {
     "id": "preset-bg-04",
     "name": "Nền trắng kem trơn",
     "src": "/assets/backgrounds/presets/mj63stx45kzeibis.webp",
-    "thumb": "/assets/backgrounds/presets/thumbs/mj63stx45kzeibis.webp"
+    "thumb": "/assets/backgrounds/presets/thumbs/mj63stx45kzeibis.webp",
+    "category": "Giấy cưới"
   },
   {
     "id": "preset-bg-05",
     "name": "Nền giấy trắng",
     "src": "/assets/backgrounds/presets/miwpfurobs21mzu3.webp",
-    "thumb": "/assets/backgrounds/presets/thumbs/miwpfurobs21mzu3.webp"
+    "thumb": "/assets/backgrounds/presets/thumbs/miwpfurobs21mzu3.webp",
+    "category": "Giấy cưới"
   },
   {
     "id": "preset-bg-06",

@@ -4,10 +4,6 @@
     {
       "path": "/api/cron/daily",
       "schedule": "0 1 * * *"
-    },
-    {
-      "path": "/api/cron/sites-sweep",
-      "schedule": "0 */6 * * *"
     }
   ]
 }

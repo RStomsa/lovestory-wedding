@@ -13,6 +13,7 @@ interface Props {
   primaryColor?: string; // e.g. '#8C7355' or '#590d22'
   coverId?: string; // 'default' | 'pink_clouds' | 'green_envelope' | 'white_envelope' | 'rose_garden' | 'red_garden' | 'pastel_garden' | 'blue_garden'
   autoOpen?: boolean;
+  contained?: boolean;
 }
 
 const ENVELOPE_THEMES: Record<string, {
@@ -134,6 +135,7 @@ export default function EnvelopeOpeningEffect({
   primaryColor = '#8C7355',
   coverId = 'default',
   autoOpen = false,
+  contained = false,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -143,7 +145,7 @@ export default function EnvelopeOpeningEffect({
 
   // Allow Escape key to close preview when onClose is provided
   React.useEffect(() => {
-    if (!onClose || isOpen) return;
+    if (contained || !onClose || isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
@@ -151,7 +153,7 @@ export default function EnvelopeOpeningEffect({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, isOpen]);
+  }, [contained, onClose, isOpen]);
 
   const handleOpenEnvelope = React.useCallback(() => {
     if (isOpen || isAnimating) return;
@@ -193,14 +195,14 @@ export default function EnvelopeOpeningEffect({
   return (
     <div
       onClick={handleOpenEnvelope}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-700 select-none ${
+      className={`${contained ? 'absolute inset-0 z-20 p-3' : 'fixed inset-0 z-50 p-4'} flex items-center justify-center transition-all duration-700 select-none ${
         isOpen
           ? 'bg-black/20 backdrop-blur-none pointer-events-none opacity-0 -translate-y-12'
           : 'bg-stone-950/85 backdrop-blur-md cursor-pointer'
       }`}
     >
       {/* Optional Direct Close Button if hosted in modal / preview */}
-      {onClose && !isOpen && (
+      {onClose && !isOpen && !contained && (
         <button
           type="button"
           onClick={(e) => {
@@ -215,10 +217,14 @@ export default function EnvelopeOpeningEffect({
         </button>
       )}
 
-      {/* Container Envelope with 3D perspective - Portrait on mobile to fit phone screen, 4:3 on desktop */}
+      {/* Container Envelope with 3D perspective */}
       <div
         onClick={handleOpenEnvelope}
-        className="relative w-full max-w-[340px] sm:max-w-[420px] h-[520px] max-h-[82vh] sm:h-auto sm:aspect-[4/3] flex items-center justify-center transition-all cursor-pointer"
+        className={`relative flex items-center justify-center transition-all cursor-pointer ${
+          contained
+            ? 'w-full max-w-[260px] h-[195px] sm:max-w-[290px] sm:h-[215px]'
+            : 'w-full max-w-[340px] sm:max-w-[420px] h-[520px] max-h-[82vh] sm:h-auto sm:aspect-[4/3]'
+        }`}
         style={{ perspective: '1200px' }}
       >
         {/* Envelope Body (Background Pocket) */}

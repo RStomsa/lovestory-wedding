@@ -5,23 +5,27 @@ import {
   getAllSystemGraphics,
   getGraphicFolders,
   getAllSystemMusic,
+  getCustomBackgrounds,
+  getBuiltInBackgrounds,
 } from '@/lib/systemAssetsService';
 import AssetsManagerClient from './AssetsManagerClient';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Quản Lý Tài Nguyên Studio (Font, Đồ Họa, Thư Mục, Nhạc) — LoveStory Admin',
+  title: 'Quản Lý Tài Nguyên Studio (Font, Đồ Họa, Hình Nền, Nhạc) — LoveStory Admin',
 };
 
 export default async function AdminAssetsPage() {
   await requireAdmin();
 
-  const [fonts, graphics, folders] = await Promise.all([
+  const [fonts, graphics, folders, customBackgrounds] = await Promise.all([
     getAllSystemFonts(),
     getAllSystemGraphics(),
     getGraphicFolders(),
+    getCustomBackgrounds(true),
   ]);
+  const builtInBackgrounds = getBuiltInBackgrounds();
   const music = getAllSystemMusic();
 
   return (
@@ -31,6 +35,8 @@ export default async function AdminAssetsPage() {
         initialGraphics={graphics}
         initialFolders={folders}
         initialMusic={music}
+        initialCustomBackgrounds={customBackgrounds}
+        initialBuiltInBackgrounds={builtInBackgrounds}
       />
     </div>
   );

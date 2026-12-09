@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <defs>
+    <filter id="roseGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="23" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0.85  0 0 0 0 0.56  0 0 0 0 0.62  0 0 0 0.065 0" />
+    </filter>
+    <radialGradient id="blushGlow1" cx="30%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="#FCE4EC" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#FDF5F7" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="blushGlow2" cx="76%" cy="74%" r="45%">
+      <stop offset="0%" stop-color="#FDE8EE" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#FDF5F7" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="320" height="320" fill="#FDF5F7" />
+  <rect width="320" height="320" fill="url(#blushGlow1)" />
+  <rect width="320" height="320" fill="url(#blushGlow2)" />
+  <rect width="320" height="320" filter="url(#roseGrain)" />
+  <g stroke="#E6B8C3" stroke-width="0.65" stroke-linecap="round" fill="none" opacity="0.28">
+    <path d="M36 48 Q56 40 72 52" />
+    <path d="M220 96 C236 106 250 96 266 108" />
+    <path d="M90 212 Q112 204 128 218" />
+    <path d="M240 258 Q258 246 276 260" />
+  </g>
+</svg>

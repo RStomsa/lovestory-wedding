@@ -52,34 +52,64 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
   const [previewGuestName, setPreviewGuestName] = useState('Gia Đình Bác Hùng');
   const [copiedGuestLink, setCopiedGuestLink] = useState(false);
   const [showGuestBar, setShowGuestBar] = useState(false);
-  const [viewportWidth, setViewportWidth] = useState(
-    typeof window !== 'undefined' ? window.innerWidth : 1024
-  );
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1024,
+    h: typeof window !== 'undefined' ? window.innerHeight : 768,
+  });
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const syncViewport = () => setViewportWidth(window.innerWidth);
+    const syncViewport = () =>
+      setViewportSize({ w: window.innerWidth, h: window.innerHeight });
     syncViewport();
     window.addEventListener('resize', syncViewport);
     return () => window.removeEventListener('resize', syncViewport);
   }, []);
 
-  // Exact Pixel Scaling:
-  // Base canvas is 500px wide. Desktop mockup inner screen is 360px; real mobile fills screen width cleanly.
-  const isSmallMobile = viewportWidth < 640;
-  const INNER_SCREEN_WIDTH = isSmallMobile ? Math.max(300, viewportWidth) : 360;
+  // Exact 1:1 Aspect-Locked Pixel Scaling matching Studio Canvas Screen Folds (500 x 850):
+  // Every Màn (850px on canvas) fits the exact phone inner screen height so Màn 2 never leaks into Màn 1.
+  const canvasW = canvas.width || 500;
   const FOLD_HEIGHT_CANVAS = 850;
-  const phoneScale = INNER_SCREEN_WIDTH / (canvas.width || 500);
-  const sectionFoldHeight = FOLD_HEIGHT_CANVAS * phoneScale;
+  const isSmallMobile = viewportSize.w < 640;
+
+  const desktopMaxInnerH = Math.max(
+    460,
+    Math.min(680, viewportSize.h - (showGuestBar ? 225 : 185))
+  );
+  const desktopInnerWidth = Math.min(
+    390,
+    Math.round((desktopMaxInnerH * canvasW) / FOLD_HEIGHT_CANVAS)
+  );
+  const INNER_SCREEN_WIDTH = isSmallMobile
+    ? Math.max(300, viewportSize.w)
+    : desktopInnerWidth;
+  const phoneScale = INNER_SCREEN_WIDTH / canvasW;
+  const sectionFoldHeight = Math.round(FOLD_HEIGHT_CANVAS * phoneScale);
+  const scaledPhoneCanvasHeight = Math.round((canvas.height || 5200) * phoneScale);
+
+  const fullMaxH = Math.max(
+    480,
+    Math.min(FOLD_HEIGHT_CANVAS, viewportSize.h - (showGuestBar ? 195 : 155))
+  );
+  const fullScale = Math.min(
+    1,
+    fullMaxH / FOLD_HEIGHT_CANVAS,
+    Math.max(300, viewportSize.w - 32) / canvasW
+  );
+  const fullScreenWidth = Math.round(canvasW * fullScale);
+  const fullScreenHeight = Math.round(FOLD_HEIGHT_CANVAS * fullScale);
+  const scaledFullCanvasHeight = Math.round((canvas.height || 5200) * fullScale);
+
   const totalSections = Math.max(1, Math.ceil((canvas.height || 5200) / FOLD_HEIGHT_CANVAS));
 
   // Handle scroll section tracking
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const scrollTop = e.currentTarget.scrollTop;
+    const stepH = viewMode === 'phone' ? sectionFoldHeight : fullScreenHeight;
     const activeIdx = Math.min(
       totalSections - 1,
-      Math.max(0, Math.round(scrollTop / (viewMode === 'phone' ? sectionFoldHeight : FOLD_HEIGHT_CANVAS)))
+      Math.max(0, Math.round(scrollTop / Math.max(1, stepH)))
     );
     if (activeIdx !== currentSection) {
       setCurrentSection(activeIdx);
@@ -89,7 +119,7 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
   const scrollToSection = (idx: number) => {
     const targetIdx = Math.max(0, Math.min(totalSections - 1, idx));
     if (scrollContainerRef.current) {
-      const stepH = viewMode === 'phone' ? sectionFoldHeight : FOLD_HEIGHT_CANVAS;
+      const stepH = viewMode === 'phone' ? sectionFoldHeight : fullScreenHeight;
       scrollContainerRef.current.scrollTo({
         top: targetIdx * stepH,
         behavior: 'smooth',
@@ -495,22 +525,24 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
       {/* Main Preview Container */}
       <div className="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden relative">
         {viewMode === 'phone' ? (
-          /* Realistic iPhone 15 Pro Titanium Mockup Frame on desktop; native full-bleed on real mobile */
-          <div className="relative w-full sm:w-[384px] h-full sm:h-[780px] sm:max-h-[86vh] bg-stone-900 rounded-none sm:rounded-[50px] p-0 sm:p-3 shadow-2xl border-0 sm:border-[5px] border-stone-700 sm:ring-1 ring-white/10 flex flex-col items-center overflow-hidden">
-            {/* Dynamic Island Notch (Desktop preview only) */}
-            <div className="hidden sm:flex absolute top-4 z-40 w-28 h-6 bg-black rounded-full items-center justify-between px-2.5 pointer-events-none">
-              <div className="w-2.5 h-2.5 rounded-full bg-stone-800/80" />
-              <div className="w-2 h-2 rounded-full bg-blue-950/60" />
+          /* Realistic iPhone 15 Pro Titanium Mockup Frame hugging the exact 500:850 Màn 1 screen ratio */
+          <div className="relative w-full h-full sm:w-auto sm:h-auto bg-stone-900 rounded-none sm:rounded-[48px] p-0 sm:p-2.5 sm:pt-7 shadow-2xl border-0 sm:border-[5px] border-stone-700 sm:ring-1 ring-white/10 flex flex-col items-center overflow-hidden">
+            {/* Dynamic Island Notch anchored inside top bezel so it never covers Màn 1 header */}
+            <div className="hidden sm:flex absolute top-2 left-1/2 -translate-x-1/2 z-40 w-24 h-3.5 bg-black rounded-full items-center justify-between px-2 pointer-events-none">
+              <div className="w-2 h-2 rounded-full bg-stone-800/80" />
+              <div className="w-1.5 h-1.5 rounded-full bg-blue-950/60" />
             </div>
 
-            {/* Inner Phone Screen */}
+            {/* Inner Phone Screen - exact Màn 1 height on desktop so Màn 2 does not bleed in */}
             <div
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className={`relative w-full sm:w-[360px] h-full rounded-none sm:rounded-[40px] overflow-y-auto overflow-x-hidden no-scrollbar shadow-inner ${
+              className={`relative rounded-none sm:rounded-[38px] overflow-y-auto overflow-x-hidden no-scrollbar shadow-inner ${
                 scrollMode === 'snap' ? 'snap-y snap-mandatory scroll-smooth' : 'scroll-smooth'
               }`}
               style={{
+                width: isSmallMobile ? '100%' : `${INNER_SCREEN_WIDTH}px`,
+                height: isSmallMobile ? '100%' : `${sectionFoldHeight}px`,
                 backgroundColor: canvas.background,
                 scrollBehavior: 'smooth',
               }}
@@ -571,7 +603,7 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
                     enabled={canvas.fallingEffect.enabled}
                     type={canvas.fallingEffect.type || 'snow'}
                     width={INNER_SCREEN_WIDTH}
-                    height={780}
+                    height={sectionFoldHeight}
                   />
                 </div>
               )}
@@ -580,26 +612,36 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
               <div
                 style={{
                   width: `${INNER_SCREEN_WIDTH}px`,
-                  height: `${canvas.height * phoneScale}px`,
+                  height: `${scaledPhoneCanvasHeight}px`,
                   position: 'relative',
                 }}
               >
-                {/* Section Snap Targets for smooth page-by-page swiping */}
+                {/* Section Snap Targets for smooth page-by-page swiping aligned 1:1 with Màn 1, Màn 2... */}
                 {scrollMode === 'snap' && (
                   <div className="absolute inset-0 pointer-events-none z-10">
-                    {Array.from({ length: totalSections }).map((_, idx) => (
-                      <div
-                        key={`snap-${idx}`}
-                        className="snap-start snap-always w-full"
-                        style={{ height: `${sectionFoldHeight}px` }}
-                      />
-                    ))}
+                    {Array.from({ length: totalSections }).map((_, idx) => {
+                      const remainingH = Math.max(
+                        1,
+                        scaledPhoneCanvasHeight - idx * sectionFoldHeight
+                      );
+                      const snapH =
+                        idx === totalSections - 1
+                          ? Math.min(sectionFoldHeight, remainingH)
+                          : sectionFoldHeight;
+                      return (
+                        <div
+                          key={`snap-${idx}`}
+                          className="snap-start snap-always w-full"
+                          style={{ height: `${snapH}px` }}
+                        />
+                      );
+                    })}
                   </div>
                 )}
 
                 <div
                   style={{
-                    width: `${canvas.width}px`,
+                    width: `${canvasW}px`,
                     height: `${canvas.height}px`,
                     transform: `scale(${phoneScale})`,
                     transformOrigin: 'top left',
@@ -652,12 +694,15 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
             )}
           </div>
         ) : (
-          /* Fullscreen Scrollable Canvas View */
-          <div className="relative w-full max-w-lg h-full max-h-[88vh]">
+          /* Fullscreen Scrollable Canvas View locked 1:1 to 500x850 screen folds */
+          <div
+            className="relative mx-auto"
+            style={{ width: `${fullScreenWidth}px`, height: `${fullScreenHeight}px` }}
+          >
             <div
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className={`w-full h-full rounded-none sm:rounded-3xl overflow-y-auto overflow-x-hidden shadow-2xl relative border border-stone-800 ${
+              className={`w-full h-full rounded-none sm:rounded-3xl overflow-y-auto overflow-x-hidden no-scrollbar shadow-2xl relative border border-stone-800 ${
                 scrollMode === 'snap' ? 'snap-y snap-mandatory scroll-smooth' : 'scroll-smooth'
               }`}
               style={{ backgroundColor: canvas.background, scrollBehavior: 'smooth' }}
@@ -668,35 +713,55 @@ export default function StudioPreviewModal({ isOpen, onClose }: StudioPreviewMod
                   <StudioFallingOverlay
                     enabled={canvas.fallingEffect.enabled}
                     type={canvas.fallingEffect.type || 'snow'}
-                    width={canvas.width}
-                    height={canvas.height}
+                    width={fullScreenWidth}
+                    height={fullScreenHeight}
                   />
-                </div>
-              )}
-
-              {/* Snap Targets for Fullscreen */}
-              {scrollMode === 'snap' && (
-                <div className="absolute inset-0 pointer-events-none z-10">
-                  {Array.from({ length: totalSections }).map((_, idx) => (
-                    <div
-                      key={`snap-full-${idx}`}
-                      className="snap-start snap-always w-full"
-                      style={{ height: `${FOLD_HEIGHT_CANVAS}px` }}
-                    />
-                  ))}
                 </div>
               )}
 
               <div
                 style={{
-                  width: `${canvas.width}px`,
-                  height: `${canvas.height}px`,
-                  background: canvas.background,
+                  width: `${fullScreenWidth}px`,
+                  height: `${scaledFullCanvasHeight}px`,
+                  position: 'relative',
                 }}
-                className="relative mx-auto"
               >
-                <CanvasBackgroundLayer canvas={canvas} />
-                {elements.map((el) => renderPreviewElement(el))}
+                {/* Snap Targets for Fullscreen */}
+                {scrollMode === 'snap' && (
+                  <div className="absolute inset-0 pointer-events-none z-10">
+                    {Array.from({ length: totalSections }).map((_, idx) => {
+                      const remainingH = Math.max(
+                        1,
+                        scaledFullCanvasHeight - idx * fullScreenHeight
+                      );
+                      const snapH =
+                        idx === totalSections - 1
+                          ? Math.min(fullScreenHeight, remainingH)
+                          : fullScreenHeight;
+                      return (
+                        <div
+                          key={`snap-full-${idx}`}
+                          className="snap-start snap-always w-full"
+                          style={{ height: `${snapH}px` }}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    width: `${canvasW}px`,
+                    height: `${canvas.height}px`,
+                    transform: `scale(${fullScale})`,
+                    transformOrigin: 'top left',
+                    background: canvas.background,
+                  }}
+                  className="relative"
+                >
+                  <CanvasBackgroundLayer canvas={canvas} />
+                  {elements.map((el) => renderPreviewElement(el))}
+                </div>
               </div>
             </div>
 

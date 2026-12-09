@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image as ImageIcon,
   Loader2,
@@ -10,6 +10,8 @@ import {
   ChevronDown,
   ChevronUp,
   X,
+  Sparkles,
+  Shuffle,
 } from 'lucide-react';
 import { useStudioStore } from './studioStore';
 import {
@@ -18,8 +20,10 @@ import {
   STUDIO_PRESET_BACKGROUND_TEXTURES,
 } from '@/data/studioBackgroundPresets';
 import { BACKGROUND_IMAGE_MODES } from '@/lib/studioElementRenderHelpers';
+import type { SystemBackgroundItem } from '@/lib/systemAssetsService';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 import CanvasBackgroundImageControls from './CanvasBackgroundImageControls';
+import BackgroundGraphicMotifPicker from './BackgroundGraphicMotifPicker';
 
 const MY_UPLOADED_BGS_KEY = 'lovestory_my_uploaded_bgs';
 
@@ -72,9 +76,52 @@ export default function StudioBackgroundPicker({
     }
     return [];
   });
-  const [showImageTuning, setShowImageTuning] = useState(false);
+  const [showImageTuning, setShowImageTuning] = useState(() =>
+    canvas.backgroundImageMode === 'scatter'
+  );
   const [showAdvancedDesktopTools, setShowAdvancedDesktopTools] = useState(false);
+  const [adminBackgrounds, setAdminBackgrounds] = useState<SystemBackgroundItem[]>([]);
+  const [bgCategoryFilter, setBgCategoryFilter] = useState<
+    'all' | 'admin' | 'Giấy cưới' | 'Nền trơn hoa văn' | 'Cổ điển'
+  >('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/studio/assets', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && Array.isArray(data.backgrounds)) {
+          setAdminBackgrounds(data.backgrounds);
+        }
+      })
+      .catch(() => {
+        // Ignore silent fetch errors inside picker
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const pastelGradients = useMemo(
+    () => STUDIO_GRADIENT_BACKGROUNDS.filter((g) => g.group === 'pastel'),
+    []
+  );
+  const classicGradients = useMemo(
+    () => STUDIO_GRADIENT_BACKGROUNDS.filter((g) => g.group !== 'pastel'),
+    []
+  );
+  const filteredBuiltInTextures = useMemo(() => {
+    if (bgCategoryFilter === 'admin') return [];
+    if (bgCategoryFilter === 'all') return STUDIO_PRESET_BACKGROUND_TEXTURES;
+    return STUDIO_PRESET_BACKGROUND_TEXTURES.filter(
+      (t) => (t.category || 'Cổ điển') === bgCategoryFilter
+    );
+  }, [bgCategoryFilter]);
+  const filteredAdminBackgrounds = useMemo(() => {
+    if (bgCategoryFilter === 'all' || bgCategoryFilter === 'admin') return adminBackgrounds;
+    return adminBackgrounds.filter((bg) => bg.category === bgCategoryFilter);
+  }, [adminBackgrounds, bgCategoryFilter]);
 
   const persistMyUploadedBgs = (next: string[]) => {
     setMyUploadedBgs(next);
@@ -217,14 +264,46 @@ export default function StudioBackgroundPicker({
             })}
           </div>
 
-          {/* Gradient Section: Màu nền gradient (exact 15 presets in 6-col grid: 6 + 6 + 3) */}
+          {/* Trending Pastel Gradients Section */}
           <div className="space-y-2.5">
-            <h4 className="text-[13px] font-semibold text-stone-900 dark:text-stone-100">
-              Màu nền gradient
+            <h4 className="text-[13px] font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+              <span>Gradient Pastel Hot</span>
             </h4>
 
             <div className={`grid grid-cols-6 ${isMobile ? 'gap-2.5' : 'gap-2'}`}>
-              {STUDIO_GRADIENT_BACKGROUNDS.map((grad) => {
+              {pastelGradients.map((grad) => {
+                const isSelected = !hasActiveBgImage && currentBgNorm === grad.css.toLowerCase();
+                return (
+                  <button
+                    key={grad.id}
+                    type="button"
+                    onClick={() => setCanvasBackground(grad.css)}
+                    title={grad.name}
+                    aria-label={grad.name}
+                    aria-pressed={isSelected}
+                    className={`aspect-square ${
+                      isMobile ? 'rounded-2xl' : 'rounded-xl'
+                    } transition-transform active:scale-90 hover:scale-105 cursor-pointer ${
+                      isSelected
+                        ? 'ring-2 ring-rose-400 ring-offset-2 ring-offset-white dark:ring-offset-stone-900 border border-rose-300'
+                        : 'border border-black/8 dark:border-white/10'
+                    }`}
+                    style={{ background: grad.css }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Classic Gradients Section */}
+          <div className="space-y-2.5">
+            <h4 className="text-[13px] font-semibold text-stone-900 dark:text-stone-100">
+              Gradient cổ điển
+            </h4>
+
+            <div className={`grid grid-cols-6 ${isMobile ? 'gap-2.5' : 'gap-2'}`}>
+              {classicGradients.map((grad) => {
                 const isSelected = !hasActiveBgImage && currentBgNorm === grad.css.toLowerCase();
                 return (
                   <button
@@ -343,6 +422,20 @@ export default function StudioBackgroundPicker({
             )}
           </div>
 
+          <BackgroundGraphicMotifPicker
+            currentSrc={canvas.backgroundImage}
+            onSelectMotif={({ src }) => {
+              const currentOpacity = canvas.backgroundImageOpacity ?? 100;
+              setCanvasBackgroundImage({
+                backgroundImage: src,
+                backgroundImageMode:
+                  canvas.backgroundImageMode === 'repeat' ? 'repeat' : 'scatter',
+                backgroundImageOpacity: currentOpacity >= 85 ? 26 : currentOpacity,
+              });
+              setShowImageTuning(true);
+            }}
+          />
+
           {/* Optional Fine-Tuning Bar when a background image is active */}
           {hasActiveBgImage && showImageTuning && (
             <div className="p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 space-y-2.5">
@@ -354,17 +447,57 @@ export default function StudioBackgroundPicker({
                       key={m.value}
                       type="button"
                       onClick={() => setCanvasBackgroundImage({ backgroundImageMode: m.value })}
-                      className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                        m.value === 'scatter' ? 'col-span-2' : ''
+                      } ${
                         active
                           ? 'bg-rose-600 text-white border-rose-600'
                           : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
                       }`}
                     >
-                      {m.label}
+                      {m.value === 'scatter' && <Shuffle className="w-3 h-3" />}
+                      <span>{m.label}</span>
                     </button>
                   );
                 })}
               </div>
+
+              {(canvas.backgroundImageMode || 'tile') === 'scatter' && (
+                <div className="p-2.5 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCanvasBackgroundImage({
+                        backgroundImageSeed: (canvas.backgroundImageSeed ?? 1) + 1,
+                      })
+                    }
+                    className="w-full py-1.5 px-2.5 rounded-lg bg-white dark:bg-stone-900 border border-rose-300 dark:border-rose-700 hover:bg-rose-100/60 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Shuffle className="w-3.5 h-3.5" />
+                    <span>Đổi bố cục rải hoa ngẫu nhiên</span>
+                  </button>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-stone-600 dark:text-stone-300">
+                      <span>Kích thước hoa văn</span>
+                      <span className="font-mono font-bold">
+                        {canvas.backgroundImageScale ?? 100}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={50}
+                      max={170}
+                      step={5}
+                      value={canvas.backgroundImageScale ?? 100}
+                      onChange={(e) =>
+                        setCanvasBackgroundImage({ backgroundImageScale: Number(e.target.value) })
+                      }
+                      className="w-full accent-rose-500 h-1.5 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-stone-500">
@@ -380,6 +513,28 @@ export default function StudioBackgroundPicker({
                   value={canvas.backgroundImageOpacity ?? 100}
                   onChange={(e) =>
                     setCanvasBackgroundImage({ backgroundImageOpacity: Number(e.target.value) })
+                  }
+                  className="w-full accent-rose-500 h-1.5 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-stone-500">
+                  <span>Lớp phủ dịu (dễ đọc chữ)</span>
+                  <span className="font-mono font-bold text-stone-700 dark:text-stone-200">
+                    {canvas.backgroundOverlayOpacity ?? 0}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={85}
+                  value={canvas.backgroundOverlayOpacity ?? 0}
+                  onChange={(e) =>
+                    setCanvasBackgroundImage({
+                      backgroundOverlayOpacity: Number(e.target.value),
+                      backgroundOverlayColor: canvas.backgroundOverlayColor || '#FAF7F2',
+                    })
                   }
                   className="w-full accent-rose-500 h-1.5 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer"
                 />
@@ -438,48 +593,141 @@ export default function StudioBackgroundPicker({
             </div>
           )}
 
-          {/* Preset Textures Section: Hình nền có sẵn (3-column landscape cards) */}
-          <div className="space-y-2.5">
-            <h4 className="text-[14px] font-bold text-stone-900 dark:text-stone-100">
-              Hình nền có sẵn
-            </h4>
-
-            <div className={`grid grid-cols-3 ${isMobile ? 'gap-2.5' : 'gap-2'}`}>
-              {STUDIO_PRESET_BACKGROUND_TEXTURES.map((tex) => {
-                const isSelected = canvas.backgroundImage === tex.src;
-                return (
-                  <button
-                    key={tex.id}
-                    type="button"
-                    onClick={() =>
-                      setCanvasBackgroundImage({
-                        backgroundImage: tex.src,
-                        backgroundImageMode: 'tile',
-                        backgroundImageOpacity: 100,
-                      })
-                    }
-                    title={tex.name}
-                    aria-label={tex.name}
-                    aria-pressed={isSelected}
-                    className={`group relative aspect-[4/3] rounded-2xl overflow-hidden bg-stone-100 dark:bg-stone-800 transition-all active:scale-95 cursor-pointer ${
-                      isSelected
-                        ? 'ring-2 ring-rose-400 ring-offset-2 ring-offset-white dark:ring-offset-stone-900 border border-rose-300 shadow-xs'
-                        : 'border border-stone-200/80 dark:border-stone-700 hover:border-rose-300'
-                    }`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={tex.thumb}
-                      alt={tex.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-                );
-              })}
-            </div>
+          {/* Category Filter Pills for Built-in & Admin Backgrounds */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {[
+              { id: 'all', label: 'Tất cả' },
+              ...(adminBackgrounds.length > 0
+                ? [{ id: 'admin', label: `Admin tải (${adminBackgrounds.length})` }]
+                : []),
+              { id: 'Giấy cưới', label: 'Giấy cưới' },
+              { id: 'Nền trơn hoa văn', label: 'Nền hoa văn' },
+              { id: 'Cổ điển', label: 'Cổ điển' },
+            ].map((pill) => {
+              const active = bgCategoryFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() =>
+                    setBgCategoryFilter(
+                      pill.id as 'all' | 'admin' | 'Giấy cưới' | 'Nền trơn hoa văn' | 'Cổ điển'
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                      : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
           </div>
+
+          {/* Admin-Uploaded Backgrounds (Live from PostgreSQL via /api/studio/assets) */}
+          {filteredAdminBackgrounds.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-[13px] font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+                <span>Nền từ LoveStory ({filteredAdminBackgrounds.length})</span>
+              </h4>
+
+              <div className={`grid grid-cols-3 ${isMobile ? 'gap-2.5' : 'gap-2'}`}>
+                {filteredAdminBackgrounds.map((bg) => {
+                  const isSelected = canvas.backgroundImage === bg.src;
+                  return (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      onClick={() => {
+                        setCanvasBackgroundImage({
+                          backgroundImage: bg.src,
+                          backgroundImageMode: bg.defaultMode || 'tile',
+                          backgroundImageOpacity: bg.defaultOpacity ?? 100,
+                        });
+                        if (bg.defaultMode === 'scatter') {
+                          setShowImageTuning(true);
+                        }
+                      }}
+                      title={`${bg.name} (${bg.category})`}
+                      aria-label={bg.name}
+                      aria-pressed={isSelected}
+                      className={`group relative aspect-[4/3] rounded-2xl overflow-hidden bg-stone-100 dark:bg-stone-800 transition-all active:scale-95 cursor-pointer ${
+                        isSelected
+                          ? 'ring-2 ring-rose-400 ring-offset-2 ring-offset-white dark:ring-offset-stone-900 border border-rose-300 shadow-xs'
+                          : 'border border-stone-200/80 dark:border-stone-700 hover:border-rose-300'
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveStudioAssetUrl(bg.thumb)}
+                        alt={bg.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 px-1.5 py-0.5 bg-gradient-to-t from-black/65 to-transparent text-[9.5px] font-medium text-white truncate">
+                        {bg.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Preset Textures Section: Giấy cưới & Hình nền có sẵn */}
+          {filteredBuiltInTextures.length > 0 && (
+            <div className="space-y-2.5">
+              <h4 className="text-[14px] font-bold text-stone-900 dark:text-stone-100">
+                Giấy cưới &amp; Hình nền có sẵn
+              </h4>
+
+              <div className={`grid grid-cols-3 ${isMobile ? 'gap-2.5' : 'gap-2'}`}>
+                {filteredBuiltInTextures.map((tex) => {
+                  const isSelected = canvas.backgroundImage === tex.src;
+                  return (
+                    <button
+                      key={tex.id}
+                      type="button"
+                      onClick={() => {
+                        setCanvasBackgroundImage({
+                          backgroundImage: tex.src,
+                          backgroundImageMode: tex.defaultMode || 'tile',
+                          backgroundImageOpacity: 100,
+                        });
+                        if (tex.defaultMode === 'scatter') {
+                          setShowImageTuning(true);
+                        }
+                      }}
+                      title={tex.name}
+                      aria-label={tex.name}
+                      aria-pressed={isSelected}
+                      className={`group relative aspect-[4/3] rounded-2xl overflow-hidden bg-stone-100 dark:bg-stone-800 transition-all active:scale-95 cursor-pointer ${
+                        isSelected
+                          ? 'ring-2 ring-rose-400 ring-offset-2 ring-offset-white dark:ring-offset-stone-900 border border-rose-300 shadow-xs'
+                          : 'border border-stone-200/80 dark:border-stone-700 hover:border-rose-300'
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={tex.thumb}
+                        alt={tex.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 px-1.5 py-0.5 bg-gradient-to-t from-black/55 to-transparent text-[9.5px] font-medium text-white truncate opacity-90 group-hover:opacity-100">
+                        {tex.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Optional Advanced Collage/Merge Tools on Desktop */}
           {!isMobile && (

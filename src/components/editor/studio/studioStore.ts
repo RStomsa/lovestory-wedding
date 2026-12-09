@@ -34,6 +34,8 @@ interface StudioState {
       backgroundImage?: string;
       backgroundImageMode?: CanvasConfig['backgroundImageMode'];
       backgroundImageOpacity?: number;
+      backgroundImageSeed?: number;
+      backgroundImageScale?: number;
       backgroundOverlayOpacity?: number;
       backgroundOverlayColor?: string;
     } | null
@@ -1053,6 +1055,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
             backgroundImage: undefined,
             backgroundImageMode: undefined,
             backgroundImageOpacity: undefined,
+            backgroundImageSeed: undefined,
+            backgroundImageScale: undefined,
             backgroundOverlayOpacity: undefined,
             backgroundOverlayColor: undefined,
           },

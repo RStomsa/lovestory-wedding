@@ -52,6 +52,7 @@ import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 import StudioColorPalette from './StudioColorPalette';
 import StudioBackgroundPicker from './StudioBackgroundPicker';
+import OpeningEffectLivePreview from './OpeningEffectLivePreview';
 import { ALBUM_LAYOUT_OPTIONS, ALBUM_PHOTO_EFFECT_OPTIONS } from './StudioAlbumGallery';
 import { WEDDING_SAMPLE_IMAGES } from '@/lib/studioUtils';
 import { VIDEO_STYLE_OPTIONS } from './StudioVideoPlayer';
@@ -4117,6 +4118,18 @@ export default function StudioMobileBottomSheet() {
                           })}
                         </div>
                       )}
+
+                      <OpeningEffectLivePreview
+                        compact
+                        effectType={canvas.envelopeCover?.effectType || 'envelope'}
+                        coverId={canvas.envelopeCover?.coverId || 'default'}
+                        curtainColor={canvas.envelopeCover?.curtainColor || 'red'}
+                        groomName={canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'}
+                        brideName={canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}
+                        weddingDate={canvas.weddingProfile?.ceremonies?.find((c) => c.isMain)?.date || '28/11/2026'}
+                        cardBackground={canvas.background}
+                        cardBackgroundImage={canvas.backgroundImage}
+                      />
                     </div>
                   )}
                 </div>
@@ -4269,6 +4282,18 @@ export default function StudioMobileBottomSheet() {
                           })}
                         </div>
                       )}
+
+                      <OpeningEffectLivePreview
+                        compact
+                        effectType={canvas.envelopeCover?.effectType || 'envelope'}
+                        coverId={canvas.envelopeCover?.coverId || 'default'}
+                        curtainColor={canvas.envelopeCover?.curtainColor || 'red'}
+                        groomName={canvas.weddingProfile?.groom?.shortName || canvas.weddingProfile?.groom?.fullName || 'Chú Rể'}
+                        brideName={canvas.weddingProfile?.bride?.shortName || canvas.weddingProfile?.bride?.fullName || 'Cô Dâu'}
+                        weddingDate={canvas.weddingProfile?.ceremonies?.find((c) => c.isMain)?.date || '28/11/2026'}
+                        cardBackground={canvas.background}
+                        cardBackgroundImage={canvas.backgroundImage}
+                      />
                     </div>
                   )}
                 </div>

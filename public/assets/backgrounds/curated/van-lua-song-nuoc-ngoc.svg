@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <pattern id="silkWave" width="120" height="60" patternUnits="userSpaceOnUse">
+      <rect width="120" height="60" fill="#FAF8F5" />
+      <g stroke="#E6DFD5" stroke-width="0.85" fill="none" opacity="0.72">
+        <path d="M0 15 Q30 3 60 15 T120 15" />
+        <path d="M0 30 Q30 18 60 30 T120 30" />
+        <path d="M0 45 Q30 33 60 45 T120 45" />
+      </g>
+    </pattern>
+  </defs>
+  <rect width="240" height="240" fill="url(#silkWave)" />
+</svg>

@@ -61,7 +61,7 @@ function getS3Client(): S3Client | null {
 export async function uploadAsset(
   buffer: Buffer,
   originalName: string,
-  subfolder: 'fonts' | 'graphics' | 'music' | 'photos' | 'videos' | 'thumbnails' = 'graphics'
+  subfolder: 'fonts' | 'graphics' | 'music' | 'photos' | 'videos' | 'thumbnails' | 'backgrounds' = 'graphics'
 ): Promise<UploadResult> {
   const ext = path.extname(originalName).toLowerCase();
   const cleanBase = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, '_');

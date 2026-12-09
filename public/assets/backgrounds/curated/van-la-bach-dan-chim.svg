@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <pattern id="eucaPattern" width="120" height="120" patternUnits="userSpaceOnUse">
+      <rect width="120" height="120" fill="#F6F8F4" />
+      <g stroke="#CFD9CB" stroke-width="1" fill="none" stroke-linecap="round" opacity="0.82">
+        <path d="M36 92 C44 68 54 44 64 22" />
+        <ellipse cx="43" cy="68" rx="6" ry="3.5" transform="rotate(-35 43 68)" />
+        <ellipse cx="56" cy="64" rx="6" ry="3.5" transform="rotate(28 56 64)" />
+        <ellipse cx="50" cy="48" rx="5.5" ry="3.2" transform="rotate(-38 50 48)" />
+        <ellipse cx="63" cy="44" rx="5.5" ry="3.2" transform="rotate(24 63 44)" />
+        <ellipse cx="62" cy="26" rx="4.5" ry="2.8" transform="rotate(-12 62 26)" />
+        <path d="M98 106 C92 92 94 78 102 66" />
+        <ellipse cx="91" cy="88" rx="4.5" ry="2.6" transform="rotate(-25 91 88)" />
+        <ellipse cx="103" cy="84" rx="4.5" ry="2.6" transform="rotate(30 103 84)" />
+      </g>
+    </pattern>
+  </defs>
+  <rect width="240" height="240" fill="url(#eucaPattern)" />
+</svg>

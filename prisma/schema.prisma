@@ -227,6 +227,22 @@ model CustomGraphic {
   updatedAt     DateTime @updatedAt
 }
 
+model CustomBackground {
+  id             String   @id @default(cuid())
+  name           String
+  src            String
+  category       String   @default("Giấy cưới") // Giấy cưới | Nền trơn hoa văn | Nền hoa lá | Nền Admin tải lên | Khác
+  defaultMode    String   @default("tile") // tile | cover | repeat | fixed | scatter
+  defaultOpacity Int      @default(100)
+  isActive       Boolean  @default(true)
+  userId         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([category])
+  @@index([isActive])
+}
+
 model SystemSetting {
   key       String   @id
   value     String

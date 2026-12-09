@@ -11,6 +11,7 @@ interface ExtraOpeningEffectsProps {
   guestName?: string;
   onOpen?: () => void;
   onClose?: () => void;
+  contained?: boolean;
 }
 
 export default function ExtraOpeningEffects({
@@ -20,17 +21,18 @@ export default function ExtraOpeningEffects({
   guestName,
   onOpen,
   onClose,
+  contained = false,
 }: ExtraOpeningEffectsProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (!onClose || isOpen) return;
+    if (contained || !onClose || isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, isOpen]);
+  }, [contained, onClose, isOpen]);
 
   const handleOpen = () => {
     if (isOpen) return;
@@ -50,9 +52,9 @@ export default function ExtraOpeningEffects({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.7, delay: 0.45 }}
           onClick={handleOpen}
-          className="fixed inset-0 z-50 overflow-hidden pointer-events-auto flex items-center justify-center select-none cursor-pointer"
+          className={`${contained ? 'absolute inset-0 z-20' : 'fixed inset-0 z-50'} overflow-hidden pointer-events-auto flex items-center justify-center select-none cursor-pointer`}
         >
-          {onClose && (
+          {onClose && !contained && (
             <button
               type="button"
               onClick={(e) => {
@@ -90,15 +92,15 @@ export default function ExtraOpeningEffects({
                 transition={{ duration: 0.45 }}
                 className="relative z-20 flex flex-col items-center text-center px-6"
               >
-                <div className="w-20 h-20 rounded-full bg-amber-400/95 border-4 border-amber-200 shadow-2xl flex items-center justify-center mb-4">
-                  <span className="text-3xl font-serif font-bold text-[#6e1423]">囍</span>
+                <div className={`${contained ? 'w-14 h-14 mb-2' : 'w-20 h-20 mb-4'} rounded-full bg-amber-400/95 border-4 border-amber-200 shadow-2xl flex items-center justify-center`}>
+                  <span className={`${contained ? 'text-xl' : 'text-3xl'} font-serif font-bold text-[#6e1423]`}>囍</span>
                 </div>
                 {guestName && (
-                  <p className="text-sm font-serif text-amber-200 mb-1">
+                  <p className="text-xs sm:text-sm font-serif text-amber-200 mb-1">
                     Trân trọng kính mời: <strong className="text-white">{guestName}</strong>
                   </p>
                 )}
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-amber-100 drop-shadow-md">
+                <h2 className={`font-serif ${contained ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'} font-bold text-amber-100 drop-shadow-md`}>
                   {groomName} &amp; {brideName}
                 </h2>
                 <span className="mt-4 px-4 py-1.5 rounded-full bg-black/35 border border-amber-300/40 text-xs text-amber-100 font-medium">
@@ -118,15 +120,15 @@ export default function ExtraOpeningEffects({
               <span className="text-[11px] uppercase tracking-[0.35em] text-amber-200/80 mb-2">
                 Wedding Invitation
               </span>
-              <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide drop-shadow-lg">
+              <h2 className={`font-serif ${contained ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-4xl'} font-bold text-white tracking-wide drop-shadow-lg`}>
                 {groomName} &amp; {brideName}
               </h2>
               {guestName && (
-                <p className="mt-3 text-sm text-rose-200 font-serif">
+                <p className="mt-2 text-xs sm:text-sm text-rose-200 font-serif">
                   Kính mời: <strong className="text-amber-200">{guestName}</strong>
                 </p>
               )}
-              <span className="mt-6 px-5 py-2 rounded-full bg-white/10 border border-white/25 text-xs text-white font-semibold">
+              <span className="mt-4 px-5 py-2 rounded-full bg-white/10 border border-white/25 text-xs text-white font-semibold">
                 Chạm để mở thiệp
               </span>
             </motion.div>
@@ -139,15 +141,15 @@ export default function ExtraOpeningEffects({
                 exit={{ rotateY: -105, opacity: 0 }}
                 transition={{ duration: 0.95, ease: [0.645, 0.045, 0.355, 1] }}
                 style={{ transformOrigin: 'left center' }}
-                className="w-full max-w-[340px] aspect-[3/4] rounded-r-2xl rounded-l-md bg-gradient-to-br from-[#faf5ee] to-[#efe4d4] border-2 border-amber-700/30 shadow-2xl p-6 flex flex-col items-center justify-between text-center"
+                className={`w-full ${contained ? 'max-w-[175px] p-3.5' : 'max-w-[340px] p-6'} aspect-[3/4] rounded-r-2xl rounded-l-md bg-gradient-to-br from-[#faf5ee] to-[#efe4d4] border-2 border-amber-700/30 shadow-2xl flex flex-col items-center justify-between text-center`}
               >
                 <span className="text-[10px] uppercase tracking-[0.3em] text-amber-800/70 font-semibold">
                   Thiệp Mời Cưới
                 </span>
                 <div>
-                  <h2 className="font-serif text-3xl font-bold text-stone-800 leading-snug">
+                  <h2 className={`font-serif ${contained ? 'text-lg' : 'text-3xl'} font-bold text-stone-800 leading-snug`}>
                     {groomName}
-                    <span className="block text-rose-600 text-xl my-1">&amp;</span>
+                    <span className={`block text-rose-600 ${contained ? 'text-sm my-0.5' : 'text-xl my-1'}`}>&amp;</span>
                     {brideName}
                   </h2>
                   {guestName && (

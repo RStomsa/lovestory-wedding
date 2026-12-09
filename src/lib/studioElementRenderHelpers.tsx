@@ -9,19 +9,22 @@ import type {
 } from '@/components/editor/studio/studioTypes';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
 import { resolveFontFamily } from '@/lib/studioFonts';
+import { generateScatterMotifs } from '@/lib/backgroundScatter';
 
 export const BACKGROUND_IMAGE_MODES: Array<{
-  value: 'tile' | 'cover' | 'repeat' | 'fixed';
+  value: 'tile' | 'cover' | 'repeat' | 'fixed' | 'scatter';
   label: string;
 }> = [
   { value: 'tile', label: 'Khớp vân giấy' },
   { value: 'cover', label: 'Phủ kín cả thiệp' },
   { value: 'fixed', label: 'Cố định khi cuộn' },
   { value: 'repeat', label: 'Lặp hoa văn' },
+  { value: 'scatter', label: 'Rải hoa lật xoay' },
 ];
 
 /**
- * Renders the full-card background image layer (tile 100%-width repeat-y, cover, repeating tile, or sticky-viewport fixed)
+ * Renders the full-card background image layer (tile 100%-width repeat-y, cover, repeating tile,
+ * organic rotated/flipped scatter motifs, or sticky-viewport fixed)
  * plus optional readability tint overlay across Editor, Preview Modal, New Tab, and Public Viewer.
  */
 export function CanvasBackgroundLayer({ canvas }: { canvas?: Partial<CanvasConfig> }) {
@@ -37,6 +40,16 @@ export function CanvasBackgroundLayer({ canvas }: { canvas?: Partial<CanvasConfi
   );
   const overlayOpacity = Math.max(0, Math.min(0.85, (canvas.backgroundOverlayOpacity ?? 0) / 100));
   const overlayColor = canvas.backgroundOverlayColor || '#FAF7F2';
+
+  const scatterPlacements =
+    mode === 'scatter'
+      ? generateScatterMotifs({
+          canvasWidth: canvas.width || 420,
+          canvasHeight: canvas.height || 2400,
+          seed: canvas.backgroundImageSeed ?? 1,
+          scale: canvas.backgroundImageScale ?? 100,
+        })
+      : null;
 
   const bgStyle: React.CSSProperties =
     mode === 'tile'
@@ -65,7 +78,35 @@ export function CanvasBackgroundLayer({ canvas }: { canvas?: Partial<CanvasConfi
 
   return (
     <>
-      {mode === 'fixed' ? (
+      {mode === 'scatter' && scatterPlacements ? (
+        <div
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          style={{ opacity: imgOpacity }}
+        >
+          {scatterPlacements.map((item) => (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              key={item.id}
+              src={resolvedUrl}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              loading="lazy"
+              decoding="async"
+              className="pointer-events-none select-none absolute max-w-none"
+              style={{
+                left: `${item.x}px`,
+                top: `${item.y}px`,
+                width: `${item.size}px`,
+                height: `${item.size}px`,
+                objectFit: 'contain',
+                opacity: item.opacityFactor,
+                transform: `translate(-50%, -50%) rotate(${item.rotate}deg) scale(${item.flipX}, ${item.flipY})`,
+              }}
+            />
+          ))}
+        </div>
+      ) : mode === 'fixed' ? (
         <div className="pointer-events-none sticky top-0 w-full h-0 z-0 overflow-visible">
           <div className="w-full h-[850px] min-h-screen" style={bgStyle} />
         </div>

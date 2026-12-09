@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <pattern id="damaskLux" width="120" height="120" patternUnits="userSpaceOnUse">
+      <rect width="120" height="120" fill="#FAF6EE" />
+      <g stroke="#E4D7C3" stroke-width="0.95" fill="none" opacity="0.78">
+        <path d="M60 12 C74 28 84 42 84 60 C84 78 74 92 60 108 C46 92 36 78 36 60 C36 42 46 28 60 12 Z" />
+        <path d="M60 28 C68 38 72 48 72 60 C72 72 68 82 60 92 C52 82 48 72 48 60 C48 48 52 38 60 28 Z" />
+        <path d="M36 60 H18 M102 60 H84 M60 12 V0 M60 120 V108" stroke-dasharray="2 3" />
+        <circle cx="60" cy="60" r="4" />
+        <circle cx="0" cy="0" r="14" />
+        <circle cx="120" cy="0" r="14" />
+        <circle cx="0" cy="120" r="14" />
+        <circle cx="120" cy="120" r="14" />
+      </g>
+    </pattern>
+  </defs>
+  <rect width="240" height="240" fill="url(#damaskLux)" />
+</svg>
