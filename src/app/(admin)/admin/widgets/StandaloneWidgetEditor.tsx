@@ -214,6 +214,64 @@ export default function StandaloneWidgetEditor({
     setAiAppliedList([]);
   }, [currentWidget?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const compressReferenceImageFile = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không đọc được tệp ảnh'));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        const img = new window.Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          const maxDim = 1024;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 600) * scale));
+          const h = Math.max(1, Math.round((img.height || 600) * scale));
+          const canvasEl = document.createElement('canvas');
+          canvasEl.width = w;
+          canvasEl.height = h;
+          const ctx = canvasEl.getContext('2d');
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvasEl.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleLoadRefImageFile = async (file?: File | null) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    try {
+      const compressed = await compressReferenceImageFile(file);
+      setRefImageDataUrl(compressed);
+      setExtractedNotes('');
+    } catch {
+      showToast('Không thể đọc ảnh tham chiếu', 'error');
+    }
+  };
+
+  useEffect(() => {
+    if (!currentWidget || aiMode !== 'vision') return;
+    const onPaste = (e: ClipboardEvent) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgItem = items.find((it) => it.type.startsWith('image/'));
+      if (imgItem) {
+        const file = imgItem.getAsFile();
+        if (file) {
+          void handleLoadRefImageFile(file);
+          showToast('Đã dán ảnh chụp từ Clipboard!');
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiMode, currentWidget?.id]);
+
   if (!currentWidget) return null;
 
   const previewElement: CanvasElement = {
@@ -428,63 +486,6 @@ export default function StandaloneWidgetEditor({
       showToast(err.message || 'Lỗi khi xóa', 'error');
     }
   };
-
-  const compressReferenceImageFile = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Không đọc được tệp ảnh'));
-      reader.onload = () => {
-        const rawUrl = String(reader.result || '');
-        const img = new window.Image();
-        img.onerror = () => resolve(rawUrl);
-        img.onload = () => {
-          const maxDim = 1024;
-          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-          const w = Math.max(1, Math.round((img.width || 600) * scale));
-          const h = Math.max(1, Math.round((img.height || 600) * scale));
-          const canvasEl = document.createElement('canvas');
-          canvasEl.width = w;
-          canvasEl.height = h;
-          const ctx = canvasEl.getContext('2d');
-          if (!ctx) {
-            resolve(rawUrl);
-            return;
-          }
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvasEl.toDataURL('image/jpeg', 0.85));
-        };
-        img.src = rawUrl;
-      };
-      reader.readAsDataURL(file);
-    });
-
-  const handleLoadRefImageFile = async (file?: File | null) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    try {
-      const compressed = await compressReferenceImageFile(file);
-      setRefImageDataUrl(compressed);
-      setExtractedNotes('');
-    } catch {
-      showToast('Không thể đọc ảnh tham chiếu', 'error');
-    }
-  };
-
-  useEffect(() => {
-    if (aiMode !== 'vision') return;
-    const onPaste = (e: ClipboardEvent) => {
-      const items = Array.from(e.clipboardData?.items || []);
-      const imgItem = items.find((it) => it.type.startsWith('image/'));
-      if (imgItem) {
-        const file = imgItem.getAsFile();
-        if (file) {
-          handleLoadRefImageFile(file);
-          showToast('Đã dán ảnh chụp từ Clipboard!');
-        }
-      }
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [aiMode]);
 
   const applyAiVariantToStage = (v: any) => {
     setConfigForm((prev) => ({
