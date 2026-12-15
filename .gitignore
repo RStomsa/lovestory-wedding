@@ -66,3 +66,6 @@ src-tauri/target/
 # Windows desktop shortcuts
 *.lnk
 
+# local codebase index
+graft/
+

@@ -26,6 +26,7 @@ import {
   Code2,
   Globe,
   FilePlus2,
+  RotateCcw,
 } from 'lucide-react';
 import { CatalogTemplate } from '@/data/templatesCatalog';
 import minviteTemplates from '@/data/minvite_templates.json';
@@ -696,11 +697,24 @@ export default function TemplatesManagerClient({
           className={`pb-3 px-4 text-xs font-bold transition-all flex items-center gap-2 border-b-2 whitespace-nowrap ${
             activeTab === 'catalog'
               ? 'border-stone-900 text-stone-900 font-semibold'
-              : 'border-transparent text-stone-500 hover:text-stone-200'
+              : 'border-transparent text-stone-500 hover:text-stone-900'
           }`}
         >
           <Layers className="w-4 h-4" />
           <span>Kho Mẫu Thị Trường ({catalogTemplates.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('trash')}
+          className={`pb-3 px-4 text-xs font-bold transition-all flex items-center gap-2 border-b-2 whitespace-nowrap ${
+            activeTab === 'trash'
+              ? 'border-rose-600 text-rose-700 font-semibold'
+              : 'border-transparent text-stone-500 hover:text-rose-600'
+          }`}
+        >
+          <Trash2 className="w-4 h-4 text-rose-500" />
+          <span>Thùng rác ({trashedTemplates.length})</span>
         </button>
 
         <button
@@ -942,9 +956,10 @@ export default function TemplatesManagerClient({
                           type="button"
                           title="Bỏ mẫu vào thùng rác"
                           onClick={() => handleMoveToTrash(tpl)}
-                          className="text-stone-400 hover:text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg transition-colors cursor-pointer"
+                          className="text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 px-2 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-semibold shrink-0"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Xóa</span>
                         </button>
                       </div>
 
@@ -1020,6 +1035,110 @@ export default function TemplatesManagerClient({
       )}
 
 
+
+      {/* TAB 1B: TRASH / THÙNG RÁC MẪU THIỆP */}
+      {activeTab === 'trash' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-stone-200/90 shadow-xs">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTrashed}
+                onChange={(e) => setSearchTrashed(e.target.value)}
+                placeholder="Tìm mẫu trong thùng rác..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-900"
+              />
+            </div>
+
+            {trashedTemplates.length > 0 && (
+              <button
+                type="button"
+                onClick={handleEmptyTrash}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Dọn sạch thùng rác ({trashedTemplates.length})</span>
+              </button>
+            )}
+          </div>
+
+          {filteredTrashed.length === 0 ? (
+            <div className="bg-white border border-stone-200/90 rounded-3xl p-12 text-center space-y-2.5">
+              <div className="w-14 h-14 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
+                <Trash2 className="w-7 h-7" />
+              </div>
+              <h3 className="text-base font-bold text-stone-900">
+                {trashedTemplates.length === 0
+                  ? 'Thùng rác đang trống'
+                  : 'Không tìm thấy mẫu nào trong thùng rác khớp từ khóa'}
+              </h3>
+              <p className="text-xs text-stone-500 max-w-md mx-auto">
+                Khi bạn bấm nút Xóa ở Kho Mẫu Thị Trường, mẫu sẽ nằm tại đây để bạn Khôi phục hoặc Xóa vĩnh viễn.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              {filteredTrashed.map((tpl) => {
+                const thumbSrc = tpl.longThumbnail || '/assets/wedding/samples/sample_01.jpg';
+                return (
+                  <div
+                    key={tpl.id}
+                    className="rounded-2xl bg-white border border-stone-200/90 overflow-hidden flex flex-col justify-between shadow-2xs"
+                  >
+                    <div>
+                      <div className="relative aspect-[4/3] bg-stone-100 overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={thumbSrc}
+                          alt={tpl.name}
+                          className="w-full h-full object-cover opacity-80"
+                        />
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+                          Trong thùng rác
+                        </span>
+                      </div>
+
+                      <div className="p-4 space-y-1.5">
+                        <h3 className="font-bold text-sm text-stone-900 truncate" title={tpl.name}>
+                          {tpl.name}
+                        </h3>
+                        <p className="text-[10.5px] font-mono text-stone-400 truncate">
+                          {tpl.slug || tpl.id}
+                        </p>
+                        {tpl.trashedAt && (
+                          <p className="text-[10.5px] text-stone-500">
+                            Đã bỏ lúc: {new Date(tpl.trashedAt).toLocaleString('vi-VN')}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="px-4 py-3 border-t border-stone-100 bg-stone-50/70 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleRestoreFromTrash(tpl)}
+                        className="flex-1 py-2 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Khôi phục</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePermanentDelete(tpl)}
+                        className="flex-1 py-2 px-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Xóa vĩnh viễn</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB 2: DB CORE RENDERING ENGINES */}
       {activeTab === 'engines' && (

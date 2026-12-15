@@ -685,6 +685,138 @@ Trả về JSON hợp lệ theo mẫu:
       ],
     };
 
+    const sanitizeAiWidgetVariants = (
+      rawList: any[],
+      availableStyles: Array<{ id: string; name: string }>,
+      limit = 4
+    ): AiWidgetStyleVariant[] => {
+      const validFonts = [
+        'Be Vietnam Pro',
+        'Playfair Display',
+        'Cormorant Garamond',
+        'Montserrat',
+        'Corinthia',
+        'Great Vibes',
+        'Dancing Script',
+      ];
+      const validStyleIds = new Set(availableStyles.map((s) => s.id));
+      const validBorderStyles = new Set(['solid', 'dashed', 'dotted', 'double']);
+      const validShadows = new Set(['none', 'soft', 'elevated', 'glow']);
+      const validOrnaments = new Set([
+        'none',
+        'floral_corners',
+        'botanical_branch',
+        'arch_gold',
+        'editorial_crest',
+        'sakura_drift',
+      ]);
+      const validTextures = new Set([
+        'none',
+        'cotton',
+        'do-paper',
+        'linen',
+        'gold-speckle',
+        'rose-emboss',
+      ]);
+      const validFrames = new Set([
+        'none',
+        'double-gold',
+        'arch-top',
+        'corner-brackets',
+        'stitched',
+        'frosted-glow',
+        'editorial-bar',
+      ]);
+      const fallbackOrnaments = ['editorial_crest', 'floral_corners', 'sakura_drift', 'arch_gold'];
+      const usedStyles = new Set<string>();
+
+      return rawList.slice(0, limit).map((item: any, idx: number) => {
+        const bg =
+          typeof item?.backgroundColor === 'string' && item.backgroundColor.trim()
+            ? item.backgroundColor.trim()
+            : 'transparent';
+        const grad =
+          typeof item?.backgroundGradient === 'string' &&
+          (item.backgroundGradient.includes('linear-gradient') ||
+            item.backgroundGradient.includes('radial-gradient'))
+            ? item.backgroundGradient.trim().slice(0, 260)
+            : undefined;
+        const accent = isValidHexColor(item?.accentColor) ? item.accentColor.trim() : '#9F1239';
+        const text = isValidHexColor(item?.textColor) ? item.textColor.trim() : '#111827';
+        const borderCol = isValidHexColor(item?.borderColor) ? item.borderColor.trim() : '#E5E7EB';
+        const bw =
+          typeof item?.borderWidth === 'number'
+            ? Math.min(4, Math.max(0, Math.round(item.borderWidth)))
+            : 1;
+        const br =
+          typeof item?.borderRadius === 'number'
+            ? Math.min(80, Math.max(0, Math.round(item.borderRadius)))
+            : 16;
+
+        let chosenStyle = validStyleIds.has(item?.style) ? item.style : '';
+        if (!chosenStyle || usedStyles.has(chosenStyle)) {
+          const unused = availableStyles.find((s) => !usedStyles.has(s.id));
+          chosenStyle =
+            unused?.id || availableStyles[idx % Math.max(1, availableStyles.length)]?.id || '';
+        }
+        if (chosenStyle) usedStyles.add(chosenStyle);
+
+        const paperTex =
+          typeof item?.paperTexture === 'string' && validTextures.has(item.paperTexture)
+            ? item.paperTexture
+            : undefined;
+        const framePre =
+          typeof item?.framePreset === 'string' && validFrames.has(item.framePreset)
+            ? item.framePreset
+            : undefined;
+
+        return {
+          id: `ai-w-${Date.now()}-${idx}`,
+          name:
+            typeof item?.name === 'string' && item.name.trim()
+              ? item.name.trim()
+              : `Mẫu AI #${idx + 1}`,
+          desc:
+            typeof item?.desc === 'string' && item.desc.trim()
+              ? item.desc.trim()
+              : 'Thiết kế bởi Gemini AI',
+          style: chosenStyle,
+          backgroundColor: bg,
+          ...(grad ? { backgroundGradient: grad } : {}),
+          ...(paperTex && paperTex !== 'none' ? { paperTexture: paperTex } : {}),
+          ...(framePre && framePre !== 'none' ? { framePreset: framePre } : {}),
+          accentColor: accent,
+          markerColor: accent,
+          textColor: text,
+          borderColor: borderCol,
+          borderWidth: bw,
+          borderStyle: validBorderStyles.has(item?.borderStyle) ? item.borderStyle : 'solid',
+          borderRadius: br,
+          fontFamily: validFonts.includes(item?.fontFamily) ? item.fontFamily : 'Be Vietnam Pro',
+          ...(validFonts.includes(item?.typoFont) ? { typoFont: item.typoFont } : {}),
+          ...(typeof item?.letterSpacing === 'number'
+            ? {
+                letterSpacing: Number(
+                  Math.min(3, Math.max(-0.5, item.letterSpacing)).toFixed(1)
+                ),
+              }
+            : {}),
+          ...(typeof item?.innerPadding === 'number'
+            ? { innerPadding: Math.min(24, Math.max(0, Math.round(item.innerPadding))) }
+            : {}),
+          backdropBlur: Boolean(item?.backdropBlur) || bg.toLowerCase().startsWith('rgba('),
+          shadowStyle: validShadows.has(item?.shadowStyle) ? item.shadowStyle : 'soft',
+          ornament: validOrnaments.has(item?.ornament)
+            ? item.ornament
+            : fallbackOrnaments[idx % fallbackOrnaments.length],
+          scriptHeader:
+            typeof item?.scriptHeader === 'string' && item.scriptHeader.trim()
+              ? item.scriptHeader.trim().slice(0, 40)
+              : undefined,
+        };
+      });
+    };
+
     // MODE 4: Generate Multiple AI Widget Style Variants
     if (body.mode === 'generate_widget_styles') {
       const widgetType = body.widgetType || 'calendar';
@@ -706,22 +838,17 @@ Trả về JSON hợp lệ theo mẫu:
 Hãy sáng tạo ĐÚNG 4 phương án kiểu dáng HIỆN ĐẠI, ĐỘT PHÁ VÀ KHÁC BIỆT HOÀN TOÀN cho tiện ích "${widgetType}" đặt trên nền thiệp "${canvasBg}".
 Yêu cầu từ người dùng: "${userPrompt}".
 Các giá trị "style" hợp lệ cho tiện ích này: ${styleChoicesText}.
-Các font hỗ trợ tiếng Việt hợp lệ: Be Vietnam Pro, Playfair Display, Cormorant Garamond, Montserrat, Corinthia, Great Vibes.
+Các font hỗ trợ tiếng Việt hợp lệ: Be Vietnam Pro, Playfair Display, Cormorant Garamond, Montserrat, Corinthia, Great Vibes, Dancing Script.
 
-QUY TẮC THẨM MỸ BẮT BUỘC (TRÁNH LỖI THỜI):
-1. TUYỆT ĐỐI KHÔNG lặp lại cùng một tông màu nâu/be/vàng đồng cũ kỹ cho nhiều thẻ. 4 phương án phải tương phản rõ rệt về chất liệu và sắc độ:
-   - Phương án 1 (Editorial Vogue): Nền trắng sứ #FFFFFF (hoặc than chì #18181B), viền 1px mảnh tinh tế (#E5E7EB), bo góc nhỏ sắc nét (6-10px), font "Cormorant Garamond" hoặc "Playfair Display", shadowStyle: "soft".
-   - Phương án 2 (Frosted Glassmorphism): Nền kính mờ bán trong suốt ("rgba(255,255,255,0.68)" hoặc "rgba(255,255,255,0.14)" nếu nền tối), backdropBlur: true, shadowStyle: "elevated", bo góc mềm 20-24px.
-   - Phương án 3 (Quiet Luxury Botanical / Gem): Nền trong suốt "transparent" hoặc ivory #F9F7F3 kết hợp màu nhấn sang trọng hiện đại (xanh ngọc lục bảo #14532D, đỏ rượu vang #881337, hoặc xanh sapphire #1E3A8A), borderWidth: 0 hoặc 1, shadowStyle: "soft".
-   - Phương án 4 (Nocturne Dark Luxury): Nền tối chiều sâu (#0F172A, #1C1917 hoặc #2E0B16), chữ sáng (#F8FAFC), màu nhấn vàng champagne #EAB308 hoặc bạc #E2E8F0, shadowStyle: "glow".
+QUY TẮC THẨM MỸ & CHẤT LIỆU SÁNG TẠO:
+1. 4 phương án phải tương phản rõ rệt về chất liệu và sắc độ:
+   - Phương án 1 (Editorial Vogue): Nền trắng sứ #FFFFFF (hoặc than chì #18181B), viền 1px mảnh tinh tế (#E5E7EB), framePreset: "editorial-bar" hoặc "none", font "Cormorant Garamond" hoặc "Playfair Display", shadowStyle: "soft".
+   - Phương án 2 (Frosted Glassmorphism / Pastel Gradient): Nền kính mờ ("rgba(255,255,255,0.68)") hoặc backgroundGradient pastel nhẹ (VD: "linear-gradient(135deg, #FFF5F7 0%, #FFE4EC 100%)"), backdropBlur: true, framePreset: "frosted-glow", bo góc 20-24px.
+   - Phương án 3 (Paper Craft / Quiet Luxury): Kết hợp paperTexture ("cotton" | "do-paper" | "linen" | "gold-speckle" | "rose-emboss") và framePreset ("arch-top" | "double-gold" | "corner-brackets" | "stitched"), màu nhấn sang trọng (#14532D, #881337, #B08968).
+   - Phương án 4 (Nocturne Dark Luxury): Nền tối chiều sâu (#0F172A, #1C1917 hoặc #2E0B16), chữ sáng (#F8FAFC), màu nhấn vàng champagne #EAB308, framePreset: "corner-brackets" hoặc "double-gold", shadowStyle: "glow".
 2. HẠN CHẾ LỖI THỜI & LẶP LẠI:
-   - TUYỆT ĐỐI KHÔNG dùng borderStyle "dashed" hay "double" lỗi thời, KHÔNG dùng màu tím neon chói (#D946EF, #EC4899, #A855F7).
-   - 4 phương án BẮT BUỘC dùng 4 "style" (bố cục) KHÁC NHAU trong danh sách ${styleChoicesText} VÀ kết hợp "ornament" + "scriptHeader" khác nhau để mỗi thẻ thực sự là 1 thiết kế độc bản:
-     * "ornament": "none" | "floral_corners" (hoa góc thiệp) | "botanical_branch" (cành lá oliu) | "arch_gold" (vòm kẻ mảnh) | "editorial_crest" (viền Vogue) | "sakura_drift" (cánh hoa sakura)
-     * "scriptHeader": chữ thư pháp nghệ thuật ngắn 2-4 từ (VD: "Save the Date", "Ngày Chung Đôi", "Our Wedding", "Forever Begins")
-3. TÊN & MÔ TẢ ĐƯƠNG ĐẠI: Không đặt tên sáo rỗng cũ ("Tinh Hoa...", "Hoàng Gia...", "Bưu Thiếp..."). Đặt tên tinh gọn 2-4 từ chuẩn tạp chí.
-4. Nếu người dùng có yêu cầu phong cách cụ thể ("${userPrompt}"), hãy biến tấu sắc độ xoay quanh yêu cầu đó nhưng VẪN giữ đủ 4 bố cục, họa tiết và chất liệu khác nhau.
-5. Đảm bảo độ tương phản chữ ("textColor") rõ nét, mỗi backgroundColor là "transparent", "#RRGGBB" hoặc "rgba(...)".
+   - 4 phương án dùng 4 "style" (bố cục) KHÁC NHAU trong danh sách ${styleChoicesText}, kết hợp "ornament" ("none" | "floral_corners" | "botanical_branch" | "arch_gold" | "editorial_crest" | "sakura_drift"), "paperTexture", "framePreset", và "scriptHeader" ngắn 2-4 từ.
+3. Đảm bảo độ tương phản chữ ("textColor") rõ nét với nền/gradient.
 
 Trả về JSON hợp lệ:
 {
@@ -731,6 +858,9 @@ Trả về JSON hợp lệ:
       "desc": "Mô tả chất liệu 1 câu ngắn gọn",
       "style": "${availableStyles[0]?.id || ''}",
       "backgroundColor": "rgba(255,255,255,0.68)",
+      "backgroundGradient": "",
+      "paperTexture": "none",
+      "framePreset": "editorial-bar",
       "accentColor": "#9F1239",
       "textColor": "#111827",
       "borderColor": "#E5E7EB",
@@ -738,6 +868,9 @@ Trả về JSON hợp lệ:
       "borderStyle": "solid",
       "borderRadius": 20,
       "fontFamily": "Cormorant Garamond",
+      "typoFont": "Corinthia",
+      "letterSpacing": 0.4,
+      "innerPadding": 6,
       "backdropBlur": true,
       "shadowStyle": "elevated",
       "ornament": "floral_corners",
@@ -749,60 +882,13 @@ Trả về JSON hợp lệ:
       const llmRes = await callDesignLLM({
         prompt: widgetPrompt,
         jsonMode: true,
-        maxOutputTokens: 1800,
+        maxOutputTokens: 2000,
       });
-
-      const validFonts = ['Be Vietnam Pro', 'Playfair Display', 'Cormorant Garamond', 'Montserrat', 'Corinthia', 'Great Vibes'];
-      const validStyleIds = new Set(availableStyles.map((s) => s.id));
-      const validBorderStyles = new Set(['solid', 'dashed', 'double']);
-      const validShadows = new Set(['none', 'soft', 'elevated', 'glow']);
-      const validOrnaments = new Set(['none', 'floral_corners', 'botanical_branch', 'arch_gold', 'editorial_crest', 'sakura_drift']);
-      const fallbackOrnaments = ['editorial_crest', 'floral_corners', 'sakura_drift', 'arch_gold'];
 
       if (llmRes?.text) {
         const parsed = parseJsonPayload(llmRes.text);
         const rawList = Array.isArray(parsed?.variants) ? parsed.variants : [];
-        const usedStyles = new Set<string>();
-        const sanitized: AiWidgetStyleVariant[] = rawList
-          .slice(0, 4)
-          .map((item: any, idx: number) => {
-            const bg = typeof item?.backgroundColor === 'string' && item.backgroundColor.trim()
-              ? item.backgroundColor.trim()
-              : 'transparent';
-            const accent = isValidHexColor(item?.accentColor) ? item.accentColor.trim() : '#9F1239';
-            const text = isValidHexColor(item?.textColor) ? item.textColor.trim() : '#111827';
-            const borderCol = isValidHexColor(item?.borderColor) ? item.borderColor.trim() : '#E5E7EB';
-            const bw = typeof item?.borderWidth === 'number' ? Math.min(3, Math.max(0, Math.round(item.borderWidth))) : 1;
-            const br = typeof item?.borderRadius === 'number' ? Math.min(32, Math.max(0, Math.round(item.borderRadius))) : 16;
-
-            // Ensure 4 variants actually pick distinct layout styles when available
-            let chosenStyle = validStyleIds.has(item?.style) ? item.style : '';
-            if (!chosenStyle || usedStyles.has(chosenStyle)) {
-              const unused = availableStyles.find((s) => !usedStyles.has(s.id));
-              chosenStyle = unused?.id || availableStyles[idx % Math.max(1, availableStyles.length)]?.id || '';
-            }
-            if (chosenStyle) usedStyles.add(chosenStyle);
-
-            return {
-              id: `ai-w-${Date.now()}-${idx}`,
-              name: typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : `Mẫu AI #${idx + 1}`,
-              desc: typeof item?.desc === 'string' && item.desc.trim() ? item.desc.trim() : 'Thiết kế bởi Gemini AI',
-              style: chosenStyle,
-              backgroundColor: bg,
-              accentColor: accent,
-              markerColor: accent,
-              textColor: text,
-              borderColor: borderCol,
-              borderWidth: bw,
-              borderStyle: validBorderStyles.has(item?.borderStyle) ? item.borderStyle : 'solid',
-              borderRadius: br,
-              fontFamily: validFonts.includes(item?.fontFamily) ? item.fontFamily : 'Be Vietnam Pro',
-              backdropBlur: Boolean(item?.backdropBlur) || bg.toLowerCase().startsWith('rgba('),
-              shadowStyle: validShadows.has(item?.shadowStyle) ? item.shadowStyle : 'soft',
-              ornament: validOrnaments.has(item?.ornament) ? item.ornament : fallbackOrnaments[idx % fallbackOrnaments.length],
-              scriptHeader: typeof item?.scriptHeader === 'string' && item.scriptHeader.trim() ? item.scriptHeader.trim().slice(0, 40) : undefined,
-            };
-          });
+        const sanitized = sanitizeAiWidgetVariants(rawList, availableStyles, 4);
 
         if (sanitized.length > 0) {
           return NextResponse.json({
@@ -823,6 +909,129 @@ Trả về JSON hợp lệ:
         aiEngineUsed: 'algorithmic_studio_engine',
         modelUsed: 'Studio Engine Pro',
       } as AiDesignResult);
+    }
+
+    // MODE 4B: Extract & Recreate Widget Design from Screenshot / Reference Image via Gemini Vision
+    if (body.mode === 'widget_from_image') {
+      const widgetType = body.widgetType || 'calendar';
+      const availableStyles =
+        Array.isArray(body.availableStyles) && body.availableStyles.length > 0
+          ? body.availableStyles
+          : WIDGET_BUILTIN_STYLES[widgetType] || [];
+      const canvasBg = body.canvasBackground || '#FAF7F2';
+      const rawImg = body.referenceImageBase64?.trim() || '';
+      const rawMime = body.referenceImageMimeType?.trim() || 'image/jpeg';
+
+      if (!rawImg) {
+        return NextResponse.json(
+          { success: false, message: 'Vui lòng tải lên hoặc dán ảnh chụp mẫu thiết kế trước khi chạy AI.' },
+          { status: 400 }
+        );
+      }
+
+      const commaIdx = rawImg.indexOf(',');
+      const detectedMimeMatch = rawImg.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+      const mimeType = detectedMimeMatch?.[1] || rawMime;
+      const cleanB64 = commaIdx >= 0 ? rawImg.slice(commaIdx + 1) : rawImg;
+
+      if (!cleanB64 || cleanB64.length > 7_000_000) {
+        return NextResponse.json(
+          { success: false, message: 'Ảnh tham chiếu không hợp lệ hoặc vượt quá 5MB.' },
+          { status: 400 }
+        );
+      }
+
+      const styleChoicesText =
+        availableStyles.length > 0
+          ? availableStyles.map((s) => `${s.id} (${s.name})`).join(', ')
+          : 'mặc định';
+      const refineNote = body.prompt?.trim()
+        ? `Yêu cầu tinh chỉnh thêm từ Admin: "${body.prompt.trim()}".`
+        : 'Giữ trọn tinh thần thẩm mỹ, bảng màu, chất liệu và khung viền của ảnh mẫu.';
+
+      const visionPrompt = `Bạn là Giám đốc Nghệ thuật UI/UX thiệp cưới cao cấp. Hãy QUAN SÁT KỸ BỨC ẢNH MẪU đính kèm và chuyển thể ngôn ngữ thiết kế trong ảnh thành cấu hình tiện ích "${widgetType}" trên nền sân khấu "${canvasBg}".
+${refineNote}
+
+Các lựa chọn "style" (bố cục) hợp lệ của tiện ích này: ${styleChoicesText}.
+Các "paperTexture" hợp lệ: "none", "cotton", "do-paper", "linen", "gold-speckle", "rose-emboss".
+Các "framePreset" hợp lệ: "none", "double-gold", "arch-top", "corner-brackets", "stitched", "frosted-glow", "editorial-bar".
+Các "ornament" hợp lệ: "none", "floral_corners", "botanical_branch", "arch_gold", "editorial_crest", "sakura_drift".
+Các "fontFamily" / "typoFont" hợp lệ: Be Vietnam Pro, Playfair Display, Cormorant Garamond, Montserrat, Corinthia, Great Vibes, Dancing Script.
+
+Hãy trả về JSON gồm:
+1. "extractedNotes": Mô tả ngắn 1-2 câu bằng tiếng Việt về bảng màu, chất liệu giấy/kính, kiểu khung viền, font chữ và bố cục bạn nhìn thấy trong ảnh mẫu.
+2. "variants": ĐÚNG 3 phương án chuyển thể:
+   - Phương án 1 ("Sát ảnh mẫu"): Khớp sát màu nền, màu nhấn, màu chữ, kiểu khung, bo góc và chất liệu như ảnh chụp nhất.
+   - Phương án 2 ("Nâng cấp Editorial"): Cùng bảng màu với ảnh nhưng tinh giản, cân chữ & khung sắc nét kiểu tạp chí cưới.
+   - Phương án 3 ("Biến tấu Sáng tạo"): Giữ sắc thái chủ đạo nhưng phối thêm kính mờ hoặc gradient/vân giấy mềm mại hơn.
+
+Đảm bảo mỗi phương án đều đủ độ tương phản chữ và dùng đúng enum hợp lệ:
+{
+  "extractedNotes": "...",
+  "variants": [
+    {
+      "name": "Tên phương án (2-4 từ)",
+      "desc": "Mô tả 1 câu ngắn",
+      "style": "${availableStyles[0]?.id || ''}",
+      "backgroundColor": "#FAF7F2",
+      "backgroundGradient": "",
+      "paperTexture": "cotton",
+      "framePreset": "double-gold",
+      "accentColor": "#9F1239",
+      "textColor": "#1C1917",
+      "borderColor": "#D6C5B3",
+      "borderWidth": 1,
+      "borderStyle": "solid",
+      "borderRadius": 18,
+      "fontFamily": "Cormorant Garamond",
+      "typoFont": "Corinthia",
+      "letterSpacing": 0.4,
+      "innerPadding": 6,
+      "backdropBlur": false,
+      "shadowStyle": "soft",
+      "ornament": "floral_corners",
+      "scriptHeader": "Save the Date"
+    }
+  ]
+}`;
+
+      const llmRes = await callDesignLLM({
+        prompt: visionPrompt,
+        imageParts: [{ mimeType, data: cleanB64 }],
+        jsonMode: true,
+        maxOutputTokens: 2200,
+        temperature: 0.65,
+      });
+
+      if (llmRes?.text) {
+        const parsed = parseJsonPayload(llmRes.text);
+        const rawList = Array.isArray(parsed?.variants) ? parsed.variants : [];
+        const sanitized = sanitizeAiWidgetVariants(rawList, availableStyles, 3);
+        const extractedNotes =
+          typeof parsed?.extractedNotes === 'string' && parsed.extractedNotes.trim()
+            ? parsed.extractedNotes.trim()
+            : 'Đã bóc tách bảng màu, chất liệu bề mặt và bố cục từ ảnh tham chiếu.';
+
+        if (sanitized.length > 0) {
+          return NextResponse.json({
+            success: true,
+            message: `AI (${llmRes.modelUsed}) đã phân tích ảnh chụp & tạo ${sanitized.length} thiết kế!`,
+            extractedNotes,
+            variants: sanitized,
+            aiEngineUsed: llmRes.provider,
+            modelUsed: llmRes.modelUsed,
+          } as AiDesignResult);
+        }
+      }
+
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            'Tính năng AI đọc ảnh chụp cần Gemini API Key đang hoạt động trong Cấu hình AI (/admin/ai-settings).',
+        },
+        { status: 400 }
+      );
     }
 
     // Shared helpers for MODE 5 (edit_element) & MODE 6 (edit_canvas)
@@ -1636,22 +1845,42 @@ Trả về JSON hợp lệ:
           }
         }
 
-        // Block SSRF private/loopback/link-local hosts
-        const hostLower = parsedUrl.hostname.toLowerCase();
-        const isBlockedHost =
-          !['http:', 'https:'].includes(parsedUrl.protocol) ||
-          hostLower === 'localhost' ||
-          hostLower.endsWith('.local') ||
-          hostLower.endsWith('.internal') ||
-          /^127\./.test(hostLower) ||
-          /^10\./.test(hostLower) ||
-          /^192\.168\./.test(hostLower) ||
-          /^169\.254\./.test(hostLower) ||
-          /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostLower) ||
-          hostLower === '::1' ||
-          hostLower === '[::1]';
+        // Block SSRF private/loopback/link-local hosts (including redirect hops)
+        const isBlockedExternalUrl = (urlObj: URL): boolean => {
+          const host = urlObj.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+          if (
+            !['http:', 'https:'].includes(urlObj.protocol) ||
+            host === 'localhost' ||
+            host === '0.0.0.0' ||
+            host === '::1' ||
+            host === '::' ||
+            host.startsWith('fe80:') ||
+            host.startsWith('fc') ||
+            host.startsWith('fd') ||
+            host.startsWith('::ffff:') ||
+            host.endsWith('.local') ||
+            host.endsWith('.internal')
+          ) {
+            return true;
+          }
+          const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+          if (ipv4Match) {
+            const [, a, b] = ipv4Match.map(Number);
+            if (
+              a === 10 ||
+              a === 127 ||
+              a === 0 ||
+              (a === 169 && b === 254) ||
+              (a === 172 && b >= 16 && b <= 31) ||
+              (a === 192 && b === 168)
+            ) {
+              return true;
+            }
+          }
+          return false;
+        };
 
-        if (isBlockedHost) {
+        if (isBlockedExternalUrl(parsedUrl)) {
           return NextResponse.json(
             { success: false, message: 'Không thể truy cập địa chỉ nội bộ/localhost từ trình lấy mẫu ngoài.' },
             { status: 400 }
@@ -1659,13 +1888,55 @@ Trả về JSON hợp lệ:
         }
 
         try {
-          const extRes = await fetch(parsedUrl.toString(), {
-            signal: AbortSignal.timeout(10000),
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (compatible; LoveStoryStudioBot/1.0)',
-              Accept: 'text/html,image/*;q=0.9,*/*;q=0.8',
-            },
-          });
+          let currentUrl = parsedUrl;
+          let extRes: Response | null = null;
+          for (let hop = 0; hop <= 2; hop++) {
+            const res = await fetch(currentUrl.toString(), {
+              redirect: 'manual',
+              signal: AbortSignal.timeout(10000),
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (compatible; LoveStoryStudioBot/1.0)',
+                Accept: 'text/html,image/*;q=0.9,*/*;q=0.8',
+              },
+            });
+
+            if (res.status >= 300 && res.status < 400) {
+              const location = res.headers.get('location');
+              if (!location || hop === 2) {
+                return NextResponse.json(
+                  { success: false, message: 'Đường dẫn chuyển hướng không hợp lệ hoặc quá nhiều lần chuyển hướng.' },
+                  { status: 400 }
+                );
+              }
+              let nextUrl: URL;
+              try {
+                nextUrl = new URL(location, currentUrl);
+              } catch {
+                return NextResponse.json(
+                  { success: false, message: 'Đường dẫn chuyển hướng không hợp lệ.' },
+                  { status: 400 }
+                );
+              }
+              if (isBlockedExternalUrl(nextUrl)) {
+                return NextResponse.json(
+                  { success: false, message: 'Không thể chuyển hướng tới địa chỉ nội bộ/localhost.' },
+                  { status: 400 }
+                );
+              }
+              currentUrl = nextUrl;
+              continue;
+            }
+
+            extRes = res;
+            break;
+          }
+
+          if (!extRes) {
+            return NextResponse.json(
+              { success: false, message: 'Không thể tải nội dung từ đường dẫn chuyển hướng.' },
+              { status: 400 }
+            );
+          }
           if (!extRes.ok) {
             return NextResponse.json(
               {

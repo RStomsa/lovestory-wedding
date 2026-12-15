@@ -136,7 +136,8 @@ export interface PresignedUploadResult {
 export async function createPresignedUploadUrl(
   originalName: string,
   subfolder: 'fonts' | 'graphics' | 'music' | 'photos' | 'videos' | 'thumbnails' = 'graphics',
-  expiresInSeconds = 300
+  expiresInSeconds = 300,
+  contentLength?: number
 ): Promise<PresignedUploadResult> {
   const r2Bucket = process.env.R2_BUCKET_NAME;
   const r2PublicDomain = process.env.R2_PUBLIC_URL || process.env.NEXT_PUBLIC_R2_URL;
@@ -156,6 +157,9 @@ export async function createPresignedUploadUrl(
     Bucket: r2Bucket,
     Key: key,
     ContentType: contentType,
+    ...(typeof contentLength === 'number' && contentLength > 0
+      ? { ContentLength: Math.trunc(contentLength) }
+      : {}),
   });
 
   const uploadUrl = await getSignedUrl(

@@ -98,6 +98,104 @@ function FreeOrnamentsLayer({
   );
 }
 
+const WIDGET_PAPER_TEXTURES: Record<string, string> = {
+  cotton: '/assets/backgrounds/curated/giay-my-thuat-kem-soi.jpg',
+  'do-paper': '/assets/backgrounds/curated/giay-do-nga.svg',
+  linen: '/assets/backgrounds/curated/giay-linen-lua-kem.svg',
+  'gold-speckle': '/assets/backgrounds/curated/cham-kim-tuyen-nhu-vang.svg',
+  'rose-emboss': '/assets/backgrounds/curated/van-hoa-hong-chim-kem.svg',
+};
+
+function isDarkGradientString(grad?: string): boolean {
+  if (!grad) return false;
+  const lower = grad.toLowerCase();
+  return (
+    lower.includes('#0f172a') ||
+    lower.includes('#18181b') ||
+    lower.includes('#1c1917') ||
+    lower.includes('#111827') ||
+    lower.includes('#2e0b16') ||
+    lower.includes('#4c0519') ||
+    lower.includes('#1e293b') ||
+    lower.includes('#14251e')
+  );
+}
+
+function WidgetCreativeSurfaceAndFrame({
+  paperTexture,
+  framePreset,
+  accentColor,
+}: {
+  paperTexture?: string;
+  framePreset?: string;
+  accentColor: string;
+}) {
+  const textureUrl = paperTexture ? WIDGET_PAPER_TEXTURES[paperTexture] : undefined;
+
+  return (
+    <>
+      {textureUrl && (
+        <div
+          className="pointer-events-none absolute inset-0 z-0 opacity-45"
+          style={{
+            backgroundImage: `url("${textureUrl}")`,
+            backgroundSize: paperTexture === 'cotton' ? 'cover' : '220px auto',
+            backgroundRepeat: paperTexture === 'cotton' ? 'no-repeat' : 'repeat',
+            backgroundPosition: 'center center',
+          }}
+        />
+      )}
+
+      {framePreset === 'double-gold' && (
+        <div
+          className="pointer-events-none absolute inset-2 z-[1] rounded-[inherit] border"
+          style={{ borderColor: `${accentColor}73` }}
+        />
+      )}
+
+      {framePreset === 'arch-top' && (
+        <div
+          className="pointer-events-none absolute inset-2 z-[1] rounded-t-[132px] rounded-b-xl border"
+          style={{ borderColor: `${accentColor}73` }}
+        />
+      )}
+
+      {framePreset === 'corner-brackets' && (
+        <div className="pointer-events-none absolute inset-2 z-[1]">
+          <span className="absolute top-0 left-0 w-3.5 h-3.5 border-t-2 border-l-2 rounded-tl-xs" style={{ borderColor: accentColor }} />
+          <span className="absolute top-0 right-0 w-3.5 h-3.5 border-t-2 border-r-2 rounded-tr-xs" style={{ borderColor: accentColor }} />
+          <span className="absolute bottom-0 left-0 w-3.5 h-3.5 border-b-2 border-l-2 rounded-bl-xs" style={{ borderColor: accentColor }} />
+          <span className="absolute bottom-0 right-0 w-3.5 h-3.5 border-b-2 border-r-2 rounded-br-xs" style={{ borderColor: accentColor }} />
+        </div>
+      )}
+
+      {framePreset === 'stitched' && (
+        <div
+          className="pointer-events-none absolute inset-2 z-[1] rounded-[inherit] border border-dashed"
+          style={{ borderColor: `${accentColor}8C` }}
+        />
+      )}
+
+      {framePreset === 'frosted-glow' && (
+        <div className="pointer-events-none absolute inset-0 z-[1] rounded-[inherit] ring-1 ring-inset ring-white/55 shadow-[inset_0_1px_12px_rgba(255,255,255,0.45)]" />
+      )}
+
+      {framePreset === 'editorial-bar' && (
+        <div className="pointer-events-none absolute inset-0 z-[1]">
+          <span
+            className="absolute top-2 inset-x-5 h-px opacity-55"
+            style={{ backgroundColor: accentColor }}
+          />
+          <span
+            className="absolute bottom-2 inset-x-5 h-px opacity-55"
+            style={{ backgroundColor: accentColor }}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 function WidgetOrnamentOverlay({
   ornament,
   ornamentSrc,
@@ -524,13 +622,22 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
     calendarDays.push(null);
   }
 
-  const isTransparent = !widgetConfig.backgroundColor || widgetConfig.backgroundColor === 'transparent';
-  const hasCustomBg = !!widgetConfig.backgroundColor && widgetConfig.backgroundColor !== 'transparent';
+  const bgGradient =
+    typeof widgetConfig.backgroundGradient === 'string' && widgetConfig.backgroundGradient.trim()
+      ? widgetConfig.backgroundGradient.trim()
+      : '';
+  const hasPaperTexture = Boolean(
+    typeof widgetConfig.paperTexture === 'string' && WIDGET_PAPER_TEXTURES[widgetConfig.paperTexture]
+  );
+  const isTransparent =
+    !bgGradient &&
+    (!widgetConfig.backgroundColor || widgetConfig.backgroundColor === 'transparent');
+  const hasCustomBg = Boolean(bgGradient) || (!!widgetConfig.backgroundColor && widgetConfig.backgroundColor !== 'transparent');
   const isBorderless = !widgetConfig.borderWidth || widgetConfig.borderWidth === 0;
   const hasCustomBorder = widgetConfig.borderWidth !== undefined && widgetConfig.borderWidth > 0;
   const hasCustomText = !!widgetConfig.textColor;
   const effectiveBg = isTransparent ? canvasBackground : widgetConfig.backgroundColor;
-  const isDarkBg = isDarkColor(effectiveBg);
+  const isDarkBg = bgGradient ? isDarkGradientString(bgGradient) : isDarkColor(effectiveBg);
 
   const accentColor = widgetConfig.accentColor || widgetConfig.markerColor || '#e11d48';
 
@@ -546,8 +653,15 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
       ? 'none'
       : undefined;
 
+  const isArchFrame = widgetConfig.framePreset === 'arch-top';
+
   const customWrapperStyle: React.CSSProperties = {
-    backgroundColor: isTransparent ? 'transparent' : widgetConfig.backgroundColor,
+    backgroundColor: isTransparent
+      ? hasPaperTexture
+        ? '#FAF6EE'
+        : 'transparent'
+      : widgetConfig.backgroundColor || 'transparent',
+    ...(bgGradient ? { backgroundImage: bgGradient } : {}),
     ...(widgetConfig.backdropBlur
       ? {
           backdropFilter: 'blur(14px)',
@@ -555,7 +669,14 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
         }
       : {}),
     ...(widgetConfig.textColor ? { color: widgetConfig.textColor } : {}),
-    ...(widgetConfig.borderRadius !== undefined
+    ...(isArchFrame
+      ? {
+          borderTopLeftRadius: '140px',
+          borderTopRightRadius: '140px',
+          borderBottomLeftRadius: `${widgetConfig.borderRadius ?? 16}px`,
+          borderBottomRightRadius: `${widgetConfig.borderRadius ?? 16}px`,
+        }
+      : widgetConfig.borderRadius !== undefined
       ? { borderRadius: `${widgetConfig.borderRadius}px` }
       : hasCustomBg || hasCustomBorder
       ? { borderRadius: '16px' }
@@ -570,6 +691,12 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
           border: 'none',
         }),
     ...(widgetConfig.fontFamily ? { fontFamily: widgetConfig.fontFamily } : {}),
+    ...(typeof widgetConfig.letterSpacing === 'number' && widgetConfig.letterSpacing !== 0
+      ? { letterSpacing: `${widgetConfig.letterSpacing}px` }
+      : {}),
+    ...(typeof widgetConfig.innerPadding === 'number' && widgetConfig.innerPadding > 0
+      ? { padding: `${widgetConfig.innerPadding}px` }
+      : {}),
     ...(resolvedShadow ? { boxShadow: resolvedShadow } : {}),
   };
 
@@ -3577,6 +3704,11 @@ export default function StudioWidgetRenderer({ element, isSelected = false, canv
         ...(hasCustomText ? ({ '--custom-text-color': widgetConfig.textColor } as React.CSSProperties) : {}),
       }}
     >
+      <WidgetCreativeSurfaceAndFrame
+        paperTexture={widgetConfig.paperTexture}
+        framePreset={widgetConfig.framePreset}
+        accentColor={accentColor}
+      />
       <WidgetOrnamentOverlay
         ornament={widgetConfig.ornament}
         ornamentSrc={widgetConfig.ornamentSrc}

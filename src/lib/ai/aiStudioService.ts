@@ -87,13 +87,19 @@ export interface AiWidgetStyleVariant {
   textColor?: string;
   borderColor?: string;
   borderWidth: number;
-  borderStyle?: 'solid' | 'dashed' | 'double';
+  borderStyle?: 'solid' | 'dashed' | 'dotted' | 'double';
   borderRadius: number;
   fontFamily?: string;
+  typoFont?: string;
   backdropBlur?: boolean;
   shadowStyle?: 'none' | 'soft' | 'elevated' | 'glow';
   ornament?: string;
   scriptHeader?: string;
+  backgroundGradient?: string;
+  paperTexture?: string;
+  framePreset?: string;
+  letterSpacing?: number;
+  innerPadding?: number;
 }
 
 export interface AiScreenDesignVariant {
@@ -139,7 +145,8 @@ export interface AiDesignRequest {
     | 'edit_element'
     | 'edit_canvas'
     | 'design_screen_block'
-    | 'clone_from_reference';
+    | 'clone_from_reference'
+    | 'widget_from_image';
   prompt: string;
   referenceUrl?: string;
   referenceImageBase64?: string;
@@ -183,6 +190,7 @@ export interface AiDesignResult {
   layoutVariant?: AiLayoutVariant;
   sectionOrder?: AiSectionOrder;
   variants?: AiWidgetStyleVariant[];
+  extractedNotes?: string;
   screenVariants?: AiScreenDesignVariant[];
   elementPatch?: Partial<CanvasElement>;
   appliedChanges?: string[];

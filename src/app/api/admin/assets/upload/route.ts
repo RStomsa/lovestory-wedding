@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import path from 'path';
 import { uploadAsset } from '@/lib/storage';
+import { rateLimit } from '@/lib/security/rateLimit';
+import { sanitizeSvg } from '@/lib/svgSanitizer';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(request, { bucket: 'asset-upload', limit: 30, windowMs: 60_000 });
+    if (limited) return limited;
+
     const user = await getCurrentUser();
     if (!user && process.env.NODE_ENV === 'production') {
       return NextResponse.json({ error: 'Vui lòng đăng nhập để tải tệp lên' }, { status: 401 });
@@ -58,7 +63,19 @@ export async function POST(request: NextRequest) {
       subfolder = 'backgrounds';
     }
 
-    const result = await uploadAsset(buffer, originalName, subfolder);
+    let uploadBuffer: Buffer = buffer;
+    if (ext === '.svg') {
+      const sanitizedSvg = sanitizeSvg(buffer.toString('utf-8'));
+      if (!sanitizedSvg || !/<svg\b/i.test(sanitizedSvg)) {
+        return NextResponse.json(
+          { error: 'Tệp SVG không hợp lệ hoặc chứa nội dung không an toàn' },
+          { status: 400 }
+        );
+      }
+      uploadBuffer = Buffer.from(sanitizedSvg, 'utf-8');
+    }
+
+    const result = await uploadAsset(uploadBuffer, originalName, subfolder);
 
     return NextResponse.json({
       success: true,

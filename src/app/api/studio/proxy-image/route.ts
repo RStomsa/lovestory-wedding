@@ -63,12 +63,16 @@ export async function GET(request: NextRequest) {
   try {
     const upstream = await fetch(targetUrl.toString(), {
       method: 'GET',
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(8000),
       headers: {
         Accept: 'image/*,*/*;q=0.8',
       },
     });
+
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return NextResponse.json({ error: 'Redirects are not allowed' }, { status: 403 });
+    }
 
     if (!upstream.ok) {
       return NextResponse.json({ error: `Upstream HTTP ${upstream.status}` }, { status: 502 });
@@ -77,6 +81,9 @@ export async function GET(request: NextRequest) {
     const contentType = upstream.headers.get('content-type') || 'image/png';
     if (!contentType.toLowerCase().startsWith('image/')) {
       return NextResponse.json({ error: 'Not an image resource' }, { status: 415 });
+    }
+    if (contentType.toLowerCase().includes('svg')) {
+      return NextResponse.json({ error: 'SVG proxy is not allowed' }, { status: 415 });
     }
 
     const buf = await upstream.arrayBuffer();

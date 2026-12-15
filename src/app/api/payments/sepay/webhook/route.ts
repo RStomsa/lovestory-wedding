@@ -53,8 +53,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 3. Match Order Code from transfer content (e.g., LS50_7B92, LS200_10A4, LSTP_89F1)
-    const match = content.match(/(LS50_[A-Z0-9]+|LS200_[A-Z0-9]+|LSTP_[A-Z0-9]+)/i);
+    // 3. Match Order Code from transfer content (e.g., LS50_7B92, LS200_10A4, LSTP_89F1, LSAD_3C8E)
+    const match = content.match(/(LS50_[A-Z0-9]+|LS200_[A-Z0-9]+|LSTP_[A-Z0-9]+|LSAD_[A-Z0-9]+)/i);
     if (!match) {
       await prisma.transaction.create({
         data: {

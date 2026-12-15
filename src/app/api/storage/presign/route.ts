@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import path from 'path';
 import { getCurrentUser } from '@/lib/auth/session';
 import { createPresignedUploadUrl } from '@/lib/storage';
+import { rateLimit } from '@/lib/security/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,13 +10,16 @@ const ALLOWED_SUBFOLDERS = ['fonts', 'graphics', 'music', 'photos', 'videos', 't
 type Subfolder = (typeof ALLOWED_SUBFOLDERS)[number];
 
 const FONT_EXTS = ['.ttf', '.otf', '.woff', '.woff2'];
-const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif'];
+const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'];
 const AUDIO_EXTS = ['.mp3', '.wav', '.m4a'];
 const VIDEO_EXTS = ['.mp4', '.webm', '.mov', '.m4v'];
 const ALLOWED_EXTS = [...IMAGE_EXTS, ...AUDIO_EXTS, ...FONT_EXTS, ...VIDEO_EXTS];
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(request, { bucket: 'storage-presign', limit: 30, windowMs: 60_000 });
+    if (limited) return limited;
+
     const user = await getCurrentUser();
     if (!user && process.env.NODE_ENV === 'production') {
       return NextResponse.json({ error: 'Vui lòng đăng nhập để tải tệp lên' }, { status: 401 });
@@ -23,13 +27,26 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const originalName = String(body.filename || 'upload.png');
-    const size = Number(body.size || 0);
+    const size = Number(body.size);
     const requestedSubfolder = String(body.subfolder || 'graphics') as Subfolder;
 
     const ext = path.extname(originalName).toLowerCase();
+    if (ext === '.svg') {
+      return NextResponse.json(
+        { error: 'Tệp SVG phải được tải lên qua máy chủ (/api/admin/assets/upload) để kiểm duyệt an toàn.' },
+        { status: 400 }
+      );
+    }
     if (!ALLOWED_EXTS.includes(ext)) {
       return NextResponse.json(
         { error: `Định dạng tệp ${ext} không được hỗ trợ.` },
+        { status: 400 }
+      );
+    }
+
+    if (!Number.isFinite(size) || size <= 0) {
+      return NextResponse.json(
+        { error: 'Dung lượng tệp không hợp lệ.' },
         { status: 400 }
       );
     }
@@ -52,7 +69,12 @@ export async function POST(request: NextRequest) {
       ? 'videos'
       : 'graphics';
 
-    const presigned = await createPresignedUploadUrl(originalName, subfolder);
+    const presigned = await createPresignedUploadUrl(
+      originalName,
+      subfolder,
+      300,
+      Math.trunc(size)
+    );
 
     return NextResponse.json({
       success: true,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { CATALOG_TEMPLATES } from '@/data/templatesCatalog';
+import { computeSiteLifecycleForPlan } from '@/lib/payments/fulfillment';
 import {
   buildScopedDbSlug,
   getAccountHandle,
@@ -81,24 +82,7 @@ export async function POST(request: NextRequest) {
 
     // Calculate lifecycle and limits according to plan
     const now = new Date();
-    let maxViews = 300;
-    let activeExpiresAt: Date | null = new Date();
-    let backupExpiresAt: Date | null = new Date();
-
-    if (user.plan === 'LIFETIME_VIP_200K') {
-      maxViews = -1; // Unlimited
-      activeExpiresAt = null;
-      backupExpiresAt = null;
-    } else if (user.plan === 'ANNUAL_50K') {
-      maxViews = -1;
-      activeExpiresAt.setDate(now.getDate() + 365);
-      backupExpiresAt.setDate(now.getDate() + 395); // +1 month backup
-    } else {
-      // FREE: 300 views, 1 month active, 1 month backup
-      maxViews = 300;
-      activeExpiresAt.setDate(now.getDate() + 30);
-      backupExpiresAt.setDate(now.getDate() + 60);
-    }
+    const lifecycle = computeSiteLifecycleForPlan(user.plan, user.planExpiresAt, now);
 
     // Resolve collisions safely for concurrent or multiple cards
     let existing = await prisma.site.findUnique({
@@ -123,15 +107,40 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    let updateLifecycleData: Record<string, unknown> = {};
+    if (existing) {
+      if (user.plan === 'LIFETIME_VIP_200K') {
+        updateLifecycleData = {
+          maxViews: -1,
+          activeExpiresAt: null,
+          backupExpiresAt: null,
+        };
+      } else if (
+        user.plan === 'ANNUAL_50K' &&
+        lifecycle.maxViews === -1 &&
+        existing.maxViews !== -1
+      ) {
+        const cappedActiveEnd = user.planExpiresAt
+          ? new Date(user.planExpiresAt)
+          : lifecycle.activeExpiresAt;
+        const cappedBackupEnd = cappedActiveEnd
+          ? new Date(cappedActiveEnd.getTime() + 30 * 24 * 60 * 60 * 1000)
+          : lifecycle.backupExpiresAt;
+        updateLifecycleData = {
+          maxViews: -1,
+          activeExpiresAt: cappedActiveEnd,
+          backupExpiresAt: cappedBackupEnd,
+        };
+      }
+    }
+
     const site = await prisma.site.upsert({
       where: { slug: targetDbSlug },
       update: {
         title: title || 'Thiệp Cưới LoveStory',
         templateId: resolvedTemplateId,
         draftData: typeof data === 'string' ? data : JSON.stringify(data),
-        maxViews,
-        activeExpiresAt,
-        backupExpiresAt,
+        ...updateLifecycleData,
       },
       create: {
         slug: targetDbSlug,
@@ -140,9 +149,9 @@ export async function POST(request: NextRequest) {
         title: title || 'Thiệp Cưới LoveStory',
         status: 'DRAFT',
         draftData: typeof data === 'string' ? data : JSON.stringify(data),
-        maxViews,
-        activeExpiresAt,
-        backupExpiresAt,
+        maxViews: lifecycle.maxViews,
+        activeExpiresAt: lifecycle.activeExpiresAt,
+        backupExpiresAt: lifecycle.backupExpiresAt,
       },
     });
 

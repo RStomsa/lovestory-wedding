@@ -26,6 +26,8 @@ import {
   ArrowUp,
   ArrowDown,
   X,
+  Camera,
+  Upload,
 } from 'lucide-react';
 import { SystemWidgetDefinition, WidgetStylePreset } from '@/lib/widgetsService';
 import StudioWidgetRenderer, { FreeOrnamentItem } from '@/components/editor/studio/StudioWidgetRenderer';
@@ -80,12 +82,16 @@ export default function StandaloneWidgetEditor({
   const [editStyleForm, setEditStyleForm] = useState({ name: '', desc: '' });
 
   // Admin AI state inside dedicated Widget Editor
-  const [aiMode, setAiMode] = useState<'variants' | 'copilot'>('variants');
+  const [aiMode, setAiMode] = useState<'vision' | 'variants' | 'copilot'>('vision');
   const [aiPrompt, setAiPrompt] = useState('');
   const [isRunningAi, setIsRunningAi] = useState(false);
   const [aiVariants, setAiVariants] = useState<any[]>([]);
   const [aiAppliedList, setAiAppliedList] = useState<string[]>([]);
   const [aiModelBadge, setAiModelBadge] = useState<string | null>(null);
+  const [refImageDataUrl, setRefImageDataUrl] = useState<string>('');
+  const [extractedNotes, setExtractedNotes] = useState<string>('');
+  const [savingAiId, setSavingAiId] = useState<string | null>(null);
+  const refImageInputRef = useRef<HTMLInputElement | null>(null);
 
   // Graphics warehouse picker state (built-in catalog + dynamic Admin uploads, deduplicated)
   const [warehouseGraphics, setWarehouseGraphics] = useState<GraphicSticker[]>(() => {
@@ -423,15 +429,195 @@ export default function StandaloneWidgetEditor({
     }
   };
 
+  const compressReferenceImageFile = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không đọc được tệp ảnh'));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        const img = new window.Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          const maxDim = 1024;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 600) * scale));
+          const h = Math.max(1, Math.round((img.height || 600) * scale));
+          const canvasEl = document.createElement('canvas');
+          canvasEl.width = w;
+          canvasEl.height = h;
+          const ctx = canvasEl.getContext('2d');
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvasEl.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleLoadRefImageFile = async (file?: File | null) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    try {
+      const compressed = await compressReferenceImageFile(file);
+      setRefImageDataUrl(compressed);
+      setExtractedNotes('');
+    } catch {
+      showToast('Không thể đọc ảnh tham chiếu', 'error');
+    }
+  };
+
+  useEffect(() => {
+    if (aiMode !== 'vision') return;
+    const onPaste = (e: ClipboardEvent) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgItem = items.find((it) => it.type.startsWith('image/'));
+      if (imgItem) {
+        const file = imgItem.getAsFile();
+        if (file) {
+          handleLoadRefImageFile(file);
+          showToast('Đã dán ảnh chụp từ Clipboard!');
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [aiMode]);
+
+  const applyAiVariantToStage = (v: any) => {
+    setConfigForm((prev) => ({
+      ...prev,
+      ...(v.style ? { style: v.style, layout: v.style } : {}),
+      backgroundColor: v.backgroundColor || 'transparent',
+      backgroundGradient: v.backgroundGradient || '',
+      paperTexture: v.paperTexture || 'none',
+      framePreset: v.framePreset || 'none',
+      accentColor: v.accentColor || prev.accentColor,
+      markerColor: v.markerColor || v.accentColor || prev.markerColor,
+      ...(v.textColor ? { textColor: v.textColor } : {}),
+      borderWidth: v.borderWidth ?? 0,
+      borderColor: v.borderColor || v.accentColor || '#E5E7EB',
+      borderStyle: v.borderStyle || 'solid',
+      borderRadius: v.borderRadius ?? 16,
+      backdropBlur: Boolean(v.backdropBlur),
+      shadowStyle: v.shadowStyle || 'none',
+      ...(v.ornament ? { ornament: v.ornament } : {}),
+      ...(v.scriptHeader !== undefined ? { scriptHeader: v.scriptHeader } : {}),
+      ...(v.fontFamily ? { fontFamily: v.fontFamily } : {}),
+      ...(v.typoFont ? { typoFont: v.typoFont } : {}),
+      ...(typeof v.letterSpacing === 'number' ? { letterSpacing: v.letterSpacing } : {}),
+      ...(typeof v.innerPadding === 'number' ? { innerPadding: v.innerPadding } : {}),
+    }));
+    if (v.style) setSelectedStyleId(v.style);
+    setPreviewKey((k) => k + 1);
+  };
+
+  const handleSaveAiVariantAsStyle = async (v: any) => {
+    setSavingAiId(v.id);
+    const slugBase = String(v.name || 'ai-style')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24);
+    const newId = `${slugBase || 'ai'}-${Date.now().toString().slice(-4)}`;
+    try {
+      const mergedConfig = {
+        ...configForm,
+        ...(v.style ? { baseLayout: v.style, layout: v.style } : {}),
+        style: newId,
+        backgroundColor: v.backgroundColor || 'transparent',
+        backgroundGradient: v.backgroundGradient || '',
+        paperTexture: v.paperTexture || 'none',
+        framePreset: v.framePreset || 'none',
+        accentColor: v.accentColor || configForm.accentColor,
+        markerColor: v.markerColor || v.accentColor || configForm.markerColor,
+        ...(v.textColor ? { textColor: v.textColor } : {}),
+        borderWidth: v.borderWidth ?? 0,
+        borderColor: v.borderColor || v.accentColor || '#E5E7EB',
+        borderStyle: v.borderStyle || 'solid',
+        borderRadius: v.borderRadius ?? 16,
+        backdropBlur: Boolean(v.backdropBlur),
+        shadowStyle: v.shadowStyle || 'none',
+        ...(v.ornament ? { ornament: v.ornament } : {}),
+        ...(v.scriptHeader !== undefined ? { scriptHeader: v.scriptHeader } : {}),
+        ...(v.fontFamily ? { fontFamily: v.fontFamily } : {}),
+        ...(v.typoFont ? { typoFont: v.typoFont } : {}),
+        ...(typeof v.letterSpacing === 'number' ? { letterSpacing: v.letterSpacing } : {}),
+        ...(typeof v.innerPadding === 'number' ? { innerPadding: v.innerPadding } : {}),
+        entranceAnimation: entranceAnim,
+        continuousAnimation: continuousAnim,
+      };
+      const res = await fetch('/api/admin/widgets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add_style',
+          widgetId: currentWidget.id,
+          style: {
+            id: newId,
+            name: String(v.name || 'Mẫu AI Mới').trim(),
+            desc: String(v.desc || 'Thiết kế sáng tạo từ AI').trim(),
+            defaultConfig: mergedConfig,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lưu kiểu mẫu thất bại');
+      onWidgetsUpdated((prev) => prev.map((w) => (w.id === currentWidget.id ? data.widget : w)));
+      setConfigForm(mergedConfig);
+      setSelectedStyleId(newId);
+      setPreviewKey((k) => k + 1);
+      showToast(`Đã lưu "${v.name}" thành Kiểu Mẫu mới!`);
+    } catch (err: any) {
+      showToast(err.message || 'Lỗi khi lưu kiểu mới', 'error');
+    } finally {
+      setSavingAiId(null);
+    }
+  };
+
   const handleRunWidgetAi = async (promptOverride?: string) => {
     if (isRunningAi) return;
     const effective = (promptOverride ?? aiPrompt).trim();
     if (promptOverride !== undefined) setAiPrompt(promptOverride);
 
+    if (aiMode === 'vision' && !refImageDataUrl) {
+      showToast('Vui lòng tải lên hoặc bấm Ctrl+V dán ảnh chụp mẫu trước', 'error');
+      return;
+    }
+
     setIsRunningAi(true);
     setAiAppliedList([]);
     try {
-      if (aiMode === 'variants') {
+      if (aiMode === 'vision') {
+        const res = await fetch('/api/ai/studio-design', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'widget_from_image',
+            widgetType: currentWidget.type,
+            referenceImageBase64: refImageDataUrl,
+            referenceImageMimeType: 'image/jpeg',
+            prompt: effective,
+            canvasBackground: stageBg,
+            availableStyles: currentWidget.availableStyles.map((s) => ({ id: s.id, name: s.name })),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !Array.isArray(data.variants)) {
+          throw new Error(data.message || 'AI chưa phân tích được ảnh mẫu');
+        }
+        setExtractedNotes(data.extractedNotes || '');
+        setAiVariants(data.variants);
+        setAiModelBadge(data.modelUsed || 'Gemini Vision');
+        if (data.variants[0]) {
+          applyAiVariantToStage(data.variants[0]);
+        }
+        showToast(data.message || 'Đã bóc tách thiết kế từ ảnh chụp!');
+      } else if (aiMode === 'variants') {
         const res = await fetch('/api/ai/studio-design', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -449,6 +635,7 @@ export default function StandaloneWidgetEditor({
         if (!res.ok || !data.success || !Array.isArray(data.variants)) {
           throw new Error(data.message || 'Không tạo được mẫu AI');
         }
+        setExtractedNotes('');
         setAiVariants(data.variants);
         setAiModelBadge(data.modelUsed || 'Gemini AI');
       } else {
@@ -765,20 +952,30 @@ export default function StandaloneWidgetEditor({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-stone-100 text-[10.5px] font-semibold">
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-stone-100 text-[10px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setAiMode('vision')}
+                className={`py-1.5 px-1 rounded-md cursor-pointer flex items-center justify-center gap-1 truncate ${
+                  aiMode === 'vision' ? 'bg-white text-rose-700 shadow-2xs' : 'text-stone-600'
+                }`}
+              >
+                <Camera className="w-3 h-3 shrink-0" />
+                <span>Từ Ảnh Chụp</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setAiMode('variants')}
-                className={`py-1 rounded-md cursor-pointer ${
+                className={`py-1.5 px-1 rounded-md cursor-pointer truncate ${
                   aiMode === 'variants' ? 'bg-white text-rose-700 shadow-2xs' : 'text-stone-600'
                 }`}
               >
-                Tạo 4 kiểu 2026
+                Tạo 4 kiểu AI
               </button>
               <button
                 type="button"
                 onClick={() => setAiMode('copilot')}
-                className={`py-1 rounded-md cursor-pointer ${
+                className={`py-1.5 px-1 rounded-md cursor-pointer truncate ${
                   aiMode === 'copilot' ? 'bg-white text-rose-700 shadow-2xs' : 'text-stone-600'
                 }`}
               >
@@ -786,24 +983,88 @@ export default function StandaloneWidgetEditor({
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-1">
-              {[
-                { label: 'Editorial', prompt: 'Editorial Vogue tương phản cao sắc nét' },
-                { label: 'Kính mờ', prompt: 'Kính mờ Glassmorphism nổi khối, bo góc mềm 20px' },
-                { label: 'Quiet Luxury', prompt: 'Quiet Luxury ngọc lục bảo & trắng sứ thanh thoát' },
-                { label: 'Nocturne', prompt: 'Dạ tiệc Nocturne nền tối ánh kim champagne phát sáng' },
-              ].map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  disabled={isRunningAi}
-                  onClick={() => handleRunWidgetAi(preset.prompt)}
-                  className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 cursor-pointer disabled:opacity-50"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
+            {aiMode === 'vision' && (
+              <div className="space-y-2">
+                <input
+                  ref={refImageInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleLoadRefImageFile(e.target.files?.[0])}
+                  className="hidden"
+                />
+
+                {!refImageDataUrl ? (
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleLoadRefImageFile(e.dataTransfer.files?.[0]);
+                    }}
+                    onClick={() => refImageInputRef.current?.click()}
+                    className="p-3.5 rounded-xl border-2 border-dashed border-rose-200 hover:border-rose-400 bg-rose-50/40 text-center cursor-pointer transition-colors space-y-1"
+                  >
+                    <Upload className="w-4 h-4 text-rose-600 mx-auto" />
+                    <span className="block text-[11px] font-bold text-stone-800">
+                      Tải ảnh chụp hoặc bấm Ctrl+V dán ảnh
+                    </span>
+                    <span className="block text-[9.5px] text-stone-500">
+                      AI Vision sẽ đọc màu sắc, khung viền, chất liệu &amp; tạo 3 biến thể
+                    </span>
+                  </div>
+                ) : (
+                  <div className="relative rounded-xl overflow-hidden border border-stone-200 bg-stone-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={refImageDataUrl}
+                      alt="Ảnh chụp tham chiếu"
+                      className="w-full max-h-36 object-cover"
+                    />
+                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => refImageInputRef.current?.click()}
+                        className="px-2 py-0.5 rounded-md bg-black/70 text-white text-[9.5px] font-semibold cursor-pointer hover:bg-black"
+                      >
+                        Đổi ảnh
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRefImageDataUrl('');
+                          setExtractedNotes('');
+                        }}
+                        className="p-1 rounded-md bg-black/70 text-white cursor-pointer hover:bg-rose-600"
+                        title="Xóa ảnh"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {aiMode !== 'vision' && (
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { label: 'Editorial', prompt: 'Editorial Vogue tương phản cao sắc nét' },
+                  { label: 'Kính mờ', prompt: 'Kính mờ Glassmorphism nổi khối, bo góc mềm 20px' },
+                  { label: 'Giấy cưới', prompt: 'Giấy mỹ thuật cotton ấm, khung vòm hoặc viền đôi sang trọng' },
+                  { label: 'Quiet Luxury', prompt: 'Quiet Luxury ngọc lục bảo & trắng sứ thanh thoát' },
+                  { label: 'Nocturne', prompt: 'Dạ tiệc Nocturne nền tối ánh kim champagne phát sáng' },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    disabled={isRunningAi}
+                    onClick={() => handleRunWidgetAi(preset.prompt)}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 cursor-pointer disabled:opacity-50"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5">
               <input
@@ -817,8 +1078,10 @@ export default function StandaloneWidgetEditor({
                   }
                 }}
                 placeholder={
-                  aiMode === 'variants'
-                    ? 'Mô tả gu (VD: tối giản, kính mờ...)'
+                  aiMode === 'vision'
+                    ? 'Tinh chỉnh thêm (tuỳ chọn)...'
+                    : aiMode === 'variants'
+                    ? 'Mô tả gu (VD: vòm Hàn Quốc, giấy kem...)'
                     : 'Ra lệnh sửa chữ, màu, kính mờ, cỡ...'
                 }
                 className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200 text-[11px] outline-none focus:border-rose-500"
@@ -830,53 +1093,60 @@ export default function StandaloneWidgetEditor({
                 className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 {isRunningAi ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />}
-                <span>Chạy</span>
+                <span>{aiMode === 'vision' ? 'Phân tích' : 'Chạy'}</span>
               </button>
             </div>
 
-            {aiMode === 'variants' && aiVariants.length > 0 && (
+            {extractedNotes && aiMode === 'vision' && (
+              <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[10px] text-amber-900 leading-snug">
+                <strong className="font-bold">AI Vision nhận diện:</strong> {extractedNotes}
+              </div>
+            )}
+
+            {(aiMode === 'variants' || aiMode === 'vision') && aiVariants.length > 0 && (
               <div className="space-y-1.5 pt-1">
                 {aiVariants.map((v) => (
-                  <button
+                  <div
                     key={v.id}
-                    type="button"
-                    onClick={() => {
-                      setConfigForm((prev) => ({
-                        ...prev,
-                        ...(v.style ? { style: v.style } : {}),
-                        backgroundColor: v.backgroundColor,
-                        accentColor: v.accentColor,
-                        markerColor: v.markerColor || v.accentColor,
-                        ...(v.textColor ? { textColor: v.textColor } : {}),
-                        borderWidth: v.borderWidth,
-                        borderColor: v.borderColor || v.accentColor,
-                        borderStyle: v.borderStyle || 'solid',
-                        borderRadius: v.borderRadius,
-                        backdropBlur: Boolean(v.backdropBlur),
-                        shadowStyle: v.shadowStyle || 'none',
-                        ...(v.ornament ? { ornament: v.ornament } : {}),
-                        ...(v.scriptHeader ? { scriptHeader: v.scriptHeader } : {}),
-                        ...(v.fontFamily ? { fontFamily: v.fontFamily } : {}),
-                      }));
-                      if (v.style) setSelectedStyleId(v.style);
-                      setPreviewKey((k) => k + 1);
-                    }}
-                    className="w-full p-2 rounded-xl border border-stone-200 hover:border-rose-400 bg-white text-left flex items-center gap-2 cursor-pointer"
+                    className="p-2 rounded-xl border border-stone-200 hover:border-rose-400 bg-white space-y-1.5 transition-colors"
                   >
-                    <span
-                      className="w-7 h-7 rounded-lg shrink-0 border border-stone-200 flex items-center justify-center text-[9px] font-bold"
-                      style={{
-                        backgroundColor: v.backgroundColor === 'transparent' ? stageBg : v.backgroundColor,
-                        color: v.textColor || '#111827',
-                      }}
+                    <button
+                      type="button"
+                      onClick={() => applyAiVariantToStage(v)}
+                      className="w-full text-left flex items-center gap-2 cursor-pointer"
                     >
-                      Aa
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-bold text-stone-900 truncate">{v.name}</span>
-                      <span className="block text-[9.5px] text-stone-500 truncate">{v.desc}</span>
+                      <span
+                        className="w-7 h-7 rounded-lg shrink-0 border border-stone-200 flex items-center justify-center text-[9px] font-bold"
+                        style={{
+                          background:
+                            v.backgroundGradient ||
+                            (v.backgroundColor === 'transparent' ? stageBg : v.backgroundColor),
+                          color: v.textColor || '#111827',
+                        }}
+                      >
+                        Aa
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[11px] font-bold text-stone-900 truncate">{v.name}</span>
+                        <span className="block text-[9.5px] text-stone-500 truncate">{v.desc}</span>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-stone-100">
+                      <span className="text-[9px] font-mono text-stone-400 truncate">
+                        {[v.paperTexture, v.framePreset].filter(Boolean).join(' • ') || v.fontFamily || 'AI Style'}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={savingAiId === v.id}
+                        onClick={() => handleSaveAiVariantAsStyle(v)}
+                        className="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[9.5px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        <Plus className="w-2.5 h-2.5" />
+                        <span>{savingAiId === v.id ? 'Đang lưu...' : 'Lưu kiểu mới'}</span>
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -1094,13 +1364,177 @@ export default function StandaloneWidgetEditor({
 
           {activeTab === 'design' && (
             <div className="space-y-3">
-              {/* Background Color */}
-              <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase text-stone-700">Màu nền thẻ</span>
-                  <span className="text-[10px] font-mono text-stone-500">
-                    {configForm.backgroundColor || 'transparent'}
-                  </span>
+              {/* Creative Quick Recipes (1-click Art Direction Presets) */}
+              <div className="p-3 rounded-xl bg-gradient-to-br from-rose-50/70 via-white to-amber-50/70 border border-rose-200/80 space-y-2">
+                <span className="text-[11px] font-bold uppercase text-rose-800 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                  <span>Công thức sáng tạo nhanh (1 chạm)</span>
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    {
+                      label: 'Vogue Editorial',
+                      patch: {
+                        backgroundColor: '#FFFFFF',
+                        backgroundGradient: '',
+                        paperTexture: 'none',
+                        framePreset: 'editorial-bar',
+                        accentColor: '#18181B',
+                        markerColor: '#18181B',
+                        textColor: '#111827',
+                        borderWidth: 1,
+                        borderColor: '#E5E7EB',
+                        borderStyle: 'solid',
+                        borderRadius: 6,
+                        backdropBlur: false,
+                        shadowStyle: 'soft',
+                        fontFamily: 'Cormorant Garamond',
+                      },
+                    },
+                    {
+                      label: 'Giấy Kem Sợi',
+                      patch: {
+                        backgroundColor: '#FAF6EE',
+                        backgroundGradient: '',
+                        paperTexture: 'cotton',
+                        framePreset: 'double-gold',
+                        accentColor: '#8C7355',
+                        markerColor: '#8C7355',
+                        textColor: '#3E2F2B',
+                        borderWidth: 1,
+                        borderColor: '#D6C5B3',
+                        borderStyle: 'solid',
+                        borderRadius: 16,
+                        backdropBlur: false,
+                        shadowStyle: 'soft',
+                        fontFamily: 'Playfair Display',
+                      },
+                    },
+                    {
+                      label: 'Vòm Hàn Quốc',
+                      patch: {
+                        backgroundColor: '#FFFDF9',
+                        backgroundGradient: 'linear-gradient(160deg, #FFFDF9 0%, #F9EFE4 100%)',
+                        paperTexture: 'linen',
+                        framePreset: 'arch-top',
+                        accentColor: '#B08968',
+                        markerColor: '#B08968',
+                        textColor: '#3E2F2B',
+                        borderWidth: 1,
+                        borderColor: '#DFCBB8',
+                        borderStyle: 'solid',
+                        borderRadius: 16,
+                        backdropBlur: false,
+                        shadowStyle: 'soft',
+                        fontFamily: 'Cormorant Garamond',
+                      },
+                    },
+                    {
+                      label: 'Kính Mờ Pastel',
+                      patch: {
+                        backgroundColor: 'rgba(255,255,255,0.68)',
+                        backgroundGradient: 'linear-gradient(135deg, rgba(255,245,247,0.8) 0%, rgba(255,228,236,0.72) 100%)',
+                        paperTexture: 'none',
+                        framePreset: 'frosted-glow',
+                        accentColor: '#BE185D',
+                        markerColor: '#BE185D',
+                        textColor: '#111827',
+                        borderWidth: 1,
+                        borderColor: '#FBCFE8',
+                        borderStyle: 'solid',
+                        borderRadius: 24,
+                        backdropBlur: true,
+                        shadowStyle: 'elevated',
+                        fontFamily: 'Be Vietnam Pro',
+                      },
+                    },
+                    {
+                      label: 'Đỏ Nhung Royal',
+                      patch: {
+                        backgroundColor: '#4C0519',
+                        backgroundGradient: 'linear-gradient(145deg, #58071E 0%, #340311 100%)',
+                        paperTexture: 'none',
+                        framePreset: 'corner-brackets',
+                        accentColor: '#EAB308',
+                        markerColor: '#EAB308',
+                        textColor: '#FFF7ED',
+                        borderWidth: 1,
+                        borderColor: '#A16207',
+                        borderStyle: 'solid',
+                        borderRadius: 16,
+                        backdropBlur: false,
+                        shadowStyle: 'glow',
+                        fontFamily: 'Playfair Display',
+                      },
+                    },
+                    {
+                      label: 'Nocturne Ánh Kim',
+                      patch: {
+                        backgroundColor: '#0F172A',
+                        backgroundGradient: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)',
+                        paperTexture: 'gold-speckle',
+                        framePreset: 'double-gold',
+                        accentColor: '#FACC15',
+                        markerColor: '#FACC15',
+                        textColor: '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: '#334155',
+                        borderStyle: 'solid',
+                        borderRadius: 18,
+                        backdropBlur: false,
+                        shadowStyle: 'glow',
+                        fontFamily: 'Montserrat',
+                      },
+                    },
+                  ].map((recipe) => (
+                    <button
+                      key={recipe.label}
+                      type="button"
+                      onClick={() => {
+                        setConfigForm((prev) => ({ ...prev, ...recipe.patch }));
+                        setPreviewKey((k) => k + 1);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-stone-200 hover:border-rose-300 text-[10.5px] font-semibold text-stone-800 text-left truncate cursor-pointer transition-colors"
+                    >
+                      {recipe.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Background Color + Custom Picker + Pastel Gradient + Paper Texture */}
+              <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase text-stone-700">Màu &amp; Chất liệu nền</span>
+                  <div className="flex items-center gap-1.5">
+                    {configForm.backgroundGradient && (
+                      <button
+                        type="button"
+                        onClick={() => setConfigForm({ ...configForm, backgroundGradient: '' })}
+                        className="text-[10px] text-rose-600 hover:underline font-semibold cursor-pointer"
+                      >
+                        Bỏ gradient
+                      </button>
+                    )}
+                    <input
+                      type="color"
+                      title="Chọn màu nền tùy chỉnh"
+                      value={
+                        typeof configForm.backgroundColor === 'string' &&
+                        configForm.backgroundColor.startsWith('#')
+                          ? configForm.backgroundColor
+                          : '#FAF7F2'
+                      }
+                      onChange={(e) =>
+                        setConfigForm({
+                          ...configForm,
+                          backgroundColor: e.target.value,
+                          backgroundGradient: '',
+                        })
+                      }
+                      className="w-5 h-5 rounded border border-stone-300 cursor-pointer"
+                    />
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
@@ -1119,16 +1553,115 @@ export default function StandaloneWidgetEditor({
                         setConfigForm({
                           ...configForm,
                           backgroundColor: c.val,
+                          backgroundGradient: '',
                           backdropBlur: c.val.startsWith('rgba(') ? true : configForm.backdropBlur,
                         })
                       }
                       className={`px-2 py-1 rounded-lg text-[10.5px] font-medium border cursor-pointer ${
-                        configForm.backgroundColor === c.val
+                        !configForm.backgroundGradient && configForm.backgroundColor === c.val
                           ? 'bg-rose-600 text-white border-rose-600'
                           : 'bg-white text-stone-700 border-stone-200'
                       }`}
                     >
                       {c.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Gradient Swatches */}
+                <div className="pt-1 border-t border-stone-200/70 space-y-1">
+                  <span className="text-[10px] font-semibold text-stone-600 block">
+                    Gradient Pastel &amp; Luxury
+                  </span>
+                  <div className="grid grid-cols-8 gap-1.5">
+                    {[
+                      { name: 'Hồng Sương Mai', css: 'linear-gradient(135deg, #FFF5F7 0%, #FFE4EC 100%)' },
+                      { name: 'Đào Kem', css: 'linear-gradient(135deg, #FFF8F1 0%, #FFE8D6 100%)' },
+                      { name: 'Champagne', css: 'linear-gradient(145deg, #FFFDF8 0%, #F5E6CF 100%)' },
+                      { name: 'Xanh Sage', css: 'linear-gradient(135deg, #F4FBF6 0%, #D6EDE0 100%)' },
+                      { name: 'Oải Hương', css: 'linear-gradient(135deg, #FAF6FF 0%, #EBD9FE 100%)' },
+                      { name: 'Trời Pastel', css: 'linear-gradient(135deg, #F4FAFF 0%, #D9EEFF 100%)' },
+                      { name: 'Đỏ Nhung', css: 'linear-gradient(145deg, #58071E 0%, #340311 100%)' },
+                      { name: 'Nocturne', css: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)' },
+                    ].map((g) => (
+                      <button
+                        key={g.name}
+                        type="button"
+                        title={g.name}
+                        onClick={() =>
+                          setConfigForm({
+                            ...configForm,
+                            backgroundGradient: g.css,
+                          })
+                        }
+                        className={`aspect-square rounded-lg border cursor-pointer transition-transform hover:scale-110 ${
+                          configForm.backgroundGradient === g.css
+                            ? 'ring-2 ring-rose-500 border-white scale-105'
+                            : 'border-stone-300/80'
+                        }`}
+                        style={{ background: g.css }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Paper Texture Overlays */}
+                <div className="pt-1 border-t border-stone-200/70 space-y-1">
+                  <span className="text-[10px] font-semibold text-stone-600 block">
+                    Vân giấy mỹ thuật phủ trên thẻ
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { id: 'none', label: 'Trơn' },
+                      { id: 'cotton', label: 'Giấy kem sợi' },
+                      { id: 'do-paper', label: 'Giấy Dó' },
+                      { id: 'linen', label: 'Linen lụa' },
+                      { id: 'gold-speckle', label: 'Nhũ vàng' },
+                      { id: 'rose-emboss', label: 'Vân hoa hồng' },
+                    ].map((tex) => (
+                      <button
+                        key={tex.id}
+                        type="button"
+                        onClick={() => setConfigForm({ ...configForm, paperTexture: tex.id })}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer ${
+                          (configForm.paperTexture || 'none') === tex.id
+                            ? 'bg-stone-900 text-white border-stone-900'
+                            : 'bg-white text-stone-700 border-stone-200'
+                        }`}
+                      >
+                        {tex.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Artistic Frame Presets */}
+              <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1.5">
+                <span className="text-[10.5px] font-bold uppercase text-stone-700 block">
+                  Khung viền nghệ thuật
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'none', label: 'Không khung' },
+                    { id: 'double-gold', label: 'Viền đôi' },
+                    { id: 'arch-top', label: 'Vòm Hàn Quốc' },
+                    { id: 'corner-brackets', label: '4 Góc vàng' },
+                    { id: 'stitched', label: 'Chỉ thêu' },
+                    { id: 'frosted-glow', label: 'Kính phát sáng' },
+                    { id: 'editorial-bar', label: 'Nẹp Vogue' },
+                  ].map((fr) => (
+                    <button
+                      key={fr.id}
+                      type="button"
+                      onClick={() => setConfigForm({ ...configForm, framePreset: fr.id })}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
+                        (configForm.framePreset || 'none') === fr.id
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-white text-stone-700 border-stone-200'
+                      }`}
+                    >
+                      {fr.label}
                     </button>
                   ))}
                 </div>
@@ -1230,7 +1763,7 @@ export default function StandaloneWidgetEditor({
               </div>
 
               {/* Border & Radius & Font */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <label className="text-[10px] font-bold uppercase text-stone-600 block mb-1">
                     Bo góc (px)
@@ -1238,12 +1771,12 @@ export default function StandaloneWidgetEditor({
                   <input
                     type="number"
                     min={0}
-                    max={40}
+                    max={80}
                     value={configForm.borderRadius ?? 16}
                     onChange={(e) =>
                       setConfigForm({ ...configForm, borderRadius: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-xs font-mono"
+                    className="w-full px-2 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-xs font-mono"
                   />
                 </div>
                 <div>
@@ -1258,8 +1791,23 @@ export default function StandaloneWidgetEditor({
                     onChange={(e) =>
                       setConfigForm({ ...configForm, borderWidth: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-xs font-mono"
+                    className="w-full px-2 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-xs font-mono"
                   />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-stone-600 block mb-1">
+                    Kiểu viền
+                  </label>
+                  <select
+                    value={configForm.borderStyle || 'solid'}
+                    onChange={(e) => setConfigForm({ ...configForm, borderStyle: e.target.value })}
+                    className="w-full px-1.5 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-[11px] font-medium"
+                  >
+                    <option value="solid">Nét liền</option>
+                    <option value="dashed">Nét đứt</option>
+                    <option value="dotted">Chấm tròn</option>
+                    <option value="double">Viền đôi</option>
+                  </select>
                 </div>
                 <div>
                   <label className="text-[10px] font-bold uppercase text-stone-600 block mb-1">
@@ -1274,22 +1822,94 @@ export default function StandaloneWidgetEditor({
                 </div>
               </div>
 
-              <div>
-                <label className="text-[10.5px] font-bold uppercase text-stone-700 block mb-1">
-                  Phông chữ tiện ích
-                </label>
-                <select
-                  value={configForm.fontFamily || 'Be Vietnam Pro'}
-                  onChange={(e) => setConfigForm({ ...configForm, fontFamily: e.target.value })}
-                  className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium"
-                >
-                  <option value="Be Vietnam Pro">Be Vietnam Pro (Hiện đại sạch sẽ)</option>
-                  <option value="Playfair Display">Playfair Display (Serif Cổ điển)</option>
-                  <option value="Cormorant Garamond">Cormorant Garamond (Tạp chí Editorial)</option>
-                  <option value="Montserrat">Montserrat (Minimalist Hình học)</option>
-                  <option value="Corinthia">Corinthia (Viết tay bay bổng)</option>
-                  <option value="Great Vibes">Great Vibes (Thư pháp lãng mạn)</option>
-                </select>
+              <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-2.5">
+                <div>
+                  <label className="text-[10.5px] font-bold uppercase text-stone-700 block mb-1">
+                    Phông chữ tiện ích
+                  </label>
+                  <select
+                    value={configForm.fontFamily || 'Be Vietnam Pro'}
+                    onChange={(e) => setConfigForm({ ...configForm, fontFamily: e.target.value })}
+                    className="w-full px-2.5 py-1.5 bg-white border border-stone-200 rounded-xl text-xs font-medium"
+                  >
+                    <option value="Be Vietnam Pro">Be Vietnam Pro (Hiện đại sạch sẽ)</option>
+                    <option value="Playfair Display">Playfair Display (Serif Cổ điển)</option>
+                    <option value="Cormorant Garamond">Cormorant Garamond (Tạp chí Editorial)</option>
+                    <option value="Montserrat">Montserrat (Minimalist Hình học)</option>
+                    <option value="Corinthia">Corinthia (Viết tay bay bổng)</option>
+                    <option value="Great Vibes">Great Vibes (Thư pháp lãng mạn)</option>
+                    <option value="Dancing Script">Dancing Script (Mềm mại thanh thoát)</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] text-stone-600 mb-1">
+                      <span>Giãn chữ</span>
+                      <span className="font-mono font-bold">{configForm.letterSpacing ?? 0}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-0.5}
+                      max={3}
+                      step={0.1}
+                      value={configForm.letterSpacing ?? 0}
+                      onChange={(e) =>
+                        setConfigForm({ ...configForm, letterSpacing: Number(e.target.value) })
+                      }
+                      className="w-full accent-rose-600 h-1 bg-stone-200 rounded-lg cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] text-stone-600 mb-1">
+                      <span>Lề trong thẻ</span>
+                      <span className="font-mono font-bold">{configForm.innerPadding ?? 0}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={24}
+                      step={2}
+                      value={configForm.innerPadding ?? 0}
+                      onChange={(e) =>
+                        setConfigForm({ ...configForm, innerPadding: Number(e.target.value) })
+                      }
+                      className="w-full accent-rose-600 h-1 bg-stone-200 rounded-lg cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-stone-200/70">
+                  <div>
+                    <label className="text-[9.5px] font-semibold text-stone-600 block mb-0.5">
+                      Chữ thư pháp mở đầu
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: Save the Date..."
+                      value={configForm.scriptHeader || ''}
+                      onChange={(e) =>
+                        setConfigForm({ ...configForm, scriptHeader: e.target.value })
+                      }
+                      className="w-full px-2 py-1 bg-white border border-stone-200 rounded-lg text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9.5px] font-semibold text-stone-600 block mb-0.5">
+                      Phông chữ thư pháp
+                    </label>
+                    <select
+                      value={configForm.typoFont || 'Corinthia'}
+                      onChange={(e) => setConfigForm({ ...configForm, typoFont: e.target.value })}
+                      className="w-full px-2 py-1 bg-white border border-stone-200 rounded-lg text-[11px]"
+                    >
+                      <option value="Corinthia">Corinthia</option>
+                      <option value="Great Vibes">Great Vibes</option>
+                      <option value="Dancing Script">Dancing Script</option>
+                      <option value="Playfair Display">Playfair Display</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
               {/* Tùy biến Lịch Linh Hoạt (Chỉ hiện khi đang sửa Lịch Ngày Cưới) */}

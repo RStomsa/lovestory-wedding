@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import prisma from '@/lib/prisma';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
 import { rateLimit } from '@/lib/security/rateLimit';
 import { safeRedirectPath } from '@/lib/security/safeRedirect';
 
 export const dynamic = 'force-dynamic';
+
+const OAUTH_STATE_COOKIE = 'ls_google_oauth_state';
 
 /**
  * GET /api/auth/google
@@ -29,6 +32,7 @@ export async function GET(request: NextRequest) {
   if (clientId) {
     const origin = request.nextUrl.origin || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
     const callbackUrl = `${origin}/api/auth/google/callback`;
+    const nonce = crypto.randomBytes(24).toString('hex');
 
     const googleAuthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     googleAuthUrl.searchParams.set('client_id', clientId);
@@ -37,9 +41,21 @@ export async function GET(request: NextRequest) {
     googleAuthUrl.searchParams.set('scope', 'openid email profile');
     googleAuthUrl.searchParams.set('access_type', 'offline');
     googleAuthUrl.searchParams.set('prompt', 'select_account');
-    googleAuthUrl.searchParams.set('state', redirectTarget);
+    googleAuthUrl.searchParams.set('state', nonce);
 
-    return NextResponse.redirect(googleAuthUrl.toString());
+    const response = NextResponse.redirect(googleAuthUrl.toString());
+    response.cookies.set(
+      OAUTH_STATE_COOKIE,
+      JSON.stringify({ nonce, redirect: redirectTarget }),
+      {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/api/auth/google/callback',
+        maxAge: 600,
+      }
+    );
+    return response;
   }
 
   // If not configured, redirect back to login page with notice
@@ -60,6 +76,14 @@ export async function POST(request: NextRequest) {
     const limited = rateLimit(request, { bucket: 'auth-google', limit: 20, windowMs: 60_000 });
     if (limited) return limited;
 
+    const expectedAud = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!expectedAud) {
+      return NextResponse.json(
+        { error: 'Google OAuth chưa được cấu hình trên máy chủ' },
+        { status: 503 }
+      );
+    }
+
     const body = await request.json();
     const { credential } = body;
 
@@ -75,8 +99,7 @@ export async function POST(request: NextRequest) {
         );
         if (verifyRes.ok) {
           const data = await verifyRes.json();
-          const expectedAud = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-          const audOk = !expectedAud || data.aud === expectedAud;
+          const audOk = data.aud === expectedAud;
           const emailVerified = data.email_verified === true || data.email_verified === 'true';
           if (audOk && emailVerified) {
             userEmail = data.email || '';
@@ -97,8 +120,11 @@ export async function POST(request: NextRequest) {
     }
 
     const cleanEmail = userEmail.toLowerCase().trim();
-    const systemAdminEmail = (process.env.ADMIN_EMAIL || 'vinhtaithan@gmail.com').toLowerCase().trim();
-    const isSystemAdmin = cleanEmail === systemAdminEmail || cleanEmail === 'vinhtaithan@gmail.com';
+    const configuredAdminEmails = (process.env.ADMIN_EMAIL || '')
+      .split(',')
+      .map((e) => e.toLowerCase().trim())
+      .filter(Boolean);
+    const isSystemAdmin = configuredAdminEmails.includes(cleanEmail);
 
     // 3. Find or create user in SQLite database (Zero-Mock Policy)
     let user = await prisma.user.findUnique({
