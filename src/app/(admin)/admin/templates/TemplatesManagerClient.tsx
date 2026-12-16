@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { CatalogTemplate } from '@/data/templatesCatalog';
 import minviteTemplates from '@/data/minvite_templates.json';
+import { PUBLIC_PRICES } from '@/lib/payments/config';
 
 interface DbTemplateData {
   id: string;
@@ -176,7 +177,7 @@ export default function TemplatesManagerClient({
   const [formSlug, setFormSlug] = useState('');
   const [formCategory, setFormCategory] = useState<'wedding' | 'birthday' | 'graduation' | 'event' | 'anniversary'>('wedding');
   const [formTier, setFormTier] = useState<'FREE' | 'BASIC' | 'PREMIUM'>('PREMIUM');
-  const [formPrice, setFormPrice] = useState<number>(30000);
+  const [formPrice, setFormPrice] = useState<number>(PUBLIC_PRICES.SINGLE_TEMPLATE_VIP);
   const [formBadge, setFormBadge] = useState('Hot');
   const [formBaseEngine, setFormBaseEngine] = useState<'burgundy' | 'pastel' | 'floral' | 'retro'>('burgundy');
   const [formThumbnail, setFormThumbnail] = useState(
@@ -268,7 +269,7 @@ export default function TemplatesManagerClient({
     setFormSlug(item.slug);
     setFormCategory(item.category === 'wedding' ? 'wedding' : item.category === 'birthday' ? 'birthday' : 'event');
     setFormTier(item.planRequired === 1 ? 'PREMIUM' : 'FREE');
-    setFormPrice(item.planRequired === 1 ? 200000 : 0);
+    setFormPrice(item.planRequired === 1 ? PUBLIC_PRICES.SINGLE_TEMPLATE_VIP : PUBLIC_PRICES.FREE);
     setFormBadge(item.planRequired === 1 ? 'VIP' : 'MIỄN PHÍ');
     setFormThumbnail(item.coverImage || item.thumbnail || '');
     setFormDescription(item.description || `Mẫu thiệp cưới cao cấp ${item.title} - LoveStory VIP.`);
@@ -427,7 +428,7 @@ export default function TemplatesManagerClient({
     setFormName(formattedCode + ' — Phong Cách Mới');
     setFormSubtitle('Thiết kế cao cấp độc quyền LoveStory');
     setFormSlug('');
-    setFormPrice(30000);
+    setFormPrice(PUBLIC_PRICES.SINGLE_TEMPLATE_VIP);
     setFormBadge('Mới');
     setFormThumbnail('/assets/uploads/thumbnails/thiep-cuoi-165.png');
     setFormDescription('Mẫu thiệp cưới scrollytelling điện ảnh sang trọng được thiết kế bởi LoveStory.');
@@ -488,7 +489,7 @@ export default function TemplatesManagerClient({
           slug: formSlug.trim() || undefined,
           category: formCategory,
           tier: formTier,
-          price: formTier === 'FREE' ? 0 : formPrice,
+          price: formTier === 'PREMIUM' ? formPrice : PUBLIC_PRICES.FREE,
           badge: formBadge.trim() || undefined,
           longThumbnail: formThumbnail.trim(),
           baseTemplateId: formBaseEngine,
@@ -516,7 +517,7 @@ export default function TemplatesManagerClient({
       // Reset Form
       setFormName('');
       setFormSlug('');
-      setFormPrice(30000);
+      setFormPrice(PUBLIC_PRICES.SINGLE_TEMPLATE_VIP);
       setFormBadge('Hot');
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Lỗi khi phát hành template';
@@ -1847,9 +1848,8 @@ export default function TemplatesManagerClient({
                     onChange={(e) => {
                       const t = e.target.value as 'FREE' | 'BASIC' | 'PREMIUM';
                       setFormTier(t);
-                      if (t === 'FREE') setFormPrice(0);
-                      else if (t === 'BASIC') setFormPrice(50000);
-                      else setFormPrice(30000);
+                      if (t === 'PREMIUM') setFormPrice(PUBLIC_PRICES.SINGLE_TEMPLATE_VIP);
+                      else setFormPrice(PUBLIC_PRICES.FREE);
                     }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                   >
@@ -1861,12 +1861,12 @@ export default function TemplatesManagerClient({
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-stone-700">
-                    Giá bán lẻ (VNĐ)
+                    Giá bán lẻ mẫu VIP (VNĐ)
                   </label>
                   <input
                     type="number"
                     step="5000"
-                    disabled={formTier === 'FREE'}
+                    disabled={formTier !== 'PREMIUM'}
                     value={formPrice}
                     onChange={(e) => setFormPrice(Number(e.target.value))}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 disabled:opacity-50 font-mono transition-colors"

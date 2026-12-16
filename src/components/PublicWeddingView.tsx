@@ -19,7 +19,59 @@ import type {
 } from '@/components/editor/studio/studioTypes';
 import { Heart, ArrowRight, Lock, Archive } from 'lucide-react';
 import { notifySiteNearViewLimit } from '@/lib/notifications';
+import { computeBackupExpiryOnTransition } from '@/lib/siteLifecycleSweep';
 import FreeBrandingBadge from '@/components/common/FreeBrandingBadge';
+
+function renderBackupScreen(title: string, viewCount: number, effectiveBackupExpiry: Date) {
+  return (
+    <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col items-center justify-center p-6 text-center font-sans">
+      <div className="max-w-md w-full bg-stone-900/80 border border-stone-800 p-8 rounded-3xl shadow-2xl backdrop-blur-md space-y-5">
+        <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
+          <Heart className="w-8 h-8 fill-rose-500/20" />
+        </div>
+
+        <div className="space-y-2">
+          <span className="text-[11px] uppercase tracking-wider text-amber-400 font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
+            Lưu Trữ Kỷ Niệm (Backup 30 Ngày)
+          </span>
+          <h1 className="text-2xl font-serif font-bold text-white pt-1">{title}</h1>
+          <p className="text-xs text-stone-400 leading-relaxed">
+            Sự kiện cưới đã diễn ra viên mãn và đong đầy yêu thương. Cảm ơn tất cả người thân, bạn bè và quý khách đã gửi những lời chúc phúc ngọt ngào nhất!
+          </p>
+        </div>
+
+        <div className="p-3.5 rounded-2xl bg-stone-950/70 border border-stone-800/80 text-left text-xs space-y-1.5 text-stone-400">
+          <div className="flex items-center justify-between text-[11px]">
+            <span>Lượt xem đã ghi nhận:</span>
+            <span className="font-bold text-stone-200">{viewCount} lượt</span>
+          </div>
+          <div className="flex items-center justify-between text-[11px]">
+            <span>Hạn lưu trữ backup trong DB:</span>
+            <span className="font-semibold text-amber-400">
+              {new Date(effectiveBackupExpiry).toLocaleDateString('vi-VN')}
+            </span>
+          </div>
+        </div>
+
+        <div className="pt-2 flex flex-col gap-2">
+          <Link
+            href="/login"
+            className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-all shadow-md flex items-center justify-center gap-1.5"
+          >
+            <span>Dành Cho Cặp Đôi (Đăng Nhập Gia Hạn)</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            href="/"
+            className="w-full py-2 text-stone-500 hover:text-stone-300 text-xs transition-colors"
+          >
+            Về Trang Chủ LoveStory
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export interface PublicWeddingSearch {
   guest?: string;
@@ -459,11 +511,21 @@ export default async function PublicWeddingView({
 
   if (isExpired) {
     const effectiveBackupExpiry =
-      site.backupExpiresAt ?? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      site.status === 'ACTIVE'
+        ? computeBackupExpiryOnTransition(now)
+        : site.backupExpiresAt ?? computeBackupExpiryOnTransition(now);
 
     if (site.status === 'ACTIVE') {
-      await prisma.site.update({
-        where: { id: site.id },
+      const orConditions: Array<Record<string, unknown>> = [{ activeExpiresAt: { lte: now } }];
+      if (site.maxViews > 0 && site.viewCount >= site.maxViews) {
+        orConditions.push({ maxViews: { gt: 0, lte: site.viewCount } });
+      }
+      await prisma.site.updateMany({
+        where: {
+          id: site.id,
+          status: 'ACTIVE',
+          OR: orConditions,
+        },
         data: {
           status: 'EXPIRED_BACKUP',
           backupExpiresAt: effectiveBackupExpiry,
@@ -471,78 +533,47 @@ export default async function PublicWeddingView({
       });
     }
 
-    return (
-      <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col items-center justify-center p-6 text-center font-sans">
-        <div className="max-w-md w-full bg-stone-900/80 border border-stone-800 p-8 rounded-3xl shadow-2xl backdrop-blur-md space-y-5">
-          <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
-            <Heart className="w-8 h-8 fill-rose-500/20" />
-          </div>
-
-          <div className="space-y-2">
-            <span className="text-[11px] uppercase tracking-wider text-amber-400 font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
-              Lưu Trữ Kỷ Niệm (Backup 30 Ngày)
-            </span>
-            <h1 className="text-2xl font-serif font-bold text-white pt-1">{site.title}</h1>
-            <p className="text-xs text-stone-400 leading-relaxed">
-              Sự kiện cưới đã diễn ra viên mãn và đong đầy yêu thương. Cảm ơn tất cả người thân, bạn bè và quý khách đã gửi những lời chúc phúc ngọt ngào nhất!
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-stone-950/70 border border-stone-800/80 text-left text-xs space-y-1.5 text-stone-400">
-            <div className="flex items-center justify-between text-[11px]">
-              <span>Lượt xem đã ghi nhận:</span>
-              <span className="font-bold text-stone-200">{site.viewCount} lượt</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span>Hạn lưu trữ backup trong DB:</span>
-              <span className="font-semibold text-amber-400">
-                {new Date(effectiveBackupExpiry).toLocaleDateString('vi-VN')}
-              </span>
-            </div>
-          </div>
-
-          <div className="pt-2 flex flex-col gap-2">
-            <Link
-              href="/login"
-              className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-all shadow-md flex items-center justify-center gap-1.5"
-            >
-              <span>Dành Cho Cặp Đôi (Đăng Nhập Gia Hạn)</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link
-              href="/"
-              className="w-full py-2 text-stone-500 hover:text-stone-300 text-xs transition-colors"
-            >
-              Về Trang Chủ LoveStory
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+    return renderBackupScreen(site.title, site.viewCount, effectiveBackupExpiry);
   }
 
-  // Only count views on published ACTIVE sites (never on owner DRAFT previews)
+  // Only count views on published ACTIVE sites atomically (prevents race past 300-view limit)
   if (site.status === 'ACTIVE') {
-    const nextViews = site.viewCount + 1;
-    const reachesLimitAfterThisView = site.maxViews > 0 && nextViews >= site.maxViews;
-    await prisma.site.update({
-      where: { id: site.id },
-      data: {
-        viewCount: { increment: 1 },
-        ...(reachesLimitAfterThisView
-          ? {
-              status: 'EXPIRED_BACKUP',
-              backupExpiresAt:
-                site.backupExpiresAt ?? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
-            }
-          : {}),
-      },
-    });
+    const transitionBackupExpiry = computeBackupExpiryOnTransition(now);
+    const updatedRows = await prisma.$queryRaw<
+      Array<{ viewCount: number; maxViews: number; status: string; backupExpiresAt: Date | null }>
+    >`
+      UPDATE "Site"
+      SET
+        "viewCount" = "viewCount" + 1,
+        "status" = CASE
+          WHEN "maxViews" > 0 AND "viewCount" + 1 >= "maxViews" THEN 'EXPIRED_BACKUP'
+          ELSE "status"
+        END,
+        "backupExpiresAt" = CASE
+          WHEN "maxViews" > 0 AND "viewCount" + 1 >= "maxViews" THEN ${transitionBackupExpiry}
+          ELSE "backupExpiresAt"
+        END,
+        "updatedAt" = ${now}
+      WHERE "id" = ${site.id}
+        AND "status" = 'ACTIVE'
+        AND ("maxViews" <= 0 OR "viewCount" < "maxViews")
+        AND ("activeExpiresAt" IS NULL OR "activeExpiresAt" > ${now})
+      RETURNING "viewCount", "maxViews", "status", "backupExpiresAt"
+    `;
 
+    if (updatedRows.length === 0) {
+      return renderBackupScreen(
+        site.title,
+        site.viewCount,
+        site.backupExpiresAt ?? transitionBackupExpiry
+      );
+    }
+
+    const updatedView = updatedRows[0];
     if (
-      site.maxViews > 0 &&
-      !reachesLimitAfterThisView &&
-      nextViews >= Math.ceil(site.maxViews * 0.85) &&
+      updatedView.maxViews > 0 &&
+      updatedView.status === 'ACTIVE' &&
+      updatedView.viewCount >= Math.ceil(updatedView.maxViews * 0.85) &&
       site.owner
     ) {
       void notifySiteNearViewLimit({
@@ -553,8 +584,8 @@ export default async function PublicWeddingView({
         siteId: site.id,
         siteTitle: site.title,
         slug: site.slug,
-        viewCount: nextViews,
-        maxViews: site.maxViews,
+        viewCount: updatedView.viewCount,
+        maxViews: updatedView.maxViews,
       }).catch(() => {});
     }
   }

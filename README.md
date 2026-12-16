@@ -18,7 +18,7 @@ Nền tảng thiết kế, xuất bản và quản trị thiệp cưới online 
 - **Gói Chuẩn 1 Năm (50.000đ)**: Thời hạn **365 ngày**, **không giới hạn lượt xem** (`maxViews = -1`).
 - **Gói VIP Trọn Đời (200.000đ)**: Lưu trữ **vĩnh viễn**, không giới hạn lượt xem, mở khóa toàn bộ kho template VIP.
 - **Mua lẻ Template VIP (30.000đ)**: Mở quyền sử dụng trọn đời 1 mẫu VIP cụ thể.
-- **Cron dọn thiệp tự động**: Chạy định kỳ qua `vercel.json` (`/api/cron/sites-sweep` mỗi 6 giờ) và bộ lập lịch nội bộ `src/instrumentation.ts` trên server Node.js.
+- **Cron dọn thiệp tự động**: Trên Vercel chạy hàng ngày lúc `01:00 UTC` qua `vercel.json` (`/api/cron/daily`, gọi lại `/api/cron/sites-sweep`); trên máy chủ Node.js tự quản lý (khi `VERCEL !== '1'`) chạy qua `src/instrumentation.ts` mỗi 6 giờ mặc định (tùy chỉnh bằng `SWEEP_INTERVAL_MINUTES` hoặc tắt bằng `DISABLE_INTERNAL_CRON=true`).
 
 ### 3. Thanh toán VietQR + SePay & Thông báo Email / Zalo
 - Tạo đơn hàng & mã VietQR tự động (`/api/payments/create-order`), kích hoạt gói nguyên tử qua webhook SePay (`/api/payments/sepay/webhook`) kèm kiểm tra idempotency theo `providerTxnId`.
@@ -78,7 +78,7 @@ bun run desktop:build  # Build binary release tại src-tauri/target/release/lov
 | :--- | :--- | :--- |
 | **Database** | `DATABASE_URL`, `DIRECT_URL` | Kết nối PostgreSQL (Prisma) |
 | **Thanh toán** | `SEPAY_API_KEY`, `PAYMENT_BANK_ID`, `PAYMENT_BANK_ACCOUNT`, `PAYMENT_BANK_NAME` | Xác thực webhook SePay & tạo mã VietQR |
-| **Cron** | `CRON_SECRET`, `SWEEP_INTERVAL_MINUTES`, `DISABLE_INTERNAL_CRON` | Bảo mật endpoint `/api/cron/sites-sweep` và chu kỳ quét nội bộ |
+| **Cron** | `CRON_SECRET`, `SWEEP_INTERVAL_MINUTES`, `DISABLE_INTERNAL_CRON` | Bảo mật endpoint `/api/cron/daily` & `/api/cron/sites-sweep` và chu kỳ quét nội bộ trên server Node.js |
 | **Email** | `RESEND_API_KEY` (hoặc `EMAIL_WEBHOOK_URL`), `NOTIFICATION_EMAIL_FROM` | Gửi email thông báo tự động |
 | **Zalo** | `ZALO_OA_ACCESS_TOKEN`, `ZALO_ZNS_TEMPLATE_*` (hoặc `ZALO_WEBHOOK_URL`) | Gửi thông báo Zalo ZNS / webhook |
 | **Desktop** | `LOVESTORY_STUDIO_URL`, `LOVESTORY_APP_DIR` | Tùy chỉnh URL Studio hoặc thư mục gốc cho app Tauri |

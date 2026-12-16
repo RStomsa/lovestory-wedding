@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
-import { PAYMENT_CONFIG, getAddonByType } from '@/lib/payments/config';
+import { PAYMENT_CONFIG, getAddonByType, resolveSingleTemplatePrice } from '@/lib/payments/config';
 import { validateDiscountCode } from '@/lib/payments/coupons';
 import { rateLimit } from '@/lib/security/rateLimit';
 
@@ -14,9 +14,9 @@ async function resolveBaseAmount(orderType: string, targetItemId?: string): Prom
         where: { id: targetItemId },
         select: { price: true },
       });
-      if (tpl?.price) return tpl.price;
+      return resolveSingleTemplatePrice(tpl?.price);
     }
-    return PAYMENT_CONFIG.prices.DEFAULT_TEMPLATE_VIP;
+    return resolveSingleTemplatePrice();
   }
   const addon = getAddonByType(orderType);
   return addon ? addon.price : null;

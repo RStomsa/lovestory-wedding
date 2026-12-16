@@ -6,16 +6,13 @@ import AdminDashboardClient from './AdminDashboardClient';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboardPage() {
-  // Query all database metrics in parallel
+  // Query aggregated database metrics and recent records in parallel
   const [
-    totalUsers,
-    freeUsers,
-    annualUsers,
-    lifetimeUsers,
+    userPlanGroups,
     totalOrders,
-    paidOrders,
+    paidOrderGroups,
     pendingOrdersCount,
-    allSites,
+    siteStatusGroups,
     totalWishes,
     totalRsvps,
     recentUsers,
@@ -23,19 +20,22 @@ export default async function AdminDashboardPage() {
     recentSites,
     recentWishes,
   ] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { plan: 'FREE' } }),
-    prisma.user.count({ where: { plan: 'ANNUAL_50K' } }),
-    prisma.user.count({ where: { plan: 'LIFETIME_VIP_200K' } }),
+    prisma.user.groupBy({
+      by: ['plan'],
+      _count: { _all: true },
+    }),
     prisma.order.count(),
-    prisma.order.findMany({ where: { status: 'PAID' } }),
+    prisma.order.groupBy({
+      by: ['type'],
+      where: { status: 'PAID' },
+      _count: { _all: true },
+      _sum: { amount: true },
+    }),
     prisma.order.count({ where: { status: 'PENDING' } }),
-    prisma.site.findMany({
-      select: {
-        id: true,
-        status: true,
-        viewCount: true,
-      },
+    prisma.site.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+      _sum: { viewCount: true },
     }),
     prisma.wishMessage.count(),
     prisma.rsvpResponse.count(),
@@ -76,24 +76,47 @@ export default async function AdminDashboardPage() {
     }),
   ]);
 
-  // Compute revenue breakdown
-  const totalRevenue = paidOrders.reduce((acc, order) => acc + order.amount, 0);
-  const revenue50k = paidOrders
-    .filter((o) => o.type === 'PLAN_ANNUAL_50K')
-    .reduce((acc, o) => acc + o.amount, 0);
-  const revenue200k = paidOrders
-    .filter((o) => o.type === 'PLAN_LIFETIME_VIP_200K')
-    .reduce((acc, o) => acc + o.amount, 0);
-  const revenueTemplates = paidOrders
-    .filter((o) => o.type === 'SINGLE_TEMPLATE_VIP')
-    .reduce((acc, o) => acc + o.amount, 0);
+  let totalUsers = 0;
+  let freeUsers = 0;
+  let annualUsers = 0;
+  let lifetimeUsers = 0;
+  for (const row of userPlanGroups) {
+    const count = row._count._all;
+    totalUsers += count;
+    if (row.plan === 'FREE') freeUsers = count;
+    else if (row.plan === 'ANNUAL_50K') annualUsers = count;
+    else if (row.plan === 'LIFETIME_VIP_200K') lifetimeUsers = count;
+  }
 
-  // Compute site lifecycle counts
-  const totalSites = allSites.length;
-  const activeSites = allSites.filter((s) => s.status === 'ACTIVE').length;
-  const backupSites = allSites.filter((s) => s.status === 'EXPIRED_BACKUP').length;
-  const archivedSites = allSites.filter((s) => s.status === 'ARCHIVED').length;
-  const totalViews = allSites.reduce((acc, s) => acc + s.viewCount, 0);
+  let paidOrdersCount = 0;
+  let totalRevenue = 0;
+  let revenue50k = 0;
+  let revenue200k = 0;
+  let revenueTemplates = 0;
+  for (const row of paidOrderGroups) {
+    const count = row._count._all;
+    const sum = row._sum.amount ?? 0;
+    paidOrdersCount += count;
+    totalRevenue += sum;
+    if (row.type === 'PLAN_ANNUAL_50K') revenue50k = sum;
+    else if (row.type === 'PLAN_LIFETIME_VIP_200K') revenue200k = sum;
+    else if (row.type === 'SINGLE_TEMPLATE_VIP') revenueTemplates = sum;
+  }
+
+  let totalSites = 0;
+  let activeSites = 0;
+  let backupSites = 0;
+  let archivedSites = 0;
+  let totalViews = 0;
+  for (const row of siteStatusGroups) {
+    const count = row._count._all;
+    const views = row._sum.viewCount ?? 0;
+    totalSites += count;
+    totalViews += views;
+    if (row.status === 'ACTIVE') activeSites = count;
+    else if (row.status === 'EXPIRED_BACKUP') backupSites = count;
+    else if (row.status === 'ARCHIVED') archivedSites = count;
+  }
 
   // Total templates in market
   const catalogTemplates = await getAllCatalogTemplatesAsync();
@@ -104,7 +127,7 @@ export default async function AdminDashboardPage() {
     annualUsers,
     lifetimeUsers,
     totalOrders,
-    paidOrdersCount: paidOrders.length,
+    paidOrdersCount,
     pendingOrdersCount,
     totalRevenue,
     revenue50k,

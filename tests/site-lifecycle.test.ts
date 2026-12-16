@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { computeSiteLifecycleForPlan } from '@/lib/payments/fulfillment';
+import { resolveSingleTemplatePrice } from '@/lib/payments/config';
 import { evaluateSiteTransition } from '@/lib/siteLifecycleSweep';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,6 +35,27 @@ describe('computeSiteLifecycleForPlan (LoveStory Rule #3)', () => {
     expect(limits.maxViews).toBe(300);
     expect(limits.activeExpiresAt?.getTime()).toBe(now.getTime() + 30 * DAY_MS);
   });
+
+  it('caps ANNUAL_50K site expiry strictly to remaining account planExpiresAt (e.g. 1 day left)', () => {
+    const oneDayLeft = new Date(now.getTime() + 1 * DAY_MS);
+    const limits = computeSiteLifecycleForPlan('ANNUAL_50K', oneDayLeft, now);
+    expect(limits.maxViews).toBe(-1);
+    expect(limits.activeExpiresAt?.getTime()).toBe(now.getTime() + 1 * DAY_MS);
+    expect(limits.backupExpiresAt?.getTime()).toBe(now.getTime() + 31 * DAY_MS);
+  });
+});
+
+describe('resolveSingleTemplatePrice (Unified 30k VIP Retail Price)', () => {
+  it('returns 30.000đ when dbPrice is 200.000đ (legacy modal bug), 0, or null', () => {
+    expect(resolveSingleTemplatePrice(200000)).toBe(30000);
+    expect(resolveSingleTemplatePrice(0)).toBe(30000);
+    expect(resolveSingleTemplatePrice(null)).toBe(30000);
+  });
+
+  it('preserves valid custom retail prices below lifetime VIP tier', () => {
+    expect(resolveSingleTemplatePrice(25000)).toBe(25000);
+    expect(resolveSingleTemplatePrice(30000)).toBe(30000);
+  });
 });
 
 describe('evaluateSiteTransition (Automatic Lifecycle Sweep)', () => {
@@ -48,6 +70,23 @@ describe('evaluateSiteTransition (Automatic Lifecycle Sweep)', () => {
         maxViews: 300,
         activeExpiresAt: new Date(now.getTime() - 1000),
         backupExpiresAt: new Date(now.getTime() + 30 * DAY_MS),
+      },
+      now
+    );
+
+    expect(decision.nextStatus).toBe('EXPIRED_BACKUP');
+    expect(decision.effectiveBackupExpiry?.getTime()).toBe(now.getTime() + 30 * DAY_MS);
+  });
+
+  it('computes backup expiry as 30 days from transition moment when Free 300-view cap is hit on Day 1', () => {
+    const decision = evaluateSiteTransition(
+      {
+        id: 'site-2-day1',
+        status: 'ACTIVE',
+        viewCount: 300,
+        maxViews: 300,
+        activeExpiresAt: new Date(now.getTime() + 29 * DAY_MS),
+        backupExpiresAt: new Date(now.getTime() + 59 * DAY_MS),
       },
       now
     );

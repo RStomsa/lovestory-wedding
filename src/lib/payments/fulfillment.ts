@@ -30,12 +30,8 @@ export function computeSiteLifecycleForPlan(
 
   if (plan === 'ANNUAL_50K') {
     const parsedPlanExpiry = planExpiresAt ? new Date(planExpiresAt) : null;
-    const isAnnualStillValid = !parsedPlanExpiry || parsedPlanExpiry.getTime() > now.getTime();
-    if (isAnnualStillValid) {
-      const activeEnd =
-        parsedPlanExpiry && parsedPlanExpiry.getTime() > now.getTime() + 365 * DAY_MS
-          ? parsedPlanExpiry
-          : new Date(now.getTime() + 365 * DAY_MS);
+    if (!parsedPlanExpiry || parsedPlanExpiry.getTime() > now.getTime()) {
+      const activeEnd = parsedPlanExpiry ?? new Date(now.getTime() + 365 * DAY_MS);
       const backupEnd = new Date(activeEnd.getTime() + 30 * DAY_MS);
       return {
         maxViews: -1,

@@ -165,4 +165,31 @@ describe('SePay Payment Webhook & Order Processing', () => {
     expect(secondJson.success).toBe(true);
     expect(fulfilledCalls.length).toBe(1);
   });
+
+  it('matches and fulfills LSAD_ add-on service orders via SePay webhook', async () => {
+    ordersMap.set('LSAD_3C8E9A12', {
+      id: 'ord-addon-1',
+      code: 'LSAD_3C8E9A12',
+      amount: 150000,
+      status: 'PENDING',
+    });
+
+    const res = await sepayWebhookPost(
+      makeWebhookRequest(
+        {
+          id: 'TXN_ADDON_1',
+          transferAmount: 150000,
+          content: 'Chuyen khoan LSAD_3C8E9A12 ten mien',
+          accountNumber: '0123456789',
+        },
+        'test-sepay-secret-key'
+      )
+    );
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(fulfilledCalls.length).toBe(1);
+    expect(fulfilledCalls[0].orderId).toBe('ord-addon-1');
+    expect(ordersMap.get('LSAD_3C8E9A12').status).toBe('PAID');
+  });
 });

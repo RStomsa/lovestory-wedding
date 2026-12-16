@@ -1,8 +1,9 @@
 export async function register() {
-  // Only run periodic lifecycle sweep in the Node.js server runtime (not Edge, not unit tests)
+  // Only run periodic lifecycle sweep on self-hosted Node.js servers (never on Vercel, Edge, or tests)
   if (
     process.env.NEXT_RUNTIME !== 'nodejs' ||
     process.env.NODE_ENV === 'test' ||
+    process.env.VERCEL === '1' ||
     process.env.DISABLE_INTERNAL_CRON === 'true'
   ) {
     return;

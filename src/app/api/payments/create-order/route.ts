@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
-import { PAYMENT_CONFIG, getAddonByType } from '@/lib/payments/config';
+import { PAYMENT_CONFIG, getAddonByType, resolveSingleTemplatePrice } from '@/lib/payments/config';
 import { validateDiscountCode } from '@/lib/payments/coupons';
 import { rateLimit } from '@/lib/security/rateLimit';
 import { generateVietQRUrl } from '@/lib/utils';
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       const tpl = await prisma.template.findUnique({
         where: { id: resolvedTargetItemId },
       });
-      originalAmount = tpl?.price || PAYMENT_CONFIG.prices.DEFAULT_TEMPLATE_VIP;
+      originalAmount = resolveSingleTemplatePrice(tpl?.price);
       codePrefix = 'LSTP';
     } else {
       const addon = typeof type === 'string' ? getAddonByType(type) : undefined;

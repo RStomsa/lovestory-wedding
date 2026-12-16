@@ -77,6 +77,25 @@ export const ADDONS: AddonItem[] = [
   },
 ];
 
+export const PUBLIC_PRICES = {
+  FREE: 0,
+  ANNUAL_50K: 50000,
+  LIFETIME_VIP_200K: 200000,
+  SINGLE_TEMPLATE_VIP: 30000,
+} as const;
+
+export function resolveSingleTemplatePrice(dbPrice?: number | null): number {
+  if (
+    typeof dbPrice === 'number' &&
+    Number.isFinite(dbPrice) &&
+    dbPrice > 0 &&
+    dbPrice < PUBLIC_PRICES.LIFETIME_VIP_200K
+  ) {
+    return Math.round(dbPrice);
+  }
+  return PUBLIC_PRICES.SINGLE_TEMPLATE_VIP;
+}
+
 export const PAYMENT_CONFIG = {
   bankId: process.env.ADMIN_BANK_ID || 'MB',
   bankAccount: process.env.ADMIN_BANK_ACCOUNT || (isProduction ? '' : '0388999999'),
@@ -84,9 +103,9 @@ export const PAYMENT_CONFIG = {
   sepayApiKey: process.env.SEPAY_API_KEY || (isProduction ? '' : 'lovestory_dev_sepay_webhook_key'),
   hasConfiguredBank: Boolean(process.env.ADMIN_BANK_ID && process.env.ADMIN_BANK_ACCOUNT),
   prices: {
-    ANNUAL_50K: 50000,
-    LIFETIME_VIP_200K: 200000,
-    DEFAULT_TEMPLATE_VIP: 30000,
+    ANNUAL_50K: PUBLIC_PRICES.ANNUAL_50K,
+    LIFETIME_VIP_200K: PUBLIC_PRICES.LIFETIME_VIP_200K,
+    DEFAULT_TEMPLATE_VIP: PUBLIC_PRICES.SINGLE_TEMPLATE_VIP,
   },
 };
 

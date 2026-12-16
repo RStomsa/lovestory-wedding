@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # LUẬT VÀ QUY TẮC PHÁT TRIỂN DỰ ÁN LOVESTORY (PROJECT RULES)
 
 ## 1. TUYỆT ĐỐI KHÔNG SỬ DỤNG DỮ LIỆU ẢO TRONG TOÀN BỘ DỰ ÁN (ZERO-MOCK POLICY)
-- **Dữ liệu thật 100% từ Database**: Mọi trang trong dự án — đặc biệt là Bảng Điều Khiển Quản Trị `http://localhost:3000/admin`, Quản lý đơn hàng `/admin/orders`, Quản lý thành viên `/admin/users`, Quản lý thiệp cưới `/admin/sites`, Quản lý templates `/admin/templates` — BẮT BUỘC phải lấy số liệu thực tế được truy vấn trực tiếp từ cơ sở dữ liệu (SQLite qua Prisma ORM).
+- **Dữ liệu thật 100% từ Database**: Mọi trang trong dự án — đặc biệt là Bảng Điều Khiển Quản Trị `http://localhost:3000/admin`, Quản lý đơn hàng `/admin/orders`, Quản lý thành viên `/admin/users`, Quản lý thiệp cưới `/admin/sites`, Quản lý templates `/admin/templates` — BẮT BUỘC phải lấy số liệu thực tế được truy vấn trực tiếp từ cơ sở dữ liệu (PostgreSQL qua Prisma ORM).
 - **Nghiêm cấm bịa đặt số liệu (No Fake / Hardcoded / Random Metrics)**:
   * Tuyệt đối không hardcode mảng dữ liệu ảo, số doanh thu ảo, số lượng views ảo, số lượng user ảo.
   * Tuyệt đối không sử dụng `Math.random` để sinh số lượt xem (views), số lượt thích (likes), hay số đơn hàng giả lập. Khi tạo mẫu mới hoặc tạo thiệp mới, lượt xem và lượt thích phải khởi tạo bằng 0.
