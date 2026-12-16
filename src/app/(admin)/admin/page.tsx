@@ -11,6 +11,7 @@ export default async function AdminDashboardPage() {
     userPlanGroups,
     totalOrders,
     paidOrderGroups,
+    paidUserGroups,
     pendingOrdersCount,
     siteStatusGroups,
     totalWishes,
@@ -30,6 +31,10 @@ export default async function AdminDashboardPage() {
       where: { status: 'PAID' },
       _count: { _all: true },
       _sum: { amount: true },
+    }),
+    prisma.order.groupBy({
+      by: ['userId'],
+      where: { status: 'PAID' },
     }),
     prisma.order.count({ where: { status: 'PENDING' } }),
     prisma.site.groupBy({
@@ -93,6 +98,7 @@ export default async function AdminDashboardPage() {
   let revenue50k = 0;
   let revenue200k = 0;
   let revenueTemplates = 0;
+  let revenueAddons = 0;
   for (const row of paidOrderGroups) {
     const count = row._count._all;
     const sum = row._sum.amount ?? 0;
@@ -101,6 +107,7 @@ export default async function AdminDashboardPage() {
     if (row.type === 'PLAN_ANNUAL_50K') revenue50k = sum;
     else if (row.type === 'PLAN_LIFETIME_VIP_200K') revenue200k = sum;
     else if (row.type === 'SINGLE_TEMPLATE_VIP') revenueTemplates = sum;
+    else if (row.type.startsWith('ADDON_')) revenueAddons += sum;
   }
 
   let totalSites = 0;
@@ -121,6 +128,12 @@ export default async function AdminDashboardPage() {
   // Total templates in market
   const catalogTemplates = await getAllCatalogTemplatesAsync();
 
+  const paidCustomersCount = paidUserGroups.length;
+  const conversionRate =
+    totalUsers > 0 ? Math.round(((annualUsers + lifetimeUsers) / totalUsers) * 1000) / 10 : 0;
+  const arpu = paidCustomersCount > 0 ? Math.round(totalRevenue / paidCustomersCount) : 0;
+  const avgViewsPerSite = totalSites > 0 ? Math.round(totalViews / totalSites) : 0;
+
   const metrics = {
     totalUsers,
     freeUsers,
@@ -133,6 +146,11 @@ export default async function AdminDashboardPage() {
     revenue50k,
     revenue200k,
     revenueTemplates,
+    revenueAddons,
+    paidCustomersCount,
+    conversionRate,
+    arpu,
+    avgViewsPerSite,
     totalSites,
     activeSites,
     backupSites,

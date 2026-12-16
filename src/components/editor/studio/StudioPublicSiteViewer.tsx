@@ -123,6 +123,40 @@ export default function StudioPublicSiteViewer({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Load only custom font files actually referenced by elements on this wedding site
+  useEffect(() => {
+    const usedFonts = new Set<string>();
+    for (const el of elements) {
+      if (el.fontFamily) usedFonts.add(el.fontFamily.toLowerCase());
+      const wf = el.widgetConfig?.fontFamily;
+      if (typeof wf === 'string' && wf) usedFonts.add(wf.toLowerCase());
+      const wt = el.widgetConfig?.typoFont;
+      if (typeof wt === 'string' && wt) usedFonts.add(wt.toLowerCase());
+    }
+    if (usedFonts.size === 0) return;
+
+    for (const font of STUDIO_FONTS) {
+      if (!font.fileUrl) continue;
+      const nameLower = font.name.toLowerCase();
+      const familyLower = font.family.toLowerCase();
+      let needed = false;
+      for (const used of usedFonts) {
+        if (
+          used === nameLower ||
+          used === familyLower ||
+          familyLower.includes(used) ||
+          used.includes(nameLower)
+        ) {
+          needed = true;
+          break;
+        }
+      }
+      if (needed) {
+        void loadCustomFontFile(font.name, font.fileUrl).catch(() => {});
+      }
+    }
+  }, [elements]);
+
   // Audio Playback
   useEffect(() => {
     if (canvas?.audioUrl) {
@@ -265,6 +299,9 @@ export default function StudioPublicSiteViewer({
               <img
                 src={resolvedSrc}
                 alt={el.alt || 'Ảnh thiệp cưới'}
+                loading={(el.y ?? 0) > 900 ? 'lazy' : 'eager'}
+                decoding="async"
+                fetchPriority={(el.y ?? 0) <= 900 ? 'high' : 'auto'}
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   const target = e.currentTarget;
