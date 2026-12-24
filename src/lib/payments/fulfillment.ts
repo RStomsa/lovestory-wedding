@@ -1,5 +1,11 @@
 import prisma from '@/lib/prisma';
 import { notifyOrderPaid } from '@/lib/notifications';
+import {
+  getAccountPlanRank,
+  getPlanDefinitionByOrderType,
+  getPlanDefinitionByPlan,
+  isPlanActive,
+} from '@/lib/payments/config';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -12,8 +18,11 @@ export interface SiteLifecycleLimits {
 /**
  * Compute view & expiration limits strictly per LoveStory Project Rule #3:
  * - FREE: 300 views, 30 days active, +30 days backup (60 days total)
- * - ANNUAL_50K: unlimited views (-1), 365 days active, +30 days backup
- * - LIFETIME_VIP_200K: unlimited views (-1), permanent storage (null expiry)
+ * - Term paid plans (ANNUAL_50K legacy, PREMIUM_399K, COMPLETE_899K,
+ *   FULLSERVICE_1990K): unlimited views (-1), active until planExpiresAt
+ *   (365 days from activation), +30 days backup
+ * - LIFETIME_VIP_200K (legacy): unlimited views (-1), permanent storage (null expiry)
+ * - Any expired term plan falls back to FREE limits.
  */
 export function computeSiteLifecycleForPlan(
   plan: string,
@@ -28,20 +37,19 @@ export function computeSiteLifecycleForPlan(
     };
   }
 
-  if (plan === 'ANNUAL_50K') {
+  const planDef = getPlanDefinitionByPlan(plan);
+  if (planDef && planDef.durationDays !== null && isPlanActive(plan, planExpiresAt, now)) {
     const parsedPlanExpiry = planExpiresAt ? new Date(planExpiresAt) : null;
-    if (!parsedPlanExpiry || parsedPlanExpiry.getTime() > now.getTime()) {
-      const activeEnd = parsedPlanExpiry ?? new Date(now.getTime() + 365 * DAY_MS);
-      const backupEnd = new Date(activeEnd.getTime() + 30 * DAY_MS);
-      return {
-        maxViews: -1,
-        activeExpiresAt: activeEnd,
-        backupExpiresAt: backupEnd,
-      };
-    }
+    const activeEnd = parsedPlanExpiry ?? new Date(now.getTime() + planDef.durationDays * DAY_MS);
+    const backupEnd = new Date(activeEnd.getTime() + 30 * DAY_MS);
+    return {
+      maxViews: -1,
+      activeExpiresAt: activeEnd,
+      backupExpiresAt: backupEnd,
+    };
   }
 
-  // Default / FREE (or expired ANNUAL_50K)
+  // Default / FREE (or expired term paid plan)
   return {
     maxViews: 300,
     activeExpiresAt: new Date(now.getTime() + 30 * DAY_MS),
@@ -135,6 +143,7 @@ export async function fulfillOrderAtomically(
     }
 
     // 2. Apply upgrade benefits & sync existing user sites
+    const planDef = getPlanDefinitionByOrderType(order.type);
     if (order.type === 'PLAN_LIFETIME_VIP_200K') {
       await tx.user.update({
         where: { id: order.userId },
@@ -172,22 +181,37 @@ export async function fulfillOrderAtomically(
           expiryWarningSentAt: null,
         },
       });
-    } else if (order.type === 'PLAN_ANNUAL_50K') {
+    } else if (planDef && planDef.durationDays !== null) {
+      // Term paid plans: legacy ANNUAL_50K + PREMIUM_399K / COMPLETE_899K / FULLSERVICE_1990K
       const isAlreadyLifetime = order.user.plan === 'LIFETIME_VIP_200K';
       if (!isAlreadyLifetime) {
+        const currentPlan = order.user.plan;
+        const currentDef = getPlanDefinitionByPlan(currentPlan);
+        const hasActiveTerm =
+          Boolean(currentDef) &&
+          currentDef!.durationDays !== null &&
+          isPlanActive(currentPlan, order.user.planExpiresAt, now);
+
+        // Renewals/upgrades stack +365 days on top of the remaining active term.
         const baseTime =
-          order.user.plan === 'ANNUAL_50K' &&
+          hasActiveTerm &&
           order.user.planExpiresAt &&
           order.user.planExpiresAt.getTime() > now.getTime()
             ? order.user.planExpiresAt.getTime()
             : now.getTime();
-        const expiresAt = new Date(baseTime + 365 * DAY_MS);
+        const expiresAt = new Date(baseTime + planDef.durationDays * DAY_MS);
         const backupExpiresAt = new Date(expiresAt.getTime() + 30 * DAY_MS);
+
+        // Never downgrade an active higher tier when buying a lower one (still extends time).
+        const nextPlan =
+          hasActiveTerm && getAccountPlanRank(currentPlan) > getAccountPlanRank(planDef.plan)
+            ? currentPlan
+            : planDef.plan;
 
         await tx.user.update({
           where: { id: order.userId },
           data: {
-            plan: 'ANNUAL_50K',
+            plan: nextPlan,
             planExpiresAt: expiresAt,
           },
         });

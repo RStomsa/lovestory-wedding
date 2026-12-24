@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Check, Crown, Sparkles, ShieldCheck, ArrowRight, PackagePlus } from 'lucide-react';
+import { Check, Crown, Sparkles, ShieldCheck, ArrowRight, PackagePlus, Heart, Gem } from 'lucide-react';
 import SiteHeader from '@/components/layout/SiteHeader';
 import SiteFooter from '@/components/layout/SiteFooter';
 import PricingCtaButton from '@/components/marketing/PricingCtaButton';
@@ -10,8 +10,89 @@ import { ADDONS, PAYMENT_CONFIG } from '@/lib/payments/config';
 export const metadata: Metadata = {
   title: 'Bảng Giá Thiệp Cưới Online & Dịch Vụ Thêm — LoveStory',
   description:
-    'Bảng giá minh bạch tại LoveStory: dùng thử miễn phí 300 lượt xem, gói Chuẩn 1 Năm 50.000đ, VIP Trọn Đời 200.000đ, mua lẻ mẫu VIP 30.000đ và các dịch vụ mở rộng.',
+    'Bảng giá minh bạch tại LoveStory: dùng thử miễn phí 300 lượt xem, Gói Thiệp Xinh 399.000đ, Gói Trọn Vẹn 899.000đ, Gói Trọn Gói 1.990.000đ, mua lẻ mẫu VIP 30.000đ và các dịch vụ mở rộng.',
 };
+
+const COMPARISON_ROWS: Array<{
+  label: string;
+  free: string;
+  premium: string;
+  complete: string;
+  full: string;
+  highlight?: boolean;
+}> = [
+  {
+    label: 'Lượt xem công khai',
+    free: 'Tối đa 300 lượt',
+    premium: 'Không giới hạn',
+    complete: 'Không giới hạn',
+    full: 'Không giới hạn',
+  },
+  {
+    label: 'Thời gian hiển thị',
+    free: '30 ngày (+30 ngày Backup)',
+    premium: '12 tháng (+30 ngày Backup)',
+    complete: '12 tháng (+30 ngày Backup)',
+    full: '12 tháng (+30 ngày Backup)',
+  },
+  {
+    label: 'Bộ ảnh cưới',
+    free: 'Tối đa 5 ảnh',
+    premium: '12 ảnh',
+    complete: 'Không giới hạn',
+    full: 'Không giới hạn',
+  },
+  {
+    label: 'Kho mẫu thiết kế',
+    free: 'Mẫu Free & Basic',
+    premium: 'Mẫu Free & Basic',
+    complete: 'Toàn bộ mẫu Basic + VIP',
+    full: 'Toàn bộ mẫu Basic + VIP',
+  },
+  {
+    label: 'Dòng "Tạo bởi LoveStory"',
+    free: 'Hiển thị',
+    premium: 'Đã gỡ bỏ',
+    complete: 'Đã gỡ bỏ',
+    full: 'Đã gỡ bỏ',
+  },
+  {
+    label: 'Xác nhận tham dự (RSVP)',
+    free: 'Cơ bản',
+    premium: 'Cơ bản',
+    complete: 'Nâng cao (theo nhóm khách, bữa tiệc)',
+    full: 'Nâng cao (theo nhóm khách, bữa tiệc)',
+  },
+  {
+    label: 'Sổ khách & xuất Excel',
+    free: '—',
+    premium: '—',
+    complete: 'Có',
+    full: 'Có',
+  },
+  {
+    label: 'QR mừng cưới & tên miền phụ',
+    free: '—',
+    premium: '—',
+    complete: 'Có',
+    full: 'Có',
+  },
+  {
+    label: 'Hỗ trợ khách hàng',
+    free: 'Tự phục vụ',
+    premium: 'Email',
+    complete: 'Ưu tiên (Zalo/Email)',
+    full: 'Ưu tiên 1-1',
+  },
+  {
+    label: 'Dịch vụ thiết kế & in ấn',
+    free: '—',
+    premium: '—',
+    complete: '—',
+    full: 'Thiết kế riêng, 100–200 thiệp in, sơ đồ chỗ ngồi, QR check-in, thiệp cảm ơn',
+    highlight: true,
+  },
+];
 
 export default function PricingPage() {
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lovestory.vn').replace(/\/$/, '');
@@ -33,15 +114,22 @@ export default function PricingPage() {
       },
       {
         '@type': 'Offer',
-        name: 'Gói Chuẩn 1 Năm',
-        price: PAYMENT_CONFIG.prices.ANNUAL_50K,
+        name: 'Gói Thiệp Xinh',
+        price: PAYMENT_CONFIG.prices.PREMIUM_399K,
         priceCurrency: 'VND',
         url: `${baseUrl}/bang-gia`,
       },
       {
         '@type': 'Offer',
-        name: 'Gói VIP Trọn Đời',
-        price: PAYMENT_CONFIG.prices.LIFETIME_VIP_200K,
+        name: 'Gói Trọn Vẹn',
+        price: PAYMENT_CONFIG.prices.COMPLETE_899K,
+        priceCurrency: 'VND',
+        url: `${baseUrl}/bang-gia`,
+      },
+      {
+        '@type': 'Offer',
+        name: 'Gói Trọn Gói',
+        price: PAYMENT_CONFIG.prices.FULLSERVICE_1990K,
         priceCurrency: 'VND',
         url: `${baseUrl}/bang-gia`,
       },
@@ -79,11 +167,11 @@ export default function PricingPage() {
             </p>
           </section>
 
-          {/* 3 Main Tiers + Mua le */}
+          {/* 4 Main Tiers */}
           <section className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
               {/* Free */}
-              <div className="p-8 rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm flex flex-col justify-between space-y-6">
+              <div className="p-7 rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm flex flex-col justify-between space-y-6">
                 <div className="space-y-4">
                   <h2 className="text-xl font-bold font-serif">Gói Miễn Phí</h2>
                   <div className="text-3xl font-bold">0đ</div>
@@ -95,6 +183,7 @@ export default function PricingPage() {
                     <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Hiển thị công khai 30 ngày</li>
                     <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Sao lưu Backup thêm 30 ngày trong DB</li>
                     <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Có dòng quảng bá nhỏ &ldquo;Tạo bởi LoveStory&rdquo;</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Mẫu Free &amp; Basic, RSVP cơ bản</li>
                   </ul>
                 </div>
                 <Link
@@ -105,59 +194,93 @@ export default function PricingPage() {
                 </Link>
               </div>
 
-              {/* Chuẩn 1 Năm */}
-              <div className="p-8 rounded-3xl bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-900/60 shadow-lg flex flex-col justify-between space-y-6">
+              {/* Thiệp Xinh 399k */}
+              <div className="p-7 rounded-3xl bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-900/60 shadow-lg flex flex-col justify-between space-y-6">
                 <div className="space-y-4">
-                  <h2 className="text-xl font-bold font-serif">Gói Chuẩn 1 Năm</h2>
+                  <h2 className="text-xl font-bold font-serif flex items-center gap-2">
+                    <Heart className="w-5 h-5 text-rose-500" />
+                    <span>Gói Thiệp Xinh</span>
+                  </h2>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-bold font-serif text-rose-600 dark:text-rose-400">50.000đ</span>
-                    <span className="text-xs text-stone-500 dark:text-stone-400">/ 365 ngày</span>
+                    <span className="text-4xl font-bold font-serif text-rose-600 dark:text-rose-400">399.000đ</span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">/ 12 tháng</span>
                   </div>
                   <p className="text-xs text-stone-500 dark:text-stone-400">
-                    Thoải mái gửi hàng trăm khách mời mà không lo chạm giới hạn lượt xem
+                    Gọn gàng, xinh xắn và đầy đủ cho đám cưới hiện đại
                   </p>
                   <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-300 pt-4 border-t border-stone-100 dark:border-stone-800">
                     <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Không giới hạn lượt xem thiệp</li>
-                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Thời hạn công khai trọn 365 ngày</li>
-                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Gỡ bỏ dòng quảng bá &ldquo;Tạo bởi LoveStory&rdquo;</li>
-                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Đầy đủ RSVP, Sổ lưu bút &amp; VietQR</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Thời hạn công khai trọn 12 tháng</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Gỡ bỏ dòng quảng bá LoveStory</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> RSVP cơ bản, tối đa 12 ảnh cưới</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Kho mẫu Basic, mua lẻ mẫu VIP nếu cần</li>
                   </ul>
                 </div>
                 <PricingCtaButton
-                  orderType="PLAN_ANNUAL_50K"
-                  label="Nâng Cấp Gói 50.000đ"
+                  orderType="PLAN_PREMIUM_399K"
+                  label="Chọn Gói Thiệp Xinh (399.000đ)"
                   className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold text-center transition-colors shadow-sm cursor-pointer"
                 />
               </div>
 
-              {/* VIP Trọn Đời */}
-              <div className="relative p-8 rounded-3xl bg-gradient-to-b from-rose-900 to-[#3f0c15] text-white shadow-2xl border-2 border-rose-500 flex flex-col justify-between space-y-6">
+              {/* Trọn Vẹn 899k (Highlighted) */}
+              <div className="relative p-7 rounded-3xl bg-gradient-to-b from-rose-900 to-[#3f0c15] text-white shadow-2xl border-2 border-rose-500 flex flex-col justify-between space-y-6">
                 <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-bold tracking-wider uppercase shadow-md whitespace-nowrap">
-                  Khuyên Dùng • Trọn Đời
+                  Khuyên Dùng • Đầy Đủ Nhất
                 </div>
                 <div className="space-y-4 pt-2">
                   <h2 className="text-xl font-bold font-serif flex items-center gap-2">
                     <Crown className="w-5 h-5 text-amber-300" />
-                    <span>Gói VIP Trọn Đời</span>
+                    <span>Gói Trọn Vẹn</span>
                   </h2>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-bold font-serif text-amber-300">200.000đ</span>
-                    <span className="text-xs text-rose-200">/ vĩnh viễn</span>
+                    <span className="text-4xl font-bold font-serif text-amber-300">899.000đ</span>
+                    <span className="text-xs text-rose-200">/ 12 tháng</span>
                   </div>
                   <p className="text-xs text-rose-100">
-                    Lưu giữ kỷ niệm đám cưới vĩnh viễn &amp; dùng mọi mẫu VIP trong kho
+                    Mọi tính năng cần thiết để đón khách mời chỉn chu &amp; dùng toàn bộ mẫu VIP
                   </p>
                   <ul className="space-y-2.5 text-xs text-rose-100 pt-4 border-t border-rose-800">
-                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Mở khóa toàn bộ kho mẫu VIP</li>
-                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Không giới hạn lượt xem vĩnh viễn</li>
-                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Gỡ bỏ dòng quảng bá LoveStory</li>
-                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Lưu trữ trọn đời (không lo hết hạn)</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Không giới hạn lượt xem &amp; số ảnh</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Mở khóa toàn bộ kho mẫu Basic + VIP</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Sổ khách &amp; xuất Excel, RSVP nâng cao</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> QR mừng cưới &amp; tên miền phụ riêng</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Hỗ trợ ưu tiên qua Zalo/Email</li>
                   </ul>
                 </div>
                 <PricingCtaButton
-                  orderType="PLAN_LIFETIME_VIP_200K"
-                  label="Sở Hữu VIP Trọn Đời (200.000đ)"
+                  orderType="PLAN_COMPLETE_899K"
+                  label="Chọn Gói Trọn Vẹn (899.000đ)"
                   className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold text-center transition-transform active:scale-95 shadow-lg cursor-pointer"
+                />
+              </div>
+
+              {/* Trọn Gói 1.990k */}
+              <div className="p-7 rounded-3xl bg-white dark:bg-stone-900 border border-amber-200 dark:border-amber-900/60 shadow-lg flex flex-col justify-between space-y-6">
+                <div className="space-y-4">
+                  <h2 className="text-xl font-bold font-serif flex items-center gap-2">
+                    <Gem className="w-5 h-5 text-amber-500" />
+                    <span>Gói Trọn Gói</span>
+                  </h2>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-4xl font-bold font-serif text-amber-600 dark:text-amber-400">1.990.000đ</span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">/ trọn gói</span>
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                    LoveStory lo trọn từ thiệp online đến thiệp giấy &amp; ngày cưới
+                  </p>
+                  <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-300 pt-4 border-t border-stone-100 dark:border-stone-800">
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-500 shrink-0" /> Toàn bộ quyền lợi Gói Trọn Vẹn</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-500 shrink-0" /> Thiết kế riêng theo yêu cầu</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-500 shrink-0" /> In 100–200 thiệp giấy &amp; thiệp cảm ơn</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-500 shrink-0" /> Sơ đồ chỗ ngồi &amp; QR check-in khách mời</li>
+                    <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-500 shrink-0" /> Hỗ trợ 1-1 trong suốt quá trình chuẩn bị</li>
+                  </ul>
+                </div>
+                <PricingCtaButton
+                  orderType="PLAN_FULLSERVICE_1990K"
+                  label="Chọn Gói Trọn Gói (1.990.000đ)"
+                  className="w-full py-3 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-stone-950 text-white text-xs font-bold text-center transition-colors shadow-sm cursor-pointer"
                 />
               </div>
             </div>
@@ -169,7 +292,7 @@ export default function PricingPage() {
                   Chỉ thích duy nhất 1 mẫu VIP? Mua lẻ chỉ 30.000đ / mẫu
                 </h3>
                 <p className="text-xs text-stone-600 dark:text-stone-400">
-                  Mở khóa trọn đời mẫu VIP đó cho tài khoản của bạn mà chưa cần lên gói 200.000đ.
+                  Mở khóa trọn đời mẫu VIP đó cho tài khoản của bạn mà chưa cần lên gói Trọn Vẹn.
                 </p>
               </div>
               <Link
@@ -196,7 +319,7 @@ export default function PricingPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {ADDONS.map((addon) => (
                 <div
                   key={addon.type}
@@ -236,46 +359,28 @@ export default function PricingPage() {
               So Sánh Nhanh Các Gói Dịch Vụ
             </h2>
             <div className="overflow-x-auto bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[760px]">
                 <thead>
                   <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/60">
                     <th className="p-4">Quyền lợi</th>
                     <th className="p-4">Miễn Phí (0đ)</th>
-                    <th className="p-4 text-rose-600">Chuẩn 1 Năm (50k)</th>
-                    <th className="p-4 text-amber-600">VIP Trọn Đời (200k)</th>
+                    <th className="p-4 text-rose-600">Thiệp Xinh (399k)</th>
+                    <th className="p-4 text-amber-600">Trọn Vẹn (899k)</th>
+                    <th className="p-4 text-amber-600">Trọn Gói (1.990k)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                  <tr>
-                    <td className="p-4 font-medium">Lượt xem công khai</td>
-                    <td className="p-4">Tối đa 300 lượt</td>
-                    <td className="p-4 font-semibold">Không giới hạn</td>
-                    <td className="p-4 font-semibold">Không giới hạn</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-medium">Thời gian hiển thị</td>
-                    <td className="p-4">30 ngày (+30 ngày Backup)</td>
-                    <td className="p-4 font-semibold">365 ngày (+30 ngày Backup)</td>
-                    <td className="p-4 font-semibold">Vĩnh viễn trọn đời</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-medium">Kho mẫu thiết kế</td>
-                    <td className="p-4">Mẫu Free &amp; Basic</td>
-                    <td className="p-4">Mẫu Free &amp; Basic (hoặc mua lẻ VIP 30k)</td>
-                    <td className="p-4 font-semibold">Toàn bộ mẫu VIP &amp; Basic</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-medium">Gỡ dòng &ldquo;Tạo bởi LoveStory&rdquo;</td>
-                    <td className="p-4 text-stone-400">Hiển thị</td>
-                    <td className="p-4 text-emerald-600 font-semibold">Đã gỡ bỏ</td>
-                    <td className="p-4 text-emerald-600 font-semibold">Đã gỡ bỏ</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-medium">VietQR, RSVP &amp; Sổ lưu bút</td>
-                    <td className="p-4 text-emerald-600">✓ Đầy đủ</td>
-                    <td className="p-4 text-emerald-600">✓ Đầy đủ</td>
-                    <td className="p-4 text-emerald-600">✓ Đầy đủ</td>
-                  </tr>
+                  {COMPARISON_ROWS.map((row) => (
+                    <tr key={row.label}>
+                      <td className="p-4 font-medium">{row.label}</td>
+                      <td className="p-4 text-stone-500">{row.free}</td>
+                      <td className="p-4">{row.premium}</td>
+                      <td className={`p-4 ${row.highlight ? 'font-semibold' : ''}`}>{row.complete}</td>
+                      <td className={`p-4 ${row.highlight ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}`}>
+                        {row.full}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

@@ -211,7 +211,7 @@ export async function saveCustomStudioPresetToDb(
       ? 50000
       : 30000;
   const safeBadge =
-    meta?.badge?.trim() || (safeTier === 'PREMIUM' ? 'VIP' : safeTier === 'BASIC' ? '50k' : 'Miễn Phí');
+    meta?.badge?.trim() || (safeTier === 'PREMIUM' ? 'VIP' : safeTier === 'BASIC' ? 'Basic' : 'Miễn Phí');
 
   const existingBySlug = await prisma.template.findFirst({
     where: { OR: [{ id: preset.slug }, { slug: preset.slug }] },

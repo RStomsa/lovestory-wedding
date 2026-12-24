@@ -7,7 +7,7 @@ import SiteFooter from '@/components/layout/SiteFooter';
 export const metadata: Metadata = {
   title: 'Câu Hỏi Thường Gặp (FAQ) — LoveStory',
   description:
-    'Giải đáp chi tiết về cách tạo thiệp cưới online LoveStory, bảng giá 0đ/50k/200k, vòng đời lưu trữ 30 ngày, mã VietQR mừng cưới, RSVP và cá nhân hóa tên khách mời.',
+    'Giải đáp chi tiết về cách tạo thiệp cưới online LoveStory, bảng giá 0đ/399k/899k/1.990k, vòng đời lưu trữ 30 ngày, mã VietQR mừng cưới, RSVP và cá nhân hóa tên khách mời.',
 };
 
 const FAQS = [
@@ -17,14 +17,14 @@ const FAQS = [
   },
   {
     q: 'Điều gì xảy ra khi thiệp miễn phí hết 30 ngày hoặc vượt 300 lượt xem?',
-    a: 'Thiệp sẽ tự động chuyển sang trạng thái Sao lưu (Backup) trong cơ sở dữ liệu thêm 30 ngày. Dữ liệu thiệp, danh sách RSVP và lời chúc của khách mời vẫn được giữ nguyên. Nếu bạn nâng cấp gói Chuẩn 1 Năm (50.000đ) hoặc VIP Trọn Đời (200.000đ), thiệp sẽ được mở lại công khai ngay lập tức.',
+    a: 'Thiệp sẽ tự động chuyển sang trạng thái Sao lưu (Backup) trong cơ sở dữ liệu thêm 30 ngày. Dữ liệu thiệp, danh sách RSVP và lời chúc của khách mời vẫn được giữ nguyên. Nếu bạn nâng cấp gói Thiệp Xinh (399.000đ), Trọn Vẹn (899.000đ) hoặc Trọn Gói (1.990.000đ), thiệp sẽ được mở lại công khai ngay lập tức.',
   },
   {
-    q: 'Gói Chuẩn 1 Năm (50.000đ) và Gói VIP Trọn Đời (200.000đ) khác nhau thế nào?',
-    a: 'Cả hai gói đều gỡ bỏ hoàn toàn dòng quảng bá "Tạo bởi LoveStory" và mở không giới hạn lượt xem. Gói 50.000đ có thời hạn hiển thị 365 ngày cho các mẫu Basic/đã mua lẻ; còn Gói VIP 200.000đ lưu trữ vĩnh viễn trọn đời và mở khóa toàn bộ kho mẫu VIP.',
+    q: 'Các gói Thiệp Xinh, Trọn Vẹn và Trọn Gói khác nhau thế nào?',
+    a: 'Cả ba gói đều gỡ bỏ hoàn toàn dòng quảng bá "Tạo bởi LoveStory", mở không giới hạn lượt xem và lưu trữ online 12 tháng (+30 ngày backup). Gói Thiệp Xinh (399.000đ) phù hợp nhu cầu cơ bản với RSVP cơ bản, 12 ảnh và kho mẫu Basic. Gói Trọn Vẹn (899.000đ) mở khóa toàn bộ kho mẫu VIP, không giới hạn ảnh, sổ khách + xuất Excel, RSVP nâng cao, QR mừng cưới, tên miền phụ và hỗ trợ ưu tiên. Gói Trọn Gói (1.990.000đ) bao gồm toàn bộ quyền lợi Trọn Vẹn cùng thiết kế riêng, in 100–200 thiệp giấy, sơ đồ chỗ ngồi, QR check-in và thiệp cảm ơn.',
   },
   {
-    q: 'Nếu tôi chỉ muốn dùng 1 mẫu VIP mà không mua gói 200.000đ thì sao?',
+    q: 'Nếu tôi chỉ muốn dùng 1 mẫu VIP mà không mua gói Trọn Vẹn thì sao?',
     a: 'Bạn có thể chọn "Mua lẻ Template VIP" với giá 30.000đ cho mẫu mình thích. Quyền dùng mẫu VIP đó gắn với tài khoản của bạn; thời hạn và lượt xem công khai của thiệp áp dụng theo gói tài khoản hiện tại.',
   },
   {
@@ -45,7 +45,7 @@ const FAQS = [
   },
   {
     q: 'Thanh toán qua VietQR mất bao lâu thì kích hoạt gói?',
-    a: 'Hệ thống đối soát qua cổng SePay tự động xác nhận ngay khi nhận được chuyển khoản đúng số tiền và đúng mã đơn hàng (ví dụ LS50_..., LS200_...). Quá trình kích hoạt thường diễn ra trong vài giây tới một phút.',
+    a: 'Hệ thống đối soát qua cổng SePay tự động xác nhận ngay khi nhận được chuyển khoản đúng số tiền và đúng mã đơn hàng (ví dụ LS399_..., LS899_..., LS1990_...). Quá trình kích hoạt thường diễn ra trong vài giây tới một phút.',
   },
   {
     q: 'Tôi có mã giảm giá từ Studio ảnh cưới hoặc mã giới thiệu bạn bè thì dùng ở đâu?',

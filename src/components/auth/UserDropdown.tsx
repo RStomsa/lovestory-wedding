@@ -4,6 +4,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { LogOut, User as UserIcon, Layout, FileText, ChevronDown, Sparkles, ShieldCheck, Crown, Zap } from 'lucide-react';
+import {
+  getAccountPlanLabel,
+  isPlanActive,
+  planIncludesVipTemplates,
+} from '@/lib/payments/config';
 
 interface Props {
   variant?: 'navbar' | 'compact';
@@ -55,17 +60,18 @@ export default function UserDropdown({ variant = 'navbar' }: Props) {
         </span>
       );
     }
-    if (user.plan === 'LIFETIME_VIP_200K') {
+    if (isPlanActive(user.plan, user.planExpiresAt)) {
+      const includesVip = planIncludesVipTemplates(user.plan, user.planExpiresAt);
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
-          <Crown className="w-2.5 h-2.5" /> VIP TRỌN ĐỜI
-        </span>
-      );
-    }
-    if (user.plan === 'ANNUAL_50K') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
-          <Zap className="w-2.5 h-2.5" /> GÓI 1 NĂM
+        <span
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            includesVip
+              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+              : 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+          }`}
+        >
+          {includesVip ? <Crown className="w-2.5 h-2.5" /> : <Zap className="w-2.5 h-2.5" />}
+          {getAccountPlanLabel(user.plan).toUpperCase()}
         </span>
       );
     }
@@ -169,16 +175,16 @@ export default function UserDropdown({ variant = 'navbar' }: Props) {
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' });
+                  openUpgradeModal({ defaultType: 'PLAN_COMPLETE_899K' });
                 }}
                 className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 border border-amber-200 dark:border-amber-800/50 transition-colors mt-1"
               >
                 <div className="flex items-center gap-2">
                   <Crown className="w-4 h-4 text-amber-500" />
-                  <span>Nâng Cấp Gói VIP</span>
+                  <span>Nâng Cấp Gói</span>
                 </div>
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100">
-                  Từ 50k
+                  Từ 399k
                 </span>
               </button>
             )}

@@ -188,7 +188,7 @@ export default function EditorSidebar({
                   <span>Mẫu này thuộc hạng VIP</span>
                 </div>
                 <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-                  Bạn có thể xem trước mẫu này trong Studio. Để xuất bản thiệp gửi khách, vui lòng nâng cấp gói VIP (200k) hoặc mua lẻ mẫu này (30k).
+                  Bạn có thể xem trước mẫu này trong Studio. Để xuất bản thiệp gửi khách, vui lòng nâng cấp gói Trọn Vẹn (899k) hoặc mua lẻ mẫu này (30k).
                 </p>
                 <div className="flex gap-2 pt-1">
                   <button
@@ -209,12 +209,12 @@ export default function EditorSidebar({
                     type="button"
                     onClick={() =>
                       openUpgradeModal({
-                        defaultType: 'PLAN_LIFETIME_VIP_200K',
+                        defaultType: 'PLAN_COMPLETE_899K',
                       })
                     }
                     className="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-[10px] text-center"
                   >
-                    Gói VIP (200k)
+                    Gói Trọn Vẹn (899k)
                   </button>
                 </div>
               </div>
@@ -635,7 +635,7 @@ export default function EditorSidebar({
                     if (!res.ok) {
                       if (resData.requiresUpgrade) {
                         openUpgradeModal({
-                          defaultType: 'PLAN_LIFETIME_VIP_200K',
+                          defaultType: 'PLAN_COMPLETE_899K',
                           templateId: resData.templateId,
                           templateName: resData.templateName,
                           templatePrice: resData.templatePrice,

@@ -21,18 +21,17 @@ mock.module('@/lib/prisma', () => ({
   },
 }));
 
+const actualConfig = await import('@/lib/payments/config');
+
 mock.module('@/lib/payments/config', () => ({
+  ...actualConfig,
   PAYMENT_CONFIG: {
+    ...actualConfig.PAYMENT_CONFIG,
     sepayApiKey: 'test-sepay-secret-key',
     bankId: 'MB',
     bankAccount: '0123456789',
     bankName: 'LOVESTORY',
     hasConfiguredBank: true,
-    prices: {
-      ANNUAL_50K: 50000,
-      LIFETIME_VIP_200K: 200000,
-      DEFAULT_TEMPLATE_VIP: 30000,
-    },
   },
 }));
 
@@ -191,5 +190,40 @@ describe('SePay Payment Webhook & Order Processing', () => {
     expect(fulfilledCalls.length).toBe(1);
     expect(fulfilledCalls[0].orderId).toBe('ord-addon-1');
     expect(ordersMap.get('LSAD_3C8E9A12').status).toBe('PAID');
+  });
+
+  it('matches and fulfills new Phase 1 plan codes LS399_, LS899_ and LS1990_', async () => {
+    const cases = [
+      { code: 'LS399_A1B2C3D4', amount: 399000, id: 'ord-399' },
+      { code: 'LS899_E5F6A7B8', amount: 899000, id: 'ord-899' },
+      { code: 'LS1990_C9D0E1F2', amount: 1990000, id: 'ord-1990' },
+    ];
+
+    for (const c of cases) {
+      ordersMap.set(c.code, {
+        id: c.id,
+        code: c.code,
+        amount: c.amount,
+        status: 'PENDING',
+      });
+
+      const res = await sepayWebhookPost(
+        makeWebhookRequest(
+          {
+            id: `TXN_${c.id}`,
+            transferAmount: c.amount,
+            content: `MBVCB chuyen tien ${c.code} thanh toan`,
+            accountNumber: '0123456789',
+          },
+          'test-sepay-secret-key'
+        )
+      );
+      const json = await res.json();
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(ordersMap.get(c.code).status).toBe('PAID');
+    }
+
+    expect(fulfilledCalls.map((f) => f.orderId)).toEqual(['ord-399', 'ord-899', 'ord-1990']);
   });
 });

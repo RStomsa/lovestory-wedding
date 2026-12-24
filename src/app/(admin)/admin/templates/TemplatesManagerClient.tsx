@@ -985,7 +985,7 @@ export default function TemplatesManagerClient({
                           {tpl.tier === 'PREMIUM'
                             ? `${tpl.price ? tpl.price.toLocaleString('vi-VN') : '30.000'} đ`
                             : tpl.tier === 'BASIC'
-                            ? '50.000 đ'
+                            ? 'Mẫu Basic'
                             : '0 đ (Free)'}
                         </span>
                       </div>
@@ -1224,7 +1224,7 @@ export default function TemplatesManagerClient({
                             }`}
                           >
                             <Crown className="w-3 h-3 text-amber-400" />
-                            <span>👑 VIP (Mua lẻ / Gói 200k)</span>
+                            <span>👑 VIP (Mua lẻ / Gói Trọn Vẹn)</span>
                           </button>
                         </div>
 
@@ -1854,8 +1854,8 @@ export default function TemplatesManagerClient({
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                   >
                     <option value="FREE">Miễn phí (Free)</option>
-                    <option value="BASIC">Gói Cơ Bản (50k/năm)</option>
-                    <option value="PREMIUM">Gói VIP (200k trọn đời / 30k lẻ)</option>
+                    <option value="BASIC">Hạng Basic (mẫu cơ bản)</option>
+                    <option value="PREMIUM">Hạng VIP (mua lẻ 30k / Gói Trọn Vẹn)</option>
                   </select>
                 </div>
 
@@ -2060,8 +2060,8 @@ export default function TemplatesManagerClient({
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                   >
                     <option value="FREE">Miễn phí (Free - 300 views)</option>
-                    <option value="BASIC">Gói Chuẩn (Basic - 50.000 đ)</option>
-                    <option value="PREMIUM">Gói VIP Mua Lẻ (30.000 đ)</option>
+                    <option value="BASIC">Hạng Basic (mẫu cơ bản)</option>
+                    <option value="PREMIUM">Hạng VIP Mua Lẻ (30.000 đ)</option>
                   </select>
                 </div>
               </div>

@@ -29,7 +29,14 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { getAccountHandle, getPublicSitePath } from '@/lib/siteUrl';
 import ReviewPrompt from '@/components/dashboard/ReviewPrompt';
-import { isAddonOrderType, type OrderType } from '@/lib/payments/config';
+import {
+  getAccountPlanLabel,
+  getOrderTypeLabel,
+  isAddonOrderType,
+  isPlanActive,
+  planIncludesVipTemplates,
+  type OrderType,
+} from '@/lib/payments/config';
 
 interface SiteItem {
   id: string;
@@ -99,8 +106,11 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search);
     if (sp.get('upgrade') === '1') {
-      const rawType = sp.get('type') || 'PLAN_LIFETIME_VIP_200K';
+      const rawType = sp.get('type') || 'PLAN_COMPLETE_899K';
       const validTypes: readonly string[] = [
+        'PLAN_PREMIUM_399K',
+        'PLAN_COMPLETE_899K',
+        'PLAN_FULLSERVICE_1990K',
         'PLAN_LIFETIME_VIP_200K',
         'PLAN_ANNUAL_50K',
         'SINGLE_TEMPLATE_VIP',
@@ -108,7 +118,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
       const defaultType: OrderType =
         validTypes.includes(rawType) || isAddonOrderType(rawType)
           ? (rawType as OrderType)
-          : 'PLAN_LIFETIME_VIP_200K';
+          : 'PLAN_COMPLETE_899K';
       openUpgradeModal({ defaultType });
       sp.delete('upgrade');
       sp.delete('type');
@@ -201,17 +211,23 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
         </span>
       );
     }
-    if (initialUser?.plan === 'LIFETIME_VIP_200K') {
+    if (initialUser && isPlanActive(initialUser.plan, initialUser.planExpiresAt)) {
+      const includesVip = planIncludesVipTemplates(initialUser.plan, initialUser.planExpiresAt);
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-bold">
-          <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Gói VIP Trọn Đời (Không giới hạn)
-        </span>
-      );
-    }
-    if (initialUser?.plan === 'ANNUAL_50K') {
-      return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-bold">
-          <Zap className="w-3.5 h-3.5" /> Gói Chuẩn 1 Năm (Không giới hạn views)
+        <span
+          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-bold ${
+            includesVip
+              ? 'bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+              : 'bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30'
+          }`}
+        >
+          {includesVip ? (
+            <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+          ) : (
+            <Zap className="w-3.5 h-3.5" />
+          )}
+          {getAccountPlanLabel(initialUser.plan)}{' '}
+          {includesVip ? '(Dùng mọi mẫu VIP)' : '(Không giới hạn views)'}
         </span>
       );
     }
@@ -257,14 +273,14 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
               <span>Tạo Thiệp Cưới Mới</span>
             </Link>
 
-            {initialUser?.plan !== 'LIFETIME_VIP_200K' && initialUser?.role !== 'ADMIN' && (
+            {initialUser?.role !== 'ADMIN' && (
               <button
                 type="button"
-                onClick={() => openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' })}
+                onClick={() => openUpgradeModal({ defaultType: 'PLAN_COMPLETE_899K' })}
                 className="px-4 py-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
               >
                 <Crown className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>Nâng Cấp VIP</span>
+                <span>Nâng Cấp Gói</span>
               </button>
             )}
           </div>
@@ -762,7 +778,7 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
             {/* Free */}
             <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-3xl p-6 space-y-4">
               <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
@@ -772,82 +788,107 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                 <h3 className="text-2xl font-serif font-bold text-stone-900 dark:text-white">
                   Miễn Phí
                 </h3>
-                <span className="text-xs text-stone-400">0 VNĐ trọn đời</span>
+                <span className="text-xs text-stone-400">0 VNĐ</span>
               </div>
               <ul className="space-y-2 text-xs text-stone-600 dark:text-stone-300">
                 <li className="flex items-center gap-2">✓ Tối đa 300 lượt xem công khai</li>
-                <li className="flex items-center gap-2">✓ Lưu trữ mở công khai 1 tháng (30 ngày)</li>
+                <li className="flex items-center gap-2">✓ Lưu trữ mở công khai 30 ngày</li>
                 <li className="flex items-center gap-2">✓ Lưu kho backup trong DB thêm 30 ngày</li>
-                <li className="flex items-center gap-2">✓ Toàn bộ mẫu Basic &amp; Hiệu ứng rơi</li>
+                <li className="flex items-center gap-2">✓ Mẫu Free &amp; Basic, RSVP cơ bản</li>
               </ul>
-              {initialUser?.plan === 'FREE' && initialUser?.role !== 'ADMIN' && (
+              {!isPlanActive(initialUser?.plan, initialUser?.planExpiresAt) && initialUser?.role !== 'ADMIN' && (
                 <div className="w-full py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-500 text-xs font-bold text-center">
                   Gói hiện tại của bạn
                 </div>
               )}
             </div>
 
-            {/* 50k */}
-            <div className="bg-white dark:bg-stone-900 border-2 border-blue-500/40 rounded-3xl p-6 space-y-4 relative shadow-lg">
-              <span className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-blue-600 text-white text-[10px] font-bold">
-                PHỔ BIẾN
-              </span>
-              <span className="text-xs font-bold text-blue-500 uppercase tracking-wider">
-                Gói Chuẩn 1 Năm
+            {/* Thiệp Xinh 399k */}
+            <div className="bg-white dark:bg-stone-900 border-2 border-rose-300 dark:border-rose-800 rounded-3xl p-6 space-y-4 relative shadow-sm">
+              <span className="text-xs font-bold text-rose-500 uppercase tracking-wider">
+                Gói Thiệp Xinh
               </span>
               <div>
                 <h3 className="text-2xl font-serif font-bold text-stone-900 dark:text-white">
-                  50.000 đ
+                  399.000 đ
                 </h3>
-                <span className="text-xs text-stone-400">Thời hạn 365 ngày</span>
+                <span className="text-xs text-stone-400">Thời hạn 12 tháng</span>
               </div>
               <ul className="space-y-2 text-xs text-stone-600 dark:text-stone-300">
-                <li className="flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400">
+                <li className="flex items-center gap-2 font-semibold text-rose-600 dark:text-rose-400">
                   ✓ KHÔNG GIỚI HẠN lượt xem
                 </li>
-                <li className="flex items-center gap-2">✓ Thời hạn mở công khai 365 ngày</li>
-                <li className="flex items-center gap-2">✓ Tải file danh sách RSVP Excel/CSV</li>
-                <li className="flex items-center gap-2">✓ Đổi tên miền riêng &amp; mã QR cao cấp</li>
+                <li className="flex items-center gap-2">✓ Gỡ dòng quảng bá LoveStory</li>
+                <li className="flex items-center gap-2">✓ RSVP cơ bản, tối đa 12 ảnh cưới</li>
+                <li className="flex items-center gap-2">✓ Kho mẫu Basic, mua lẻ mẫu VIP nếu cần</li>
               </ul>
               <button
                 type="button"
-                onClick={() => openUpgradeModal({ defaultType: 'PLAN_ANNUAL_50K' })}
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md active:scale-95"
+                onClick={() => openUpgradeModal({ defaultType: 'PLAN_PREMIUM_399K' })}
+                className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
               >
-                {initialUser?.plan === 'ANNUAL_50K' ? 'Gia hạn gói 1 năm' : 'Nâng cấp gói 50.000 đ'}
+                {initialUser?.plan === 'PREMIUM_399K' ? 'Gia hạn gói Thiệp Xinh' : 'Nâng cấp gói 399.000 đ'}
               </button>
             </div>
 
-            {/* 200k VIP */}
-            <div className="bg-gradient-to-b from-[#FFFDF7] via-amber-50/70 to-rose-50/50 dark:from-stone-900 dark:to-amber-950/60 border-2 border-amber-400 rounded-3xl p-6 space-y-4 relative shadow-lg text-stone-900 dark:text-white">
+            {/* Trọn Vẹn 899k */}
+            <div className="bg-white dark:bg-stone-900 border-2 border-amber-400 rounded-3xl p-6 space-y-4 relative shadow-lg">
               <span className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-amber-500 text-white text-[10px] font-bold shadow-xs">
-                VIP TRỌN ĐỜI
+                KHUYÊN DÙNG
               </span>
-              <span className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
-                Gói VIP Độc Quyền
+              <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
+                Gói Trọn Vẹn
               </span>
               <div>
                 <h3 className="text-2xl font-serif font-bold text-stone-900 dark:text-white">
-                  200.000 đ
+                  899.000 đ
                 </h3>
-                <span className="text-xs text-amber-700/90 dark:text-amber-300/80">Lưu trữ vĩnh viễn trọn đời</span>
+                <span className="text-xs text-stone-400">Thời hạn 12 tháng</span>
               </div>
-              <ul className="space-y-2 text-xs text-stone-700 dark:text-stone-200">
-                <li className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
-                  ✓ KHÔNG GIỚI HẠN lượt xem trọn đời
+              <ul className="space-y-2 text-xs text-stone-600 dark:text-stone-300">
+                <li className="flex items-center gap-2 font-bold text-amber-700 dark:text-amber-400">
+                  ✓ KHÔNG GIỚI HẠN lượt xem &amp; số ảnh
                 </li>
-                <li className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
+                <li className="flex items-center gap-2 font-bold text-amber-700 dark:text-amber-400">
                   ✓ Sử dụng TOÀN BỘ kho Template VIP
                 </li>
-                <li className="flex items-center gap-2">✓ Lưu trữ vĩnh viễn không bao giờ hết hạn</li>
-                <li className="flex items-center gap-2">✓ Hỗ trợ gắn nhạc nền tùy chỉnh riêng</li>
+                <li className="flex items-center gap-2">✓ Sổ khách + xuất Excel, RSVP nâng cao</li>
+                <li className="flex items-center gap-2">✓ QR mừng cưới, tên miền phụ, hỗ trợ ưu tiên</li>
               </ul>
               <button
                 type="button"
-                onClick={() => openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' })}
+                onClick={() => openUpgradeModal({ defaultType: 'PLAN_COMPLETE_899K' })}
                 className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-white text-xs font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-95 cursor-pointer"
               >
-                {initialUser?.plan === 'LIFETIME_VIP_200K' ? 'Đã kích hoạt VIP trọn đời' : 'Sở hữu VIP Trọn Đời (200k)'}
+                {initialUser?.plan === 'COMPLETE_899K' ? 'Gia hạn gói Trọn Vẹn' : 'Nâng cấp gói 899.000 đ'}
+              </button>
+            </div>
+
+            {/* Trọn Gói 1.990k */}
+            <div className="bg-stone-900 text-white dark:bg-stone-950 border border-stone-700 rounded-3xl p-6 space-y-4 relative shadow-lg">
+              <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+                Gói Trọn Gói
+              </span>
+              <div>
+                <h3 className="text-2xl font-serif font-bold text-white">
+                  1.990.000 đ
+                </h3>
+                <span className="text-xs text-stone-400">Trọn gói dịch vụ</span>
+              </div>
+              <ul className="space-y-2 text-xs text-stone-200">
+                <li className="flex items-center gap-2 font-bold text-amber-300">
+                  ✓ Toàn bộ quyền lợi Gói Trọn Vẹn
+                </li>
+                <li className="flex items-center gap-2">✓ Thiết kế riêng theo yêu cầu</li>
+                <li className="flex items-center gap-2">✓ In 100–200 thiệp giấy &amp; thiệp cảm ơn</li>
+                <li className="flex items-center gap-2">✓ Sơ đồ chỗ ngồi &amp; QR check-in khách mời</li>
+              </ul>
+              <button
+                type="button"
+                onClick={() => openUpgradeModal({ defaultType: 'PLAN_FULLSERVICE_1990K' })}
+                className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+              >
+                {initialUser?.plan === 'FULLSERVICE_1990K' ? 'Gia hạn gói Trọn Gói' : 'Nâng cấp gói 1.990.000 đ'}
               </button>
             </div>
           </div>
@@ -873,7 +914,9 @@ export default function DashboardClient({ initialUser, initialSites, initialOrde
                     {initialOrders.map((ord) => (
                       <tr key={ord.id}>
                         <td className="py-2.5 px-4 font-mono">{ord.id}</td>
-                        <td className="py-2.5 px-4 font-semibold">{ord.planRequested || 'Nâng cấp'}</td>
+                        <td className="py-2.5 px-4 font-semibold">
+                          {ord.type ? getOrderTypeLabel(ord.type) : ord.planRequested || 'Nâng cấp'}
+                        </td>
                         <td className="py-2.5 px-4 font-bold">{ord.amount.toLocaleString('vi-VN')} đ</td>
                         <td className="py-2.5 px-4">
                           {ord.status === 'PAID' ? (

@@ -4,6 +4,7 @@ import React from 'react';
 import { Smartphone, Monitor, ExternalLink, Save, RotateCcw, Crown } from 'lucide-react';
 import UserDropdown from '@/components/auth/UserDropdown';
 import { useAuth } from '@/context/AuthContext';
+import { planIncludesVipTemplates } from '@/lib/payments/config';
 
 interface Props {
   viewMode: 'mobile' | 'desktop';
@@ -79,13 +80,13 @@ export default function DevicePreviewBar({
           <span className="hidden sm:inline">Mở Tab Mới</span>
         </a>
 
-        {(!user || user.plan !== 'LIFETIME_VIP_200K') && (
+        {(!user || (!planIncludesVipTemplates(user.plan, user.planExpiresAt) && user.role !== 'ADMIN')) && (
           <button
-            onClick={() => openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' })}
+            onClick={() => openUpgradeModal({ defaultType: 'PLAN_COMPLETE_899K' })}
             className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs"
           >
             <Crown className="w-3.5 h-3.5 text-amber-500" />
-            <span className="hidden sm:inline">Nâng VIP 200k</span>
+            <span className="hidden sm:inline">Nâng gói từ 399k</span>
           </button>
         )}
 

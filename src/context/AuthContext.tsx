@@ -5,6 +5,9 @@ import { User, LoginCredentials, RegisterCredentials, AuthContextType, UpgradeMo
 import AuthModal from '@/components/auth/AuthModal';
 import UpgradeModal from '@/components/payment/UpgradeModal';
 import { ANALYTICS_EVENTS, track } from '@/lib/analytics';
+import { isPlanActive, planIncludesVipTemplates } from '@/lib/payments/config';
+
+const DEFAULT_UPGRADE_ORDER_TYPE = 'PLAN_COMPLETE_899K' as const;
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -18,7 +21,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Upgrade Modal State
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [upgradeModalConfig, setUpgradeModalConfig] = useState<UpgradeModalConfig>({
-    defaultType: 'PLAN_LIFETIME_VIP_200K',
+    defaultType: DEFAULT_UPGRADE_ORDER_TYPE,
   });
 
   // Fetch current user from server session
@@ -35,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data.success && data.user) {
           setUser({
             ...data.user,
-            isPro: data.user.plan === 'ANNUAL_50K' || data.user.plan === 'LIFETIME_VIP_200K',
+            isPro: isPlanActive(data.user.plan, data.user.planExpiresAt),
           });
           setPurchasedTemplateIds(data.purchasedTemplateIds || []);
         } else {
@@ -71,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (config) {
       setUpgradeModalConfig(config);
     } else {
-      setUpgradeModalConfig({ defaultType: 'PLAN_LIFETIME_VIP_200K' });
+      setUpgradeModalConfig({ defaultType: DEFAULT_UPGRADE_ORDER_TYPE });
     }
     setIsUpgradeModalOpen(true);
   };
@@ -170,8 +173,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // 2. Admins can use everything
     if (user?.role === 'ADMIN') return true;
 
-    // 3. Lifetime VIP (200k) users get ALL VIP templates included
-    if (user?.plan === 'LIFETIME_VIP_200K') return true;
+    // 3. Plans that include VIP templates (LIFETIME_VIP_200K, COMPLETE_899K, FULLSERVICE_1990K) while active
+    if (planIncludesVipTemplates(user?.plan ?? 'FREE', user?.planExpiresAt)) return true;
 
     // 4. Check if user individually purchased this VIP template
     if (purchasedTemplateIds.includes(templateId)) return true;
@@ -180,7 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const isAdmin = user?.role === 'ADMIN';
-  const isPro = user?.plan === 'ANNUAL_50K' || user?.plan === 'LIFETIME_VIP_200K';
+  const isPro = isPlanActive(user?.plan ?? 'FREE', user?.planExpiresAt);
 
   return (
     <AuthContext.Provider

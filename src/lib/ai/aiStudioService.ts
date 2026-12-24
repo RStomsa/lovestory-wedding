@@ -1,5 +1,13 @@
 import { CanvasElement, CanvasConfig, FallingEffectConfig, FallingEffectType } from '@/components/editor/studio/studioTypes';
 import { WEDDING_SAMPLE_IMAGES } from '@/lib/studioUtils';
+import {
+  PALETTE_MOOD_LABELS,
+  PaletteAnalysis,
+  PaletteMood,
+  ensureContrast,
+  mixHex,
+  sanitizePaletteAnalysis,
+} from './imagePaletteAnalysis';
 
 export type AiLayoutVariant =
   | 'editorial_arch'
@@ -176,6 +184,11 @@ export interface AiDesignRequest {
   screenLabel?: string;
   element?: CanvasElement;
   availableStyles?: Array<{ id: string; name: string }>;
+  /**
+   * Bảng màu do Studio Engine Pro trích xuất từ ảnh mẫu (client-side canvas).
+   * Dùng cho chế độ widget_from_image & clone_from_reference khi không có AI Vision.
+   */
+  referencePalette?: PaletteAnalysis | null;
 }
 
 export interface AiDesignResult {
@@ -2780,11 +2793,70 @@ function formatSectionSequenceSummary(
   return SECTION_ORDER_LABELS[sectionOrder].split('(')[0].trim();
 }
 
+const REFERENCE_FALLING_BY_MOOD: Record<PaletteMood, FallingEffectType> = {
+  nocturne: 'gold-leaf',
+  romantic: 'rose-petals',
+  botanical: 'eucalyptus',
+  editorial: 'petals',
+  minimal: 'stars',
+};
+
+const REFERENCE_LAYOUTS_BY_MOOD: Record<PaletteMood, AiLayoutVariant[]> = {
+  nocturne: ['full_bleed_cinema', 'luxury_monogram', 'circle_medallion', 'dual_portrait_card', 'editorial_arch'],
+  romantic: ['floral_classic', 'editorial_arch', 'polaroid_scrapbook', 'split_magazine', 'dual_portrait_card'],
+  botanical: ['editorial_arch', 'floral_classic', 'triptych_mosaic', 'split_magazine', 'circle_medallion'],
+  editorial: ['split_magazine', 'korean_typo_poster', 'newspaper_gazette', 'editorial_arch', 'triptych_mosaic'],
+  minimal: ['luxury_monogram', 'korean_typo_poster', 'circle_medallion', 'editorial_arch', 'passport_boarding'],
+};
+
+const REFERENCE_ORNAMENT_BY_MOOD: Record<PaletteMood, AiOrnamentTheme> = {
+  nocturne: 'royal_emblem',
+  romantic: 'floral_pastel',
+  botanical: 'botanical_leaves',
+  editorial: 'minimal_lines',
+  minimal: 'minimal_lines',
+};
+
+function resolveReferencePalette(req: AiDesignRequest): { analysis: PaletteAnalysis; palette: AiPaletteSpec } | null {
+  const analysis = sanitizePaletteAnalysis(req.referencePalette);
+  if (!analysis) return null;
+  return {
+    analysis,
+    palette: {
+      name: `Ảnh mẫu ${PALETTE_MOOD_LABELS[analysis.mood]}`,
+      bg: analysis.background,
+      primaryText: analysis.primaryText,
+      secondaryText: analysis.secondaryText,
+      accent: analysis.accent,
+      cardBg: analysis.card,
+      fallingType: REFERENCE_FALLING_BY_MOOD[analysis.mood] || 'petals',
+    },
+  };
+}
+
 export function generateAlgorithmicTemplate(req: AiDesignRequest): AiDesignResult {
   const suggestion = pickCreativePlanSuggestion(req);
-  const { palette, layoutVariant, sectionOrder, ornamentTheme, scriptFont, serifFont } = suggestion;
-  const meta = parseWeddingMeta(req);
+  const reference = resolveReferencePalette(req);
+  const palette = reference ? reference.palette : suggestion.palette;
+  const { sectionOrder, scriptFont, serifFont } = suggestion;
   const seed = Math.max(0, Number(req.variationSeed || 0));
+
+  let layoutVariant = suggestion.layoutVariant;
+  let ornamentTheme = suggestion.ornamentTheme;
+  if (reference) {
+    const avoidSet = new Set(req.avoidLayouts || []);
+    if (req.layoutVariant && req.layoutVariant !== 'auto' && VALID_LAYOUT_VARIANTS.includes(req.layoutVariant)) {
+      layoutVariant = req.layoutVariant;
+    } else {
+      const pool = REFERENCE_LAYOUTS_BY_MOOD[reference.analysis.mood] || VALID_LAYOUT_VARIANTS;
+      const ordered = pool.map((_, idx) => pool[(seed + idx) % pool.length]);
+      const picked = ordered.find((cand) => !avoidSet.has(cand));
+      if (picked) layoutVariant = picked;
+    }
+    ornamentTheme = REFERENCE_ORNAMENT_BY_MOOD[reference.analysis.mood] || ornamentTheme;
+  }
+
+  const meta = parseWeddingMeta(req);
   const copyAngle = COPY_ANGLE_VARIANTS[seed % COPY_ANGLE_VARIANTS.length];
   const customSeq = req.sectionOrder === 'custom' ? req.customSectionSequence : undefined;
   const orderSummary = formatSectionSequenceSummary(sectionOrder, customSeq);
@@ -2794,7 +2866,9 @@ export function generateAlgorithmicTemplate(req: AiDesignRequest): AiDesignResul
     layoutVariant,
     seed,
   });
-  const templateDescription = `Mẫu thiệp cưới phong cách ${palette.name} (${LAYOUT_LABELS[layoutVariant]}), phối màu & bố cục biến thể #${seed + 1} bởi LoveStory AI.`;
+  const templateDescription = reference
+    ? `Mẫu thiệp cưới tái tạo bảng màu từ ảnh mẫu (${PALETTE_MOOD_LABELS[reference.analysis.mood]}), kiến trúc ${LAYOUT_LABELS[layoutVariant]}, biến thể #${seed + 1} bởi Studio Engine Pro.`
+    : `Mẫu thiệp cưới phong cách ${palette.name} (${LAYOUT_LABELS[layoutVariant]}), phối màu & bố cục biến thể #${seed + 1} bởi LoveStory AI.`;
 
   const { elements, canvasHeight } = composeTemplateElements({
     ...meta,
@@ -2829,9 +2903,12 @@ export function generateAlgorithmicTemplate(req: AiDesignRequest): AiDesignResul
 
   return {
     success: true,
-    message: `Đã thiết kế thành công mẫu thiệp cưới "${templateName}"!`,
+    message: reference
+      ? `Studio Engine Pro đã đọc bảng màu từ ảnh mẫu và tạo mẫu "${templateName}"!`
+      : `Đã thiết kế thành công mẫu thiệp cưới "${templateName}"!`,
     name: templateName,
     description: templateDescription,
+    ...(reference ? { extractedNotes: `${PALETTE_MOOD_LABELS[reference.analysis.mood]} • ${reference.analysis.background} / ${reference.analysis.accent}` } : {}),
     config: {
       width: 500,
       height: canvasHeight,
@@ -3159,6 +3236,186 @@ export function generateFallbackWidgetStyleVariants(
   ];
 }
 
+const WIDGET_IMAGE_MOOD_STYLES: Record<
+  PaletteMood,
+  {
+    font: string;
+    typo: string;
+    ornament: string;
+    frame: string;
+    paper: string;
+    radius: number;
+    shadow: 'none' | 'soft' | 'elevated' | 'glow';
+    scriptHeader: string;
+    editorialBg: string;
+  }
+> = {
+  nocturne: {
+    font: 'Playfair Display',
+    typo: 'Great Vibes',
+    ornament: 'arch_gold',
+    frame: 'corner-brackets',
+    paper: 'none',
+    radius: 14,
+    shadow: 'glow',
+    scriptHeader: 'Forever Begins',
+    editorialBg: '#FFFFFF',
+  },
+  romantic: {
+    font: 'Cormorant Garamond',
+    typo: 'Corinthia',
+    ornament: 'floral_corners',
+    frame: 'double-gold',
+    paper: 'cotton',
+    radius: 20,
+    shadow: 'soft',
+    scriptHeader: 'Ngày Chung Đôi',
+    editorialBg: '#FCFBF8',
+  },
+  botanical: {
+    font: 'Cormorant Garamond',
+    typo: 'Corinthia',
+    ornament: 'botanical_branch',
+    frame: 'arch-top',
+    paper: 'linen',
+    radius: 24,
+    shadow: 'soft',
+    scriptHeader: 'Save the Date',
+    editorialBg: '#FCFBF8',
+  },
+  editorial: {
+    font: 'Cormorant Garamond',
+    typo: 'Corinthia',
+    ornament: 'editorial_crest',
+    frame: 'editorial-bar',
+    paper: 'do-paper',
+    radius: 8,
+    shadow: 'soft',
+    scriptHeader: 'Save the Date',
+    editorialBg: '#FFFFFF',
+  },
+  minimal: {
+    font: 'Be Vietnam Pro',
+    typo: 'Corinthia',
+    ornament: 'none',
+    frame: 'none',
+    paper: 'none',
+    radius: 10,
+    shadow: 'soft',
+    scriptHeader: 'Save the Date',
+    editorialBg: '#FFFFFF',
+  },
+};
+
+/**
+ * Studio Engine Pro — Đọc bảng màu ảnh mẫu và sinh 3 biến thể widget (thay AI Vision).
+ * Variant 1: bám sát ảnh mẫu; Variant 2: nâng cấp Editorial; Variant 3: biến tấu kính mờ/gradient.
+ */
+export function buildWidgetVariantsFromAnalysis(params: {
+  analysis: PaletteAnalysis;
+  availableStyles?: Array<{ id: string; name: string }>;
+  canvasBackground?: string;
+  refineNote?: string;
+}): AiWidgetStyleVariant[] {
+  const analysis = sanitizePaletteAnalysis(params.analysis);
+  if (!analysis) return [];
+
+  const styles = params.availableStyles && params.availableStyles.length > 0 ? params.availableStyles : [];
+  const styleAt = (idx: number): string | undefined => {
+    if (styles.length === 0) return undefined;
+    return styles[idx % styles.length]?.id;
+  };
+  const moodStyle = WIDGET_IMAGE_MOOD_STYLES[analysis.mood] || WIDGET_IMAGE_MOOD_STYLES.editorial;
+  const moodLabel = PALETTE_MOOD_LABELS[analysis.mood];
+
+  // Variant 1 — Sát Ảnh Mẫu (bảng màu & chất liệu bám sát ảnh tham chiếu).
+  const accentOnCard = ensureContrast(analysis.accent, analysis.card, 2.5);
+  const exactVariant: AiWidgetStyleVariant = {
+    id: 'engine-img-var-1',
+    name: 'Sát Ảnh Mẫu',
+    desc: `Bám sát ${moodLabel.toLowerCase()} của ảnh: nền ${analysis.card}, nhấn ${accentOnCard}.`,
+    ...(styleAt(0) ? { style: styleAt(0) } : {}),
+    backgroundColor: analysis.card,
+    accentColor: accentOnCard,
+    markerColor: accentOnCard,
+    textColor: analysis.primaryText,
+    borderColor: mixHex(analysis.primaryText, analysis.card, 0.72),
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderRadius: moodStyle.radius,
+    fontFamily: moodStyle.font,
+    typoFont: moodStyle.typo,
+    letterSpacing: analysis.mood === 'minimal' ? 0.8 : 0.3,
+    innerPadding: 6,
+    backdropBlur: false,
+    shadowStyle: moodStyle.shadow,
+    ornament: moodStyle.ornament,
+    scriptHeader: moodStyle.scriptHeader,
+    framePreset: moodStyle.frame,
+    paperTexture: moodStyle.paper,
+  };
+
+  // Variant 2 — Nâng Cấp Editorial (nền trắng sứ/ivory tạp chí, kế thừa màu nhấn ảnh mẫu).
+  const editorialBg = moodStyle.editorialBg;
+  const editorialAccent = ensureContrast(analysis.accent, editorialBg, 3);
+  const editorialVariant: AiWidgetStyleVariant = {
+    id: 'engine-img-var-2',
+    name: 'Nâng Cấp Editorial',
+    desc: `Nền ${editorialBg} tạp chí sắc nét, kế thừa màu nhấn ${editorialAccent} từ ảnh mẫu.`,
+    ...(styleAt(1) ? { style: styleAt(1) } : {}),
+    backgroundColor: editorialBg,
+    accentColor: editorialAccent,
+    markerColor: editorialAccent,
+    textColor: '#111827',
+    borderColor: '#E5E7EB',
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderRadius: 8,
+    fontFamily: 'Cormorant Garamond',
+    typoFont: 'Corinthia',
+    letterSpacing: 1.2,
+    innerPadding: 4,
+    backdropBlur: false,
+    shadowStyle: 'soft',
+    ornament: 'editorial_crest',
+    scriptHeader: 'Save the Date',
+    framePreset: 'editorial-bar',
+    paperTexture: 'none',
+  };
+
+  // Variant 3 — Biến Tấu Kính Mờ / Gradient (giữ sắc thái ảnh nhưng phối kính mờ mềm mại).
+  const glassBase = analysis.isDark ? 'rgba(15,23,42,0.66)' : 'rgba(255,255,255,0.66)';
+  const glassAccent = ensureContrast(analysis.accent, analysis.isDark ? '#0F172A' : '#FFFFFF', 3);
+  const gradient = `linear-gradient(135deg, ${mixHex(analysis.background, '#FFFFFF', analysis.isDark ? 0.16 : 0.5)} 0%, ${mixHex(analysis.card, '#FFFFFF', 0.22)} 55%, ${mixHex(glassAccent, '#FFFFFF', analysis.isDark ? 0.25 : 0.68)} 100%)`;
+  const glassVariant: AiWidgetStyleVariant = {
+    id: 'engine-img-var-3',
+    name: 'Biến Tấu Kính Mờ',
+    desc: `Kính mờ có chiều sâu trên nền gradient ${analysis.background} → ${glassAccent}, nhấn ${glassAccent}.`,
+    ...(styleAt(2) ? { style: styleAt(2) } : {}),
+    backgroundColor: glassBase,
+    backgroundGradient: gradient,
+    accentColor: glassAccent,
+    markerColor: glassAccent,
+    textColor: analysis.isDark ? '#FFFFFF' : '#1F2937',
+    borderColor: analysis.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.85)',
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderRadius: 22,
+    fontFamily: 'Be Vietnam Pro',
+    typoFont: 'Dancing Script',
+    letterSpacing: 0.4,
+    innerPadding: 8,
+    backdropBlur: true,
+    shadowStyle: analysis.isDark ? 'glow' : 'elevated',
+    ornament: analysis.mood === 'botanical' ? 'botanical_branch' : analysis.mood === 'nocturne' ? 'sakura_drift' : 'floral_corners',
+    scriptHeader: 'Our Wedding Day',
+    framePreset: 'frosted-glow',
+    paperTexture: analysis.mood === 'botanical' ? 'linen' : 'none',
+  };
+
+  return [exactVariant, editorialVariant, glassVariant];
+}
+
 export function buildFallbackElementEditPatch(
   element: CanvasElement,
   prompt: string,
@@ -3323,6 +3580,148 @@ export function buildFallbackElementEditPatch(
   }
 
   return { patch, changes };
+}
+
+const CANVAS_PALETTE_KEYWORDS: Array<{ key: string; pattern: RegExp }> = [
+  { key: 'midnight_navy', pattern: /nocturne|dạ tiệc|đêm tiệc|midnight|navy/ },
+  { key: 'emerald_old_money', pattern: /ngọc lục bảo|emerald|xanh lục|old money/ },
+  { key: 'quiet_luxury', pattern: /quiet luxury|champagne|taupe|beige|kem|hàn quốc|korean/ },
+  { key: 'blush_sakura', pattern: /pastel|hồng đào|anh đào|sakura|ngọt ngào|blush|hồng/ },
+  { key: 'royal_burgundy', pattern: /burgundy|đỏ rượu|đỏ nhung|hoàng gia|rượu vang|màu đỏ|đỏ/ },
+  { key: 'sage_botanical', pattern: /xanh rêu|rêu|botanical|sân vườn/ },
+  { key: 'viet_heritage', pattern: /truyền thống|sơn mài|áo dài|song hỷ/ },
+  { key: 'newspaper_gazette', pattern: /báo cưới|gazette|retro|vintage/ },
+  { key: 'terracotta_sunset', pattern: /hoàng hôn|terracotta|sunset|boho|đất nung/ },
+  { key: 'coastal_amalfi', pattern: /biển|amalfi|coastal|hải dương/ },
+  { key: 'minimal_parisian', pattern: /tối giản|minimal|paris/ },
+];
+
+const CANVAS_FALLING_KEYWORDS: Array<{ type: FallingEffectType; label: string; pattern: RegExp }> = [
+  { type: 'rose-petals', label: 'cánh hoa hồng', pattern: /hoa hồng|rose/ },
+  { type: 'petals', label: 'cánh hoa rơi', pattern: /cánh hoa|hoa rơi|petal|hoa/ },
+  { type: 'hearts', label: 'trái tim', pattern: /trái tim|tim|heart/ },
+  { type: 'eucalyptus', label: 'cành bạch đàn', pattern: /bạch đàn|eucalyptus/ },
+  { type: 'gold-leaf', label: 'lá vàng kim', pattern: /lá vàng|vàng kim|gold/ },
+  { type: 'fireflies', label: 'đom đóm', pattern: /đom đóm|fireflies/ },
+  { type: 'snow', label: 'tuyết rơi', pattern: /tuyết|snow/ },
+  { type: 'stars', label: 'ngôi sao', pattern: /ngôi sao|sao|stars/ },
+  { type: 'confetti', label: 'confetti', pattern: /confetti|pháo giấy|pháo hoa/ },
+  { type: 'butterfly', label: 'cánh bướm', pattern: /bướm|butterfly/ },
+  { type: 'bubbles', label: 'bong bóng', pattern: /bong bóng|bubbles/ },
+];
+
+/**
+ * Studio Engine Pro — chỉnh sửa toàn canvas / khối đang chọn bằng thuật toán thuần
+ * (không cần LLM): nhận diện bảng màu, hiệu ứng rơi, căn giữa và tinh chỉnh từng phần tử.
+ */
+export function buildFallbackCanvasEdit(params: {
+  elements: CanvasElement[];
+  prompt: string;
+  canvasWidth?: number;
+  selectionOnly?: boolean;
+}): {
+  canvasPatch: { background?: string; fallingEffect?: FallingEffectConfig };
+  elementPatches: Array<{ id: string; updates: Partial<CanvasElement> }>;
+  changes: string[];
+} {
+  const { elements, prompt, canvasWidth = 430, selectionOnly = false } = params;
+  const lower = (prompt || '').toLowerCase();
+  const patchMap = new Map<string, Partial<CanvasElement>>();
+  const changes: string[] = [];
+  const canvasPatch: { background?: string; fallingEffect?: FallingEffectConfig } = {};
+
+  const pushChange = (change: string) => {
+    if (!changes.includes(change)) changes.push(change);
+  };
+  const mergePatch = (id: string, updates: Partial<CanvasElement>) => {
+    const prev = patchMap.get(id) || {};
+    const merged: Partial<CanvasElement> = { ...prev, ...updates };
+    if (prev.widgetConfig || updates.widgetConfig) {
+      merged.widgetConfig = { ...(prev.widgetConfig || {}), ...(updates.widgetConfig || {}) };
+    }
+    if (Object.keys(merged).length > 0) patchMap.set(id, merged);
+  };
+
+  if (selectionOnly) {
+    for (const el of elements) {
+      const per = buildFallbackElementEditPatch(el, prompt, canvasWidth);
+      if (Object.keys(per.patch).length > 0) {
+        mergePatch(el.id, per.patch);
+        per.changes.forEach(pushChange);
+      }
+    }
+    return {
+      canvasPatch,
+      elementPatches: Array.from(patchMap, ([id, updates]) => ({ id, updates })),
+      changes: changes.slice(0, 6),
+    };
+  }
+
+  // 1. Bảng màu: nhận diện theo từ khóa tiếng Việt / tiếng Anh.
+  const paletteEntry = CANVAS_PALETTE_KEYWORDS.find((entry) => entry.pattern.test(lower));
+  const wantsGenericPalette =
+    !paletteEntry && /đổi màu|bảng màu|phối màu|tông màu|màu sắc|đổi tông/.test(lower);
+  const paletteKey = paletteEntry?.key || (wantsGenericPalette ? 'korean_pastel' : null);
+  if (paletteKey) {
+    const restyled = restyleCanvasPalette(elements, paletteKey);
+    canvasPatch.background = restyled.background;
+    restyled.elements.forEach((rEl, idx) => {
+      const orig = elements[idx];
+      if (!orig) return;
+      const updates: Partial<CanvasElement> = {};
+      if (rEl.color !== orig.color) updates.color = rEl.color;
+      if (rEl.fillColor !== orig.fillColor) updates.fillColor = rEl.fillColor;
+      if (rEl.borderColor !== orig.borderColor) updates.borderColor = rEl.borderColor;
+      if (rEl.widgetConfig !== orig.widgetConfig) updates.widgetConfig = rEl.widgetConfig;
+      if (Object.keys(updates).length > 0) mergePatch(orig.id, updates);
+    });
+    pushChange(`Áp dụng bảng màu "${restyled.paletteName}" cho toàn thiệp`);
+  }
+
+  // 2. Hiệu ứng rơi (bật / tắt theo yêu cầu).
+  const wantsDisableFalling = /(tắt|xóa|bỏ).*(rơi|hiệu ứng)|không rơi/.test(lower);
+  if (wantsDisableFalling) {
+    canvasPatch.fallingEffect = { enabled: false, type: 'petals' };
+    pushChange('Tắt hiệu ứng rơi trên thiệp');
+  } else {
+    const falling = CANVAS_FALLING_KEYWORDS.find((entry) => entry.pattern.test(lower));
+    if (falling) {
+      canvasPatch.fallingEffect = { enabled: true, type: falling.type };
+      pushChange(`Bật hiệu ứng ${falling.label} rơi lãng mạn`);
+    }
+  }
+
+  // 3. Căn giữa đồng bộ toàn bộ phần tử.
+  const wantsCenter = /căn giữa|chính giữa|center/.test(lower);
+  if (wantsCenter) {
+    for (const el of elements) {
+      const newX = Math.max(0, Math.round((canvasWidth - el.width) / 2));
+      mergePatch(el.id, {
+        x: newX,
+        ...(el.type === 'text' ? { textAlign: 'center' } : {}),
+      });
+    }
+    pushChange(`Căn giữa đồng bộ ${elements.length} phần tử`);
+  }
+
+  // 4. Không khớp từ khóa cụ thể → tinh chỉnh thông minh từng phần tử (màu, font, hiệu ứng...).
+  const matchedSpecific = Boolean(paletteKey || canvasPatch.fallingEffect || wantsCenter);
+  if (!matchedSpecific) {
+    for (const el of elements) {
+      const per = buildFallbackElementEditPatch(el, prompt, canvasWidth);
+      if (Object.keys(per.patch).length > 0) mergePatch(el.id, per.patch);
+      per.changes.forEach(pushChange);
+    }
+    if (changes.length === 0) {
+      pushChange('Tối ưu cân đối, màu sắc & chuyển động cho toàn bộ phần tử');
+    }
+  }
+
+  return {
+    canvasPatch,
+    elementPatches: Array.from(patchMap, ([id, updates]) => ({ id, updates })),
+    changes: changes.slice(0, 6),
+  };
 }
 
 export function buildAiScreenDesignVariants(params: {

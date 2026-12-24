@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import crypto from 'crypto';
 import prisma from '@/lib/prisma';
+import type { AccountPlan } from '@/lib/payments/config';
 
 export const SESSION_COOKIE_NAME = 'lovestory_session_token';
 export const SESSION_EXPIRY_DAYS = 30;
@@ -12,7 +13,7 @@ export interface SessionUser {
   phone?: string | null;
   avatar?: string | null;
   role: 'USER' | 'ADMIN';
-  plan: 'FREE' | 'ANNUAL_50K' | 'LIFETIME_VIP_200K';
+  plan: AccountPlan;
   planExpiresAt?: Date | null;
   createdAt: Date;
 }

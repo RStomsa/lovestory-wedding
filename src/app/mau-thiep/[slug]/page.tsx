@@ -188,8 +188,8 @@ export default async function TemplateSeoDetailPage({ params }: PageProps) {
       question: `Mẫu "${cleanTitle}" có miễn phí sử dụng không?`,
       answer:
         template.tier === 'PREMIUM'
-          ? `Mẫu "${cleanTitle}" thuộc bộ sưu tập VIP của LoveStory. Bạn có thể vào Studio thiết kế thử hoàn toàn miễn phí, sau đó mở khóa trọn đời riêng mẫu này chỉ với 30.000đ hoặc nâng cấp Gói VIP Trọn Đời 200.000đ để dùng không giới hạn toàn bộ kho mẫu VIP và lưu trữ thiệp vĩnh viễn.`
-          : `Có! Mẫu "${cleanTitle}" hỗ trợ sử dụng ngay với Gói Miễn Phí 0đ của LoveStory (tối đa 300 lượt xem, lưu trữ mở công khai 30 ngày kèm 30 ngày Backup an toàn). Khi cần mở không giới hạn lượt xem suốt 365 ngày, bạn có thể chọn Gói Chuẩn 1 Năm chỉ 50.000đ.`,
+          ? `Mẫu "${cleanTitle}" thuộc bộ sưu tập VIP của LoveStory. Bạn có thể vào Studio thiết kế thử hoàn toàn miễn phí, sau đó mở khóa trọn đời riêng mẫu này chỉ với 30.000đ hoặc nâng cấp Gói Trọn Vẹn 899.000đ (12 tháng) để dùng không giới hạn toàn bộ kho mẫu VIP.`
+          : `Có! Mẫu "${cleanTitle}" hỗ trợ sử dụng ngay với Gói Miễn Phí 0đ của LoveStory (tối đa 300 lượt xem, lưu trữ mở công khai 30 ngày kèm 30 ngày Backup an toàn). Khi cần mở không giới hạn lượt xem suốt 12 tháng, bạn có thể chọn Gói Thiệp Xinh chỉ 399.000đ.`,
     },
     {
       question: `Tôi có thể đổi màu nền, vân giấy và bố cục của mẫu "${cleanTitle}" không?`,
@@ -209,7 +209,7 @@ export default async function TemplateSeoDetailPage({ params }: PageProps) {
     {
       question: 'Sau ngày cưới thiệp có còn lưu giữ được kỷ niệm và lời chúc không?',
       answer:
-        'Với Gói Miễn Phí (0đ), thiệp mở công khai 30 ngày và được giữ thêm 30 ngày ở trạng thái Backup trong cơ sở dữ liệu trước khi lưu kho. Với Gói Chuẩn 1 Năm (50.000đ) thiệp hoạt động suốt 365 ngày, và với Gói VIP Trọn Đời (200.000đ) toàn bộ album ảnh cùng sổ lưu bút lời chúc được lưu giữ vĩnh viễn.',
+        'Với Gói Miễn Phí (0đ), thiệp mở công khai 30 ngày và được giữ thêm 30 ngày ở trạng thái Backup trong cơ sở dữ liệu trước khi lưu kho. Với Gói Thiệp Xinh (399.000đ), Gói Trọn Vẹn (899.000đ) hoặc Gói Trọn Gói (1.990.000đ), thiệp hoạt động suốt 365 ngày kèm 30 ngày Backup, không giới hạn lượt xem.',
     },
   ];
 
@@ -415,7 +415,7 @@ export default async function TemplateSeoDetailPage({ params }: PageProps) {
               {template.tier === 'PREMIUM' ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-xs font-bold">
                   <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Mẫu VIP Cao Cấp • Mua lẻ 30.000đ hoặc Gói VIP 200.000đ</span>
+                  <span>Mẫu VIP Cao Cấp • Mua lẻ 30.000đ hoặc Gói Trọn Vẹn 899.000đ</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800 text-xs font-bold">
@@ -627,21 +627,21 @@ export default async function TemplateSeoDetailPage({ params }: PageProps) {
 
             <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-1.5">
               <span className="font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider text-[10px]">
-                Gói Chuẩn 1 Năm
+                Gói Thiệp Xinh
               </span>
-              <div className="text-xl font-bold text-stone-900 dark:text-white">50.000 đ</div>
+              <div className="text-xl font-bold text-stone-900 dark:text-white">399.000 đ</div>
               <p className="text-stone-600 dark:text-stone-300 leading-relaxed">
-                Hoạt động suốt 365 ngày, <strong>không giới hạn</strong> số lượt khách mở xem thiệp.
+                Hoạt động suốt 12 tháng, <strong>không giới hạn</strong> lượt xem, gỡ dòng quảng bá, RSVP cơ bản &amp; 12 ảnh.
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300/70 dark:border-amber-800 space-y-1.5">
               <span className="font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider text-[10px]">
-                Gói VIP Trọn Đời
+                Gói Trọn Vẹn
               </span>
-              <div className="text-xl font-bold text-stone-900 dark:text-white">200.000 đ</div>
+              <div className="text-xl font-bold text-stone-900 dark:text-white">899.000 đ</div>
               <p className="text-stone-600 dark:text-stone-300 leading-relaxed">
-                Lưu trữ vĩnh viễn trọn đời, không giới hạn lượt xem và mở khóa <strong>toàn bộ kho mẫu VIP</strong>.
+                Không giới hạn lượt xem &amp; ảnh, mở khóa <strong>toàn bộ kho mẫu VIP</strong>, sổ khách + Excel, QR mừng cưới, tên miền phụ.
               </p>
             </div>
           </div>

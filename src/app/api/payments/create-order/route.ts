@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
-import { PAYMENT_CONFIG, getAddonByType, resolveSingleTemplatePrice } from '@/lib/payments/config';
+import {
+  PAYMENT_CONFIG,
+  getPlanDefinitionByOrderType,
+  getPurchasableAddonByType,
+  resolveSingleTemplatePrice,
+} from '@/lib/payments/config';
 import { validateDiscountCode } from '@/lib/payments/coupons';
 import { rateLimit } from '@/lib/security/rateLimit';
 import { generateVietQRUrl } from '@/lib/utils';
@@ -35,12 +40,17 @@ export async function POST(request: NextRequest) {
     let resolvedTargetItemId: string | null =
       typeof targetItemId === 'string' && targetItemId.trim() ? targetItemId.trim() : null;
 
-    if (type === 'PLAN_LIFETIME_VIP_200K') {
-      originalAmount = PAYMENT_CONFIG.prices.LIFETIME_VIP_200K;
-      codePrefix = 'LS200';
-    } else if (type === 'PLAN_ANNUAL_50K') {
-      originalAmount = PAYMENT_CONFIG.prices.ANNUAL_50K;
-      codePrefix = 'LS50';
+    const planDef = typeof type === 'string' ? getPlanDefinitionByOrderType(type) : undefined;
+
+    if (planDef) {
+      if (planDef.legacy) {
+        return NextResponse.json(
+          { error: 'Gói này đã ngừng kinh doanh. Vui lòng chọn một trong các gói hiện hành.' },
+          { status: 400 }
+        );
+      }
+      originalAmount = planDef.price;
+      codePrefix = planDef.codePrefix;
     } else if (type === 'SINGLE_TEMPLATE_VIP') {
       if (!resolvedTargetItemId) {
         return NextResponse.json({ error: 'Thiếu thông tin template cần mua' }, { status: 400 });
@@ -51,7 +61,7 @@ export async function POST(request: NextRequest) {
       originalAmount = resolveSingleTemplatePrice(tpl?.price);
       codePrefix = 'LSTP';
     } else {
-      const addon = typeof type === 'string' ? getAddonByType(type) : undefined;
+      const addon = typeof type === 'string' ? getPurchasableAddonByType(type) : undefined;
       if (!addon) {
         return NextResponse.json({ error: 'Loại gói hoặc dịch vụ không hợp lệ' }, { status: 400 });
       }

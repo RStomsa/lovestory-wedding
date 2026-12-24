@@ -55,7 +55,7 @@ const TIER_OPTIONS: { id: TierFilter; label: string }[] = [
   { id: 'all', label: 'Tất cả gói' },
   { id: 'FREE', label: '🎁 Miễn phí' },
   { id: 'BASIC', label: '⚡ Gói Basic' },
-  { id: 'PREMIUM', label: '👑 Gói VIP (200k)' },
+  { id: 'PREMIUM', label: '👑 Mẫu VIP' },
 ];
 
 const SORT_OPTIONS: { id: SortOption; label: string }[] = [
@@ -69,7 +69,7 @@ const CATALOG_FAQS = [
   {
     question: 'LoveStory có những gói sử dụng thiệp cưới online nào?',
     answer:
-      'LoveStory cung cấp Gói Miễn Phí (0đ — tối đa 300 lượt xem, lưu trữ công khai 30 ngày kèm 30 ngày Backup an toàn), Gói Chuẩn 1 Năm (50.000đ — 365 ngày không giới hạn lượt xem), Gói VIP Trọn Đời (200.000đ — lưu trữ vĩnh viễn và mở khóa toàn bộ kho mẫu VIP), hoặc Mua lẻ từng mẫu VIP trọn đời chỉ 30.000đ.',
+      'LoveStory cung cấp Gói Miễn Phí (0đ — tối đa 300 lượt xem, lưu trữ công khai 30 ngày kèm 30 ngày Backup an toàn), Gói Thiệp Xinh (399.000đ — 12 tháng không giới hạn lượt xem, RSVP cơ bản, 12 ảnh), Gói Trọn Vẹn (899.000đ — 12 tháng không giới hạn lượt xem & ảnh, mở khóa toàn bộ kho mẫu VIP, sổ khách + Excel, QR mừng cưới, tên miền phụ), Gói Trọn Gói (1.990.000đ — kèm thiết kế riêng, in 100–200 thiệp giấy, sơ đồ chỗ ngồi, QR check-in), hoặc Mua lẻ từng mẫu VIP trọn đời chỉ 30.000đ.',
   },
   {
     question: 'Tôi có thể tự đổi màu nền, vân giấy, nhạc và ảnh cưới trên mẫu không?',
@@ -611,11 +611,11 @@ export default function TemplatesCatalogPage() {
               </Link>
               <button
                 type="button"
-                onClick={() => openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' })}
+                onClick={() => openUpgradeModal({ defaultType: 'PLAN_COMPLETE_899K' })}
                 className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm transition-colors flex items-center gap-2"
               >
                 <Crown className="w-4 h-4 text-amber-400" />
-                <span>Nâng cấp VIP trọn đời (200k)</span>
+                <span>Nâng cấp gói từ 399k</span>
               </button>
             </div>
           </div>

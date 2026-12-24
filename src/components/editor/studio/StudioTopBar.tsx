@@ -46,6 +46,7 @@ import StudioPreviewModal from './StudioPreviewModal';
 import StudioAiDesignerModal from './StudioAiDesignerModal';
 import { useAuth } from '@/context/AuthContext';
 import { ANALYTICS_EVENTS, track } from '@/lib/analytics';
+import { isPlanActive } from '@/lib/payments/config';
 
 interface StudioTopBarProps {
   mode?: 'admin' | 'user';
@@ -1077,8 +1078,8 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                     }}
                     className="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-xs text-stone-900 outline-none focus:bg-white focus:border-stone-900 focus:ring-1 focus:ring-stone-900/10 transition-colors"
                   >
-                    <option value="PREMIUM">VIP (Mua lẻ 30k / Gói VIP 200k)</option>
-                    <option value="BASIC">Chuẩn 1 Năm (50.000đ)</option>
+                    <option value="PREMIUM">VIP (Mua lẻ 30k / Gói Trọn Vẹn 899k)</option>
+                    <option value="BASIC">Mẫu Basic (đi kèm mọi gói trả phí)</option>
                     <option value="FREE">Miễn Phí (300 views, 30 ngày)</option>
                   </select>
                 </div>
@@ -1341,12 +1342,12 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                           type="button"
                           onClick={() => {
                             setShowUserPublishModal(false);
-                            openUpgradeModal({ defaultType: 'PLAN_LIFETIME_VIP_200K' });
+                            openUpgradeModal({ defaultType: 'PLAN_COMPLETE_899K' });
                           }}
                           className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center gap-1.5 shadow-sm"
                         >
                           <Crown className="w-3.5 h-3.5" />
-                          <span>Nâng Cấp Gói VIP Ngay</span>
+                          <span>Nâng Cấp Gói Ngay</span>
                         </button>
                       )}
                     </div>
@@ -1448,7 +1449,7 @@ export default function StudioTopBar({ mode = 'user' }: StudioTopBarProps) {
                     <div className="flex items-center justify-between">
                       <span>Giới hạn lượt xem:</span>
                       <span className="font-bold text-amber-700">
-                        {user?.plan === 'LIFETIME_VIP_200K' || user?.plan === 'ANNUAL_50K' || user?.role === 'ADMIN'
+                        {isPlanActive(user?.plan ?? 'FREE', user?.planExpiresAt) || user?.role === 'ADMIN'
                           ? 'Không giới hạn'
                           : '300 lượt xem (Gói Free)'}
                       </span>

@@ -21,6 +21,7 @@ import { Heart, ArrowRight, Lock, Archive } from 'lucide-react';
 import { notifySiteNearViewLimit } from '@/lib/notifications';
 import { computeBackupExpiryOnTransition } from '@/lib/siteLifecycleSweep';
 import FreeBrandingBadge from '@/components/common/FreeBrandingBadge';
+import { isPlanActive } from '@/lib/payments/config';
 
 function renderBackupScreen(title: string, viewCount: number, effectiveBackupExpiry: Date) {
   return (
@@ -622,10 +623,7 @@ export default async function PublicWeddingView({
   }
 
   const isFreePlan =
-    !site.owner ||
-    site.owner.plan === 'FREE' ||
-    (site.owner.plan === 'ANNUAL_50K' &&
-      Boolean(site.owner.planExpiresAt && new Date(site.owner.planExpiresAt) <= now));
+    !site.owner || !isPlanActive(site.owner.plan, site.owner.planExpiresAt, now);
 
   if (isStudioDesign && studioData?.elements) {
     const mergedCanvas: CanvasConfig = {

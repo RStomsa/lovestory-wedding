@@ -34,7 +34,7 @@ export default async function AdminUsersPage() {
           Quản Lý Thành Viên
         </h1>
         <p className="text-xs text-stone-400 mt-1">
-          Xem danh sách tài khoản, nâng cấp gói dịch vụ (Free / 50k / 200k), và phân quyền quản trị.
+          Xem danh sách tài khoản, nâng cấp gói dịch vụ (Thiệp Xinh / Trọn Vẹn / Trọn Gói), và phân quyền quản trị.
         </p>
       </div>
 

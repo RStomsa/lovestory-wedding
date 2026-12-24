@@ -157,10 +157,13 @@ export default function CouponsManagerClient({ initialCoupons }: { initialCoupon
               className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white"
             >
               <option value="ALL">Tất cả gói &amp; dịch vụ</option>
-              <option value="PLAN_LIFETIME_VIP_200K">Gói VIP Trọn Đời (200k)</option>
-              <option value="PLAN_ANNUAL_50K">Gói Chuẩn 1 Năm (50k)</option>
+              <option value="PLAN_PREMIUM_399K">Gói Thiệp Xinh (399k)</option>
+              <option value="PLAN_COMPLETE_899K">Gói Trọn Vẹn (899k)</option>
+              <option value="PLAN_FULLSERVICE_1990K">Gói Trọn Gói (1.990k)</option>
               <option value="SINGLE_TEMPLATE_VIP">Mua lẻ Template VIP</option>
               <option value="ADDON">Dịch vụ thêm (Add-ons)</option>
+              <option value="PLAN_LIFETIME_VIP_200K">Gói cũ VIP Trọn Đời (200k)</option>
+              <option value="PLAN_ANNUAL_50K">Gói cũ Chuẩn 1 Năm (50k)</option>
             </select>
           </div>
           <div>

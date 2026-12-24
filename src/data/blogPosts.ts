@@ -73,7 +73,7 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: '4. Quy trình tạo thiệp cưới online nhanh trên LoveStory',
         paragraphs: [
           'Tại LoveStory, bạn có thể chọn một mẫu có sẵn trong kho giao diện, mở trình thiết kế Studio để thay ảnh cưới, chỉnh thông tin hai họ, gắn vị trí Google Maps và xuất bản dùng thử miễn phí tới 300 lượt xem trong 30 ngày.',
-          'Khi đã hài lòng với giao diện và số lượng khách truy cập thực tế bắt đầu tăng, bạn có thể nâng cấp gói Chuẩn 1 Năm (50.000đ) hoặc VIP Trọn Đời (200.000đ) để mở không giới hạn lượt xem và ẩn dòng quảng bá nền tảng.',
+          'Khi đã hài lòng với giao diện và số lượng khách truy cập thực tế bắt đầu tăng, bạn có thể nâng cấp gói Thiệp Xinh (399.000đ), Trọn Vẹn (899.000đ) hoặc Trọn Gói (1.990.000đ) để mở không giới hạn lượt xem và ẩn dòng quảng bá nền tảng.',
         ],
       },
     ],

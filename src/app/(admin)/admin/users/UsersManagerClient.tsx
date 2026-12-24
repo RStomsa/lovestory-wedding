@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import type { AccountPlan } from '@/lib/payments/config';
 import {
   Search,
   Crown,
@@ -37,7 +38,7 @@ interface UserData {
   email: string;
   phone?: string | null;
   role: 'USER' | 'ADMIN';
-  plan: 'FREE' | 'ANNUAL_50K' | 'LIFETIME_VIP_200K';
+  plan: AccountPlan;
   createdAt: string;
   sites: SiteItem[];
   purchasedTemplates: { templateId: string }[];
@@ -64,7 +65,7 @@ export default function UsersManagerClient({ initialUsers }: { initialUsers: Use
     password: '',
     phone: '',
     role: 'USER' as 'USER' | 'ADMIN',
-    plan: 'FREE' as 'FREE' | 'ANNUAL_50K' | 'LIFETIME_VIP_200K',
+    plan: 'FREE' as AccountPlan,
   });
   const [isCreatingUser, setIsCreatingUser] = useState(false);
 
@@ -382,16 +383,21 @@ export default function UsersManagerClient({ initialUsers }: { initialUsers: Use
                         value={u.plan}
                         onChange={(e) => handleUpdate(u.id, { plan: e.target.value })}
                         className={`py-1 px-2.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none cursor-pointer ${
-                          u.plan === 'LIFETIME_VIP_200K'
+                          u.plan === 'FULLSERVICE_1990K'
+                            ? 'bg-stone-900 border-stone-900 text-white font-semibold'
+                            : u.plan === 'COMPLETE_899K' || u.plan === 'LIFETIME_VIP_200K'
                             ? 'bg-amber-50 border-amber-300 text-amber-900 font-semibold'
-                            : u.plan === 'ANNUAL_50K'
+                            : u.plan === 'PREMIUM_399K' || u.plan === 'ANNUAL_50K'
                             ? 'bg-sky-50 border-sky-300 text-sky-900 font-medium'
                             : 'bg-stone-50 border-stone-200 text-stone-700'
                         }`}
                       >
                         <option value="FREE">Miễn phí (300 views)</option>
-                        <option value="ANNUAL_50K">Gói 1 Năm (50.000 đ)</option>
-                        <option value="LIFETIME_VIP_200K">VIP Trọn Đời (200.000 đ)</option>
+                        <option value="PREMIUM_399K">Thiệp Xinh (399.000 đ)</option>
+                        <option value="COMPLETE_899K">Trọn Vẹn (899.000 đ)</option>
+                        <option value="FULLSERVICE_1990K">Trọn Gói (1.990.000 đ)</option>
+                        <option value="ANNUAL_50K">Gói cũ 1 Năm (50.000 đ)</option>
+                        <option value="LIFETIME_VIP_200K">Gói cũ VIP Trọn Đời (200.000 đ)</option>
                       </select>
                     </td>
 
@@ -488,12 +494,12 @@ export default function UsersManagerClient({ initialUsers }: { initialUsers: Use
                           <button
                             type="button"
                             disabled={isLoading}
-                            onClick={() => handleUpdate(u.id, { plan: 'LIFETIME_VIP_200K' })}
+                            onClick={() => handleUpdate(u.id, { plan: 'COMPLETE_899K' })}
                             className="px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-medium transition-colors inline-flex items-center gap-1 shadow-2xs"
-                            title="Nâng cấp tài khoản lên VIP trọn đời"
+                            title="Nâng cấp tài khoản lên gói Trọn Vẹn"
                           >
                             <Crown className="w-3 h-3 text-amber-300" />
-                            <span>Nâng VIP</span>
+                            <span>Nâng gói</span>
                           </button>
                         )}
 
@@ -614,14 +620,17 @@ export default function UsersManagerClient({ initialUsers }: { initialUsers: Use
                     onChange={(e) =>
                       setNewUserData({
                         ...newUserData,
-                        plan: e.target.value as 'FREE' | 'ANNUAL_50K' | 'LIFETIME_VIP_200K',
+                        plan: e.target.value as AccountPlan,
                       })
                     }
                     className="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-stone-900 focus:bg-white focus:outline-none focus:border-stone-900"
                   >
                     <option value="FREE">Miễn phí (300 views)</option>
-                    <option value="ANNUAL_50K">Gói 1 Năm (50.000 đ)</option>
-                    <option value="LIFETIME_VIP_200K">VIP Trọn Đời (200.000 đ)</option>
+                    <option value="PREMIUM_399K">Thiệp Xinh (399.000 đ)</option>
+                    <option value="COMPLETE_899K">Trọn Vẹn (899.000 đ)</option>
+                    <option value="FULLSERVICE_1990K">Trọn Gói (1.990.000 đ)</option>
+                    <option value="ANNUAL_50K">Gói cũ 1 Năm (50.000 đ)</option>
+                    <option value="LIFETIME_VIP_200K">Gói cũ VIP Trọn Đời (200.000 đ)</option>
                   </select>
                 </div>
 

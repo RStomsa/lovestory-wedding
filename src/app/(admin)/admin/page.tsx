@@ -85,18 +85,27 @@ export default async function AdminDashboardPage() {
   let freeUsers = 0;
   let annualUsers = 0;
   let lifetimeUsers = 0;
+  let premiumUsers = 0;
+  let completeUsers = 0;
+  let fullserviceUsers = 0;
   for (const row of userPlanGroups) {
     const count = row._count._all;
     totalUsers += count;
     if (row.plan === 'FREE') freeUsers = count;
     else if (row.plan === 'ANNUAL_50K') annualUsers = count;
     else if (row.plan === 'LIFETIME_VIP_200K') lifetimeUsers = count;
+    else if (row.plan === 'PREMIUM_399K') premiumUsers = count;
+    else if (row.plan === 'COMPLETE_899K') completeUsers = count;
+    else if (row.plan === 'FULLSERVICE_1990K') fullserviceUsers = count;
   }
 
   let paidOrdersCount = 0;
   let totalRevenue = 0;
   let revenue50k = 0;
   let revenue200k = 0;
+  let revenue399k = 0;
+  let revenue899k = 0;
+  let revenue1990k = 0;
   let revenueTemplates = 0;
   let revenueAddons = 0;
   for (const row of paidOrderGroups) {
@@ -106,6 +115,9 @@ export default async function AdminDashboardPage() {
     totalRevenue += sum;
     if (row.type === 'PLAN_ANNUAL_50K') revenue50k = sum;
     else if (row.type === 'PLAN_LIFETIME_VIP_200K') revenue200k = sum;
+    else if (row.type === 'PLAN_PREMIUM_399K') revenue399k = sum;
+    else if (row.type === 'PLAN_COMPLETE_899K') revenue899k = sum;
+    else if (row.type === 'PLAN_FULLSERVICE_1990K') revenue1990k = sum;
     else if (row.type === 'SINGLE_TEMPLATE_VIP') revenueTemplates = sum;
     else if (row.type.startsWith('ADDON_')) revenueAddons += sum;
   }
@@ -130,7 +142,7 @@ export default async function AdminDashboardPage() {
 
   const paidCustomersCount = paidUserGroups.length;
   const conversionRate =
-    totalUsers > 0 ? Math.round(((annualUsers + lifetimeUsers) / totalUsers) * 1000) / 10 : 0;
+    totalUsers > 0 ? Math.round(((totalUsers - freeUsers) / totalUsers) * 1000) / 10 : 0;
   const arpu = paidCustomersCount > 0 ? Math.round(totalRevenue / paidCustomersCount) : 0;
   const avgViewsPerSite = totalSites > 0 ? Math.round(totalViews / totalSites) : 0;
 
@@ -139,12 +151,18 @@ export default async function AdminDashboardPage() {
     freeUsers,
     annualUsers,
     lifetimeUsers,
+    premiumUsers,
+    completeUsers,
+    fullserviceUsers,
     totalOrders,
     paidOrdersCount,
     pendingOrdersCount,
     totalRevenue,
     revenue50k,
     revenue200k,
+    revenue399k,
+    revenue899k,
+    revenue1990k,
     revenueTemplates,
     revenueAddons,
     paidCustomersCount,

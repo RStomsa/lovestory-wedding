@@ -37,6 +37,7 @@ import {
   sanitizeTemplateNameForWarehouse,
 } from '@/lib/ai/aiStudioService';
 import { STUDIO_TEMPLATE_PRESETS } from '@/data/studioTemplatePresets';
+import { analyzeImageElement, type PaletteAnalysis } from '@/lib/ai/imagePaletteAnalysis';
 
 interface StudioAiDesignerModalProps {
   isOpen?: boolean;
@@ -261,6 +262,7 @@ export default function StudioAiDesignerModal({
   const [cloneUrl, setCloneUrl] = useState('');
   const [cloneImageDataUrl, setCloneImageDataUrl] = useState<string | null>(null);
   const [cloneImageMime, setCloneImageMime] = useState('image/jpeg');
+  const [cloneImageAnalysis, setCloneImageAnalysis] = useState<PaletteAnalysis | null>(null);
   const [cloneFidelity, setCloneFidelity] = useState<'exact' | 'inspired'>('exact');
   const [cloneNote, setCloneNote] = useState('');
   const [isCloning, setIsCloning] = useState(false);
@@ -436,10 +438,15 @@ export default function StudioAiDesignerModal({
           setCloneImageMime(file.type || 'image/jpeg');
         }
         setCloneError(null);
+        // Trích xuất bảng màu ngay trên trình duyệt cho Studio Engine Pro fallback.
+        void analyzeImageElement(img)
+          .then((analysis) => setCloneImageAnalysis(analysis))
+          .catch(() => setCloneImageAnalysis(null));
       };
       img.onerror = () => {
         setCloneImageDataUrl(dataUrl);
         setCloneImageMime(file.type || 'image/jpeg');
+        setCloneImageAnalysis(null);
       };
       img.src = dataUrl;
     };
@@ -465,6 +472,7 @@ export default function StudioAiDesignerModal({
           referenceUrl: cloneUrl.trim() || undefined,
           referenceImageBase64: cloneImageDataUrl || undefined,
           referenceImageMimeType: cloneImageMime,
+          referencePalette: cloneImageAnalysis || undefined,
           cloneFidelity,
           groomName,
           brideName,
@@ -1261,11 +1269,14 @@ export default function StudioAiDesignerModal({
                         Đã nạp ảnh mẫu tham chiếu
                       </span>
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                        AI Vision sẽ đọc cấu trúc khung ảnh, tone màu nền, font chữ và hoạ tiết từ bức ảnh này.
+                        Studio Engine Pro sẽ đọc bảng màu, tông ảnh và chất liệu để tái tạo thiết kế từ bức ảnh này.
                       </p>
                       <button
                         type="button"
-                        onClick={() => setCloneImageDataUrl(null)}
+                        onClick={() => {
+                          setCloneImageDataUrl(null);
+                          setCloneImageAnalysis(null);
+                        }}
                         className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
                       >
                         Xoá ảnh này

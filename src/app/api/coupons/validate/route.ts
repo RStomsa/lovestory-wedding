@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
-import { PAYMENT_CONFIG, getAddonByType, resolveSingleTemplatePrice } from '@/lib/payments/config';
+import {
+  PAYMENT_CONFIG,
+  getAddonByType,
+  getPlanDefinitionByOrderType,
+  resolveSingleTemplatePrice,
+} from '@/lib/payments/config';
 import { validateDiscountCode } from '@/lib/payments/coupons';
 import { rateLimit } from '@/lib/security/rateLimit';
 
 async function resolveBaseAmount(orderType: string, targetItemId?: string): Promise<number | null> {
-  if (orderType === 'PLAN_LIFETIME_VIP_200K') return PAYMENT_CONFIG.prices.LIFETIME_VIP_200K;
-  if (orderType === 'PLAN_ANNUAL_50K') return PAYMENT_CONFIG.prices.ANNUAL_50K;
+  const planDef = getPlanDefinitionByOrderType(orderType);
+  if (planDef) return planDef.price;
   if (orderType === 'SINGLE_TEMPLATE_VIP') {
     if (targetItemId) {
       const tpl = await prisma.template.findUnique({

@@ -2528,7 +2528,7 @@ export default function StudioLeftRail() {
                                   {m.badge || m.tier || 'VIP'}
                                 </span>
                                 <span className="text-[10px] font-medium text-stone-500">
-                                  {m.price ? `${m.price.toLocaleString('vi-VN')} đ` : '50.000 đ'}
+                                  {m.price ? `${m.price.toLocaleString('vi-VN')} đ` : '30.000 đ'}
                                 </span>
                               </div>
                             </div>

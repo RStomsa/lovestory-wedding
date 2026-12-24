@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { computeSiteLifecycleForPlan } from '@/lib/payments/fulfillment';
+import { getPlanDefinitionByPlan } from '@/lib/payments/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,19 +35,19 @@ export async function POST(request: NextRequest) {
     let planExpiresAt: Date | null = null;
     let amount = 0;
     let orderType = 'PLAN_LIFETIME_VIP_200K';
+    const planDef = typeof plan === 'string' ? getPlanDefinitionByPlan(plan) : undefined;
 
-    if (plan === 'ANNUAL_50K') {
-      planExpiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-      amount = 50000;
-      orderType = 'PLAN_ANNUAL_50K';
-    } else if (plan === 'LIFETIME_VIP_200K') {
-      planExpiresAt = null;
-      amount = 200000;
-      orderType = 'PLAN_LIFETIME_VIP_200K';
-    } else if (plan === 'FREE') {
+    if (plan === 'FREE') {
       planExpiresAt = null;
       amount = 0;
       orderType = 'PLAN_FREE';
+    } else if (planDef) {
+      amount = planDef.price;
+      orderType = planDef.orderType;
+      planExpiresAt =
+        planDef.durationDays === null
+          ? null
+          : new Date(now.getTime() + planDef.durationDays * 24 * 60 * 60 * 1000);
     } else {
       return NextResponse.json({ error: 'Gói dịch vụ không hợp lệ' }, { status: 400 });
     }
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      if (plan === 'ANNUAL_50K' || plan === 'LIFETIME_VIP_200K') {
+      if (plan !== 'FREE') {
         await tx.site.updateMany({
           where: {
             ownerId: user.id,
@@ -73,6 +74,8 @@ export async function POST(request: NextRequest) {
             maxViews: lifecycle.maxViews,
             activeExpiresAt: lifecycle.activeExpiresAt,
             backupExpiresAt: lifecycle.backupExpiresAt,
+            viewWarningSentAt: null,
+            expiryWarningSentAt: null,
           },
         });
         await tx.site.updateMany({
@@ -84,6 +87,8 @@ export async function POST(request: NextRequest) {
             maxViews: lifecycle.maxViews,
             activeExpiresAt: lifecycle.activeExpiresAt,
             backupExpiresAt: lifecycle.backupExpiresAt,
+            viewWarningSentAt: null,
+            expiryWarningSentAt: null,
           },
         });
       } else {

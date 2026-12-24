@@ -431,8 +431,11 @@ export default function SitesManagerClient({ initialSites }: { initialSites: Sit
           >
             <option value="all">Tất cả gói tài khoản</option>
             <option value="FREE">Gói Free (300 views)</option>
-            <option value="ANNUAL_50K">Gói 1 Năm (50k)</option>
-            <option value="LIFETIME_VIP_200K">Gói VIP Trọn Đời (200k)</option>
+            <option value="PREMIUM_399K">Thiệp Xinh (399k)</option>
+            <option value="COMPLETE_899K">Trọn Vẹn (899k)</option>
+            <option value="FULLSERVICE_1990K">Trọn Gói (1.990k)</option>
+            <option value="ANNUAL_50K">Gói cũ 1 Năm (50k)</option>
+            <option value="LIFETIME_VIP_200K">Gói cũ VIP Trọn Đời (200k)</option>
           </select>
 
           <select

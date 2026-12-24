@@ -393,7 +393,7 @@ export default function TemplatePreviewModal({
                 <div className="flex flex-wrap items-center gap-2">
                   {template.tier === 'PREMIUM' ? (
                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold">
-                      <Crown className="w-3.5 h-3.5" /> Mẫu VIP (Mua lẻ 30k / VIP 200k)
+                      <Crown className="w-3.5 h-3.5" /> Mẫu VIP (Mua lẻ 30k / Gói Trọn Vẹn 899k)
                     </span>
                   ) : template.tier === 'BASIC' ? (
                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-bold">
@@ -541,13 +541,13 @@ export default function TemplatePreviewModal({
                       onClick={() => {
                         onClose();
                         openUpgradeModal({
-                          defaultType: 'PLAN_LIFETIME_VIP_200K',
+                          defaultType: 'PLAN_COMPLETE_899K',
                         });
                       }}
                       className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-[11px] flex items-center justify-center gap-1 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                     >
                       <Crown className="w-3.5 h-3.5" />
-                      <span>Mở VIP (200k)</span>
+                      <span>Mở VIP (từ 899k)</span>
                     </button>
                   </div>
                 )}

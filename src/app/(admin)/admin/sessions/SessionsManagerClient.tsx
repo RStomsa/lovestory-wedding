@@ -20,6 +20,7 @@ import {
   X,
   UserX,
 } from 'lucide-react';
+import { getAccountPlanLabel } from '@/lib/payments/config';
 
 interface SessionItem {
   id: string;
@@ -369,8 +370,11 @@ export default function SessionsManagerClient({ initialSessions }: Props) {
           >
             <option value="all">Tất cả gói tài khoản</option>
             <option value="FREE">Gói Free</option>
-            <option value="ANNUAL_50K">Gói 1 Năm (50k)</option>
-            <option value="LIFETIME_VIP_200K">Gói VIP Trọn Đời (200k)</option>
+            <option value="PREMIUM_399K">Thiệp Xinh (399k)</option>
+            <option value="COMPLETE_899K">Trọn Vẹn (899k)</option>
+            <option value="FULLSERVICE_1990K">Trọn Gói (1.990k)</option>
+            <option value="ANNUAL_50K">Gói cũ 1 Năm (50k)</option>
+            <option value="LIFETIME_VIP_200K">Gói cũ VIP Trọn Đời (200k)</option>
           </select>
 
           <span className="text-[11px] text-stone-500 pl-2">
@@ -420,12 +424,12 @@ export default function SessionsManagerClient({ initialSessions }: Props) {
                         <div className="mt-1">
                           {s.user.plan === 'LIFETIME_VIP_200K' && (
                             <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-medium bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
-                              <Crown className="w-3 h-3 text-amber-600" /> VIP 200k
+                              <Crown className="w-3 h-3 text-amber-600" /> {getAccountPlanLabel(s.user.plan)}
                             </span>
                           )}
-                          {s.user.plan === 'ANNUAL_50K' && (
+                          {s.user.plan !== 'FREE' && s.user.plan !== 'LIFETIME_VIP_200K' && (
                             <span className="inline-flex items-center gap-1 text-[10px] text-sky-800 font-medium bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
-                              <Zap className="w-3 h-3 text-sky-600" /> Gói 50k
+                              <Zap className="w-3 h-3 text-sky-600" /> {getAccountPlanLabel(s.user.plan)}
                             </span>
                           )}
                           {s.user.plan === 'FREE' && (

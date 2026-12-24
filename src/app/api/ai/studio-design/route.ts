@@ -13,7 +13,9 @@ import {
   VALID_SECTION_ORDERS,
   applyAiArtDirection,
   buildAiScreenDesignVariants,
+  buildFallbackCanvasEdit,
   buildFallbackElementEditPatch,
+  buildWidgetVariantsFromAnalysis,
   generateAlgorithmicTemplate,
   generateFallbackWidgetStyleVariants,
   pickCreativePlanSuggestion,
@@ -21,6 +23,11 @@ import {
   sanitizeTemplateNameForWarehouse,
   generateWeddingWording,
 } from '@/lib/ai/aiStudioService';
+import {
+  buildPaletteAnalysisFromHexList,
+  describePaletteAnalysis,
+  sanitizePaletteAnalysis,
+} from '@/lib/ai/imagePaletteAnalysis';
 import type { CanvasElement } from '@/components/editor/studio/studioTypes';
 import { DEFAULT_GEMINI_MODEL, getAiConfig } from '@/lib/ai/aiConfigService';
 import { getCurrentUser } from '@/lib/auth/session';
@@ -1024,11 +1031,32 @@ Hãy trả về JSON gồm:
         }
       }
 
+      // Studio Engine Pro fallback: đọc bảng màu ảnh mẫu đã trích xuất phía client (không cần AI Vision).
+      const referenceAnalysis = sanitizePaletteAnalysis(body.referencePalette);
+      if (referenceAnalysis) {
+        const engineVariants = buildWidgetVariantsFromAnalysis({
+          analysis: referenceAnalysis,
+          availableStyles,
+          canvasBackground: canvasBg,
+          refineNote: body.prompt?.trim(),
+        });
+        if (engineVariants.length > 0) {
+          return NextResponse.json({
+            success: true,
+            message: `Studio Engine Pro đã đọc bảng màu ảnh mẫu & tạo ${engineVariants.length} thiết kế!`,
+            extractedNotes: describePaletteAnalysis(referenceAnalysis),
+            variants: engineVariants,
+            aiEngineUsed: 'algorithmic_studio_engine',
+            modelUsed: 'Studio Engine Pro',
+          } as AiDesignResult);
+        }
+      }
+
       return NextResponse.json(
         {
           success: false,
           message:
-            'Tính năng AI đọc ảnh chụp cần Gemini API Key đang hoạt động trong Cấu hình AI (/admin/ai-settings).',
+            'Không đọc được bảng màu từ ảnh mẫu. Vui lòng thử ảnh PNG/JPG khác, hoặc cấu hình Gemini API Key trong /admin/ai-settings để dùng AI Vision.',
         },
         { status: 400 }
       );
@@ -1562,69 +1590,20 @@ Quy tắc: fallingEffect.type thuộc: ${VALID_FALLING_TYPES.join(', ')}. Fonts 
         }
       }
 
-      // Clean algorithmic fallback for selected block or whole canvas
-      const lower = userPrompt.toLowerCase();
-      const elementPatches: Array<{ id: string; updates: Partial<CanvasElement> }> = [];
-      const canvasPatch: { background?: string; fallingEffect?: { enabled: boolean; type: any } } = {};
-      const changes: string[] = [];
-
-      if (selectionOnly) {
-        const changeSet = new Set<string>();
-        for (const el of elements) {
-          const perEl = buildFallbackElementEditPatch(el, userPrompt, canvasW);
-          if (Object.keys(perEl.patch).length > 0) {
-            elementPatches.push({ id: el.id, updates: perEl.patch });
-            perEl.changes.forEach((c) => changeSet.add(c));
-          }
-        }
-        changes.push(...Array.from(changeSet).slice(0, 6));
-      } else {
-        if (lower.includes('căn giữa')) {
-          for (const el of elements) {
-            const newX = Math.max(0, Math.round((canvasW - el.width) / 2));
-            elementPatches.push({
-              id: el.id,
-              updates: {
-                x: newX,
-                ...(el.type === 'text' ? { textAlign: 'center' } : {}),
-              },
-            });
-          }
-          changes.push(`Căn giữa đồng bộ ${elements.length} phần tử`);
-        }
-        if (lower.includes('nocturne') || lower.includes('tối')) {
-          canvasPatch.background = '#0F172A';
-          for (const el of elements) {
-            if (el.type === 'text') {
-              elementPatches.push({ id: el.id, updates: { color: '#F8FAFC' } });
-            } else if (el.type === 'widget') {
-              elementPatches.push({
-                id: el.id,
-                updates: {
-                  widgetConfig: {
-                    ...(el.widgetConfig || {}),
-                    backgroundColor: 'rgba(255,255,255,0.08)',
-                    textColor: '#F8FAFC',
-                    accentColor: '#EAB308',
-                    shadowStyle: 'glow',
-                  },
-                },
-              });
-            }
-          }
-          changes.push('Chuyển nền & toàn bộ chữ sang tone Nocturne sang trọng');
-        }
-        if (lower.includes('hoa') || lower.includes('pastel')) {
-          canvasPatch.fallingEffect = { enabled: true, type: 'petals' };
-          changes.push('Bật hiệu ứng cánh hoa rơi lãng mạn');
-        }
-      }
+      // Studio Engine Pro fallback: bảng màu, hiệu ứng rơi, căn giữa & tinh chỉnh phần tử.
+      const engineCanvasEdit = buildFallbackCanvasEdit({
+        elements,
+        prompt: userPrompt,
+        canvasWidth: canvasW,
+        selectionOnly,
+      });
+      const { canvasPatch, elementPatches, changes } = engineCanvasEdit;
 
       return NextResponse.json({
         success: true,
         message: selectionOnly
-          ? `Đã chỉnh sửa đồng bộ ${elementPatches.length} phần tử trong khối!`
-          : 'Đã đồng bộ chỉnh sửa toàn thiệp!',
+          ? `Studio Engine Pro đã chỉnh sửa đồng bộ ${elementPatches.length} phần tử trong khối!`
+          : 'Studio Engine Pro đã đồng bộ chỉnh sửa toàn thiệp!',
         canvasPatch,
         elementPatches,
         appliedChanges: changes.length > 0 ? changes : ['Đã tối ưu đồng bộ khối đã chọn'],
@@ -1748,6 +1727,7 @@ Trả về JSON hợp lệ:
 
       const imageParts: Array<{ mimeType: string; data: string }> = [];
       let extractedHtmlContext = '';
+      let extractedTopColors: string[] = [];
 
       if (rawImg) {
         const commaIdx = rawImg.indexOf(',');
@@ -1974,6 +1954,7 @@ Trả về JSON hợp lệ:
               .sort((a, b) => b[1] - a[1])
               .slice(0, 10)
               .map(([c]) => c);
+            extractedTopColors = topColors;
             const textSnippets = html
               .replace(/<script[\s\S]*?<\/script>/gi, ' ')
               .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -2087,14 +2068,35 @@ Trả về JSON hợp lệ theo schema ("templateName" đặt theo phong cách n
         }
       }
 
+      const enginePalette =
+        sanitizePaletteAnalysis(body.referencePalette) ||
+        (imageParts.length === 0 ? buildPaletteAnalysisFromHexList(extractedTopColors) : null);
+      if (enginePalette) {
+        const engineResult = generateAlgorithmicTemplate({
+          ...body,
+          referencePalette: enginePalette,
+          prompt: body.prompt || '',
+        });
+        engineResult.aiEngineUsed = 'algorithmic_studio_engine';
+        engineResult.modelUsed = 'Studio Engine Pro';
+        engineResult.message =
+          imageParts.length > 0
+            ? `Studio Engine Pro đã phân tích bảng màu ảnh mẫu & tái tạo mẫu "${engineResult.name}"!`
+            : `Studio Engine Pro đã phân tích màu sắc & nội dung từ đường dẫn và tái tạo mẫu "${engineResult.name}"!`;
+        engineResult.extractedNotes = describePaletteAnalysis(enginePalette);
+        return NextResponse.json(engineResult);
+      }
+
       if (imageParts.length > 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: 'Phân tích mẫu trực tiếp từ Hình ảnh cần Gemini API Key đang hoạt động trong Quản trị AI (/admin/ai-settings).',
-          },
-          { status: 400 }
-        );
+        // Ảnh không trích xuất được bảng màu (ảnh lỗi / bị chặn canvas): vẫn dựng mẫu
+        // theo mô tả thay vì chặn người dùng, kèm ghi chú trung thực.
+        const imageFallback = generateAlgorithmicTemplate({
+          ...body,
+          prompt: body.prompt || '',
+        });
+        imageFallback.message = `Studio Engine Pro chưa đọc được bảng màu ảnh mẫu nên đã dựng mẫu "${imageFallback.name}" theo mô tả.`;
+        imageFallback.extractedNotes = 'Không trích xuất được bảng màu từ ảnh — dùng bảng màu mặc định theo mô tả.';
+        return NextResponse.json(imageFallback);
       }
 
       const fallbackResult = generateAlgorithmicTemplate({

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import {
   ADDONS,
+  PAYMENT_CONFIG,
   isAddonOrderType,
   type OrderType,
 } from '@/lib/payments/config';
@@ -61,19 +62,29 @@ interface AppliedCoupon {
   finalAmount: number;
 }
 
+const DEFAULT_ORDER_TYPE: OrderType = 'PLAN_COMPLETE_899K';
+
+/** Legacy plan types are no longer sold; map old links to the recommended current tier. */
+function normalizeOrderType(type?: OrderType): OrderType {
+  if (!type || type === 'PLAN_LIFETIME_VIP_200K' || type === 'PLAN_ANNUAL_50K') {
+    return DEFAULT_ORDER_TYPE;
+  }
+  return type;
+}
+
 export default function UpgradeModal({
   isOpen,
   onClose,
-  defaultType = 'PLAN_LIFETIME_VIP_200K',
+  defaultType = DEFAULT_ORDER_TYPE,
   templateId,
   templateName,
   templatePrice = 30000,
 }: UpgradeModalProps) {
   const { user, refreshUser, openAuthModal } = useAuth();
 
-  const [selectedType, setSelectedType] = useState<OrderType>(defaultType);
+  const [selectedType, setSelectedType] = useState<OrderType>(normalizeOrderType(defaultType));
   const [modalTab, setModalTab] = useState<'plans' | 'addons'>(
-    isAddonOrderType(defaultType) ? 'addons' : 'plans'
+    isAddonOrderType(normalizeOrderType(defaultType)) ? 'addons' : 'plans'
   );
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
@@ -89,8 +100,9 @@ export default function UpgradeModal({
   // Reset state when opening
   useEffect(() => {
     if (isOpen) {
-      setSelectedType(defaultType);
-      setModalTab(isAddonOrderType(defaultType) ? 'addons' : 'plans');
+      const normalized = normalizeOrderType(defaultType);
+      setSelectedType(normalized);
+      setModalTab(isAddonOrderType(normalized) ? 'addons' : 'plans');
       setCouponInput('');
       setAppliedCoupon(null);
       setCouponError(null);
@@ -320,7 +332,7 @@ export default function UpgradeModal({
                   onClick={() => {
                     setModalTab('plans');
                     if (isAddonOrderType(selectedType)) {
-                      setSelectedType('PLAN_LIFETIME_VIP_200K');
+                      setSelectedType(DEFAULT_ORDER_TYPE);
                     }
                   }}
                   className={`py-2 rounded-xl transition-all cursor-pointer ${
@@ -353,11 +365,11 @@ export default function UpgradeModal({
               {modalTab === 'plans' ? (
               /* Tiers List */
               <div className="space-y-3">
-                {/* 1. VIP LIFETIME 200K (Highlighted) */}
+                {/* 1. TRỌN VẸN 899K (Highlighted / Recommended) */}
                 <div
-                  onClick={() => setSelectedType('PLAN_LIFETIME_VIP_200K')}
+                  onClick={() => setSelectedType('PLAN_COMPLETE_899K')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all relative overflow-hidden ${
-                    selectedType === 'PLAN_LIFETIME_VIP_200K'
+                    selectedType === 'PLAN_COMPLETE_899K'
                       ? 'bg-gradient-to-r from-amber-50/90 via-white to-amber-50/90 border-amber-400 shadow-md ring-2 ring-amber-400/40'
                       : 'bg-stone-50/70 border-stone-200 hover:border-amber-300 hover:bg-white'
                   }`}
@@ -373,65 +385,107 @@ export default function UpgradeModal({
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className="font-bold text-sm text-stone-900">VIP Trọn Đời (Lifetime)</h3>
-                          <span className="text-[11px] text-amber-700 font-bold">• Dùng Tất Cả Mẫu</span>
+                          <h3 className="font-bold text-sm text-stone-900">Gói Trọn Vẹn</h3>
+                          <span className="text-[11px] text-amber-700 font-bold">• Dùng Tất Cả Mẫu VIP</span>
                         </div>
                         <ul className="text-[11px] text-stone-600 space-y-1 mt-1.5">
                           <li className="flex items-center gap-1.5">
                             <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            <span><strong>Mở khóa toàn bộ</strong> các template VIP (Không cần mua lẻ)</span>
+                            <span><strong>Không giới hạn</strong> lượt xem &amp; ảnh, mở khóa toàn bộ mẫu VIP</span>
                           </li>
                           <li className="flex items-center gap-1.5">
                             <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            <span>Lưu trữ <strong>vĩnh viễn trọn đời</strong>, không giới hạn lượt xem</span>
+                            <span>Sổ khách + xuất Excel, RSVP nâng cao, QR mừng cưới, tên miền phụ</span>
                           </li>
                           <li className="flex items-center gap-1.5">
                             <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            <span>Không watermark • Hỗ trợ tên miền riêng</span>
+                            <span>Lưu trữ <strong>12 tháng</strong> (+30 ngày backup) • Hỗ trợ ưu tiên</span>
                           </li>
                         </ul>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="text-lg font-bold font-serif text-amber-700">200.000 đ</div>
-                      <span className="text-[10px] text-stone-500">Trả 1 lần duy nhất</span>
+                      <div className="text-lg font-bold font-serif text-amber-700">
+                        {PAYMENT_CONFIG.prices.COMPLETE_899K.toLocaleString('vi-VN')} đ
+                      </div>
+                      <span className="text-[10px] text-stone-500">/ 12 tháng</span>
                     </div>
                   </div>
                 </div>
 
-                {/* 2. ANNUAL 50K */}
+                {/* 2. THIỆP XINH 399K */}
                 <div
-                  onClick={() => setSelectedType('PLAN_ANNUAL_50K')}
+                  onClick={() => setSelectedType('PLAN_PREMIUM_399K')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                    selectedType === 'PLAN_ANNUAL_50K'
-                      ? 'bg-blue-50/70 border-blue-400 shadow-md ring-2 ring-blue-400/40'
-                      : 'bg-stone-50/70 border-stone-200 hover:border-blue-300 hover:bg-white'
+                    selectedType === 'PLAN_PREMIUM_399K'
+                      ? 'bg-rose-50/70 border-rose-400 shadow-md ring-2 ring-rose-400/40'
+                      : 'bg-stone-50/70 border-stone-200 hover:border-rose-300 hover:bg-white'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <div className="p-2 rounded-xl bg-blue-100 border border-blue-300 text-blue-700 shrink-0 mt-0.5">
+                      <div className="p-2 rounded-xl bg-rose-100 border border-rose-300 text-rose-700 shrink-0 mt-0.5">
                         <Zap className="w-5 h-5" />
                       </div>
                       <div>
-                        <h3 className="font-bold text-sm text-stone-900">Gói Tiêu Chuẩn 1 Năm</h3>
+                        <h3 className="font-bold text-sm text-stone-900">Gói Thiệp Xinh</h3>
                         <ul className="text-[11px] text-stone-600 space-y-1 mt-1.5">
                           <li className="flex items-center gap-1.5">
-                            <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                            <span>Thời hạn <strong>1 năm (365 ngày)</strong>, không giới hạn views</span>
+                            <Check className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Thời hạn <strong>12 tháng</strong>, không giới hạn lượt xem</span>
                           </li>
                           <li className="flex items-center gap-1.5">
-                            <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                            <span>Không watermark • Thêm 1 tháng lưu trữ backup DB</span>
+                            <Check className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Gỡ dòng quảng bá • RSVP cơ bản • Tối đa 12 ảnh cưới</span>
                           </li>
                         </ul>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="text-lg font-bold font-serif text-blue-700">50.000 đ</div>
-                      <span className="text-[10px] text-stone-500">Thời hạn 1 năm</span>
+                      <div className="text-lg font-bold font-serif text-rose-700">
+                        {PAYMENT_CONFIG.prices.PREMIUM_399K.toLocaleString('vi-VN')} đ
+                      </div>
+                      <span className="text-[10px] text-stone-500">/ 12 tháng</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. TRỌN GÓI 1.990K */}
+                <div
+                  onClick={() => setSelectedType('PLAN_FULLSERVICE_1990K')}
+                  className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                    selectedType === 'PLAN_FULLSERVICE_1990K'
+                      ? 'bg-stone-100 border-stone-500 shadow-md ring-2 ring-stone-400/40'
+                      : 'bg-stone-50/70 border-stone-200 hover:border-stone-400 hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 rounded-xl bg-stone-200 border border-stone-300 text-stone-800 shrink-0 mt-0.5">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-sm text-stone-900">Gói Trọn Gói</h3>
+                        <ul className="text-[11px] text-stone-600 space-y-1 mt-1.5">
+                          <li className="flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-stone-700 shrink-0" />
+                            <span>Toàn bộ quyền lợi Gói Trọn Vẹn</span>
+                          </li>
+                          <li className="flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-stone-700 shrink-0" />
+                            <span>Thiết kế riêng, in 100–200 thiệp giấy, sơ đồ chỗ ngồi, QR check-in, thiệp cảm ơn</span>
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div className="text-lg font-bold font-serif text-stone-900">
+                        {PAYMENT_CONFIG.prices.FULLSERVICE_1990K.toLocaleString('vi-VN')} đ
+                      </div>
+                      <span className="text-[10px] text-stone-500">/ trọn gói</span>
                     </div>
                   </div>
                 </div>

@@ -23,10 +23,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Tên thương hiệu duy nhất của dự án là **LoveStory** (LoveStory Wedding & Events).
 
 ## 3. CHÍNH SÁCH BẢNG GIÁ & VÒNG ĐỜI LƯU TRỮ (PRICING & DATA LIFECYCLE)
-- **Gói Miễn Phí (Free)**: Tối đa 300 lượt xem (views), lưu trữ mở công khai 1 tháng (30 ngày). Sau 30 ngày (hoặc khi vượt 300 views), tự động chuyển sang trạng thái Backup trong cơ sở dữ liệu thêm 1 tháng cho khách hàng trước khi lưu kho (Archive).
-- **Gói Chuẩn 1 Năm (50.000 đ)**: Thời hạn 365 ngày, KHÔNG GIỚI HẠN lượt xem (`maxViews: -1`).
-- **Gói VIP Trọn Đời (200.000 đ)**: Lưu trữ vĩnh viễn trọn đời, KHÔNG GIỚI HẠN lượt xem, sử dụng toàn bộ kho template VIP.
+- **Gói Miễn Phí (Free)**: Tối đa 300 lượt xem (views), lưu trữ mở công khai 1 tháng (30 ngày). Sau 30 ngày (hoặc khi vượt 300 views), tự động chuyển sang trạng thái Backup trong cơ sở dữ liệu thêm 1 tháng cho khách hàng trước khi lưu kho (Archive). Có watermark "Tạo bởi LoveStory".
+- **Gói Thiệp Xinh (`PLAN_PREMIUM_399K`, 399.000 đ / 12 tháng)**: Thời hạn 365 ngày (+30 ngày backup), KHÔNG GIỚI HẠN lượt xem (`maxViews: -1`), gỡ watermark, RSVP cơ bản, tối đa 12 ảnh, kho mẫu Basic.
+- **Gói Trọn Vẹn (`PLAN_COMPLETE_899K`, 899.000 đ / 12 tháng)**: Thời hạn 365 ngày (+30 ngày backup), KHÔNG GIỚI HẠN lượt xem & số ảnh, mở khóa toàn bộ kho template VIP, sổ khách + xuất Excel, RSVP nâng cao, QR mừng cưới, tên miền phụ, hỗ trợ ưu tiên.
+- **Gói Trọn Gói (`PLAN_FULLSERVICE_1990K`, 1.990.000 đ)**: Toàn bộ quyền lợi Gói Trọn Vẹn + thiết kế riêng, in 100–200 thiệp giấy, thiệp cảm ơn, sơ đồ chỗ ngồi, QR check-in (phần in ấn/thiết kế xử lý thủ công).
 - **Mua Lẻ Template VIP (30.000 đ)**: Mở quyền sử dụng trọn đời 1 template VIP cụ thể cho tài khoản.
+- **Dịch vụ thêm đang bán**: Tên miền riêng 150.000 đ/năm, Xuất file in PDF/HD 30.000 đ, Video thiệp MP4 150.000 đ, Gói đồng hành thiết kế 499.000 đ.
+- **Gói cũ (grandfathering — KHÔNG bán mới, vẫn tôn trọng)**: `PLAN_ANNUAL_50K` / `ANNUAL_50K` (50.000 đ, 365 ngày) và `PLAN_LIFETIME_VIP_200K` / `LIFETIME_VIP_200K` (200.000 đ, vĩnh viễn, toàn bộ mẫu VIP) vẫn được xử lý trong fulfillment, hiển thị nhãn và giữ nguyên quyền lợi cho đơn hàng/tài khoản lịch sử. Add-on `ADDON_EXTRA_ALBUM` (20.000 đ) đã ngừng bán nhưng vẫn nhận diện được. API tạo đơn hàng từ chối các gói/add-on legacy.
+- **Nguồn sự thật duy nhất**: `src/lib/payments/config.ts` (`PLAN_DEFINITIONS`, `PUBLIC_PRICES`, `ADDONS`, `LEGACY_ADDONS`). Mã đơn: `LS399_`, `LS899_`, `LS1990_`, `LSTP_`, `LSAD_` (legacy: `LS50_`, `LS200_`).
 
 ## 4. BẢO VỆ HIỆU NĂNG & TÀI NGUYÊN HỆ THỐNG
 - Không sử dụng `will-change: transform` trên các ảnh danh mục dài nhằm tránh tràn bộ nhớ VRAM của GPU.

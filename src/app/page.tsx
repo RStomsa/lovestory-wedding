@@ -198,20 +198,20 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* Chuẩn 1 Năm */}
+          {/* Thiệp Xinh 399k */}
           <div className="p-8 rounded-3xl bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-900/60 shadow-lg flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <h3 className="text-xl font-bold font-serif">Gói Chuẩn 1 Năm</h3>
+              <h3 className="text-xl font-bold font-serif">Gói Thiệp Xinh</h3>
               <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-bold font-serif text-rose-600 dark:text-rose-400">50.000đ</span>
-                <span className="text-xs text-stone-500 dark:text-stone-400">/ 365 ngày</span>
+                <span className="text-4xl font-bold font-serif text-rose-600 dark:text-rose-400">399.000đ</span>
+                <span className="text-xs text-stone-500 dark:text-stone-400">/ 12 tháng</span>
               </div>
-              <p className="text-xs text-stone-500 dark:text-stone-400">Phù hợp trọn vẹn cho đám cưới không lo giới hạn khách xem</p>
+              <p className="text-xs text-stone-500 dark:text-stone-400">Gọn gàng, xinh xắn và đầy đủ cho đám cưới hiện đại</p>
               <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-300 pt-4 border-t border-stone-100 dark:border-stone-800">
                 <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Không giới hạn lượt xem thiệp</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Lưu trữ công khai trọn vẹn 1 năm (365 ngày)</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Lưu trữ công khai trọn 12 tháng</li>
                 <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Gỡ bỏ dòng quảng bá LoveStory</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Mua lẻ Template VIP chỉ 30.000đ / mẫu</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> RSVP cơ bản &amp; tối đa 12 ảnh cưới</li>
               </ul>
             </div>
             <Link
@@ -222,33 +222,41 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* VIP Trọn Đời (Featured) */}
+          {/* Trọn Vẹn 899k (Featured) */}
           <div className="relative p-8 rounded-3xl bg-gradient-to-b from-rose-900 to-[#3f0c15] text-white shadow-2xl border-2 border-rose-500 flex flex-col justify-between space-y-6 md:scale-105">
             <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-bold tracking-wider uppercase shadow-md whitespace-nowrap">
-              Khuyên Dùng • VIP Trọn Đời
+              Khuyên Dùng • Trọn Vẹn
             </div>
             <div className="space-y-4 pt-2">
-              <h3 className="text-xl font-bold font-serif">Gói VIP Trọn Đời</h3>
+              <h3 className="text-xl font-bold font-serif">Gói Trọn Vẹn</h3>
               <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-bold font-serif text-amber-300">200.000đ</span>
-                <span className="text-xs text-rose-200">/ vĩnh viễn</span>
+                <span className="text-4xl font-bold font-serif text-amber-300">899.000đ</span>
+                <span className="text-xs text-rose-200">/ 12 tháng</span>
               </div>
-              <p className="text-xs text-rose-100">Lưu giữ kỷ niệm cưới vĩnh viễn &amp; mở khóa toàn bộ kho VIP</p>
+              <p className="text-xs text-rose-100">Mọi tính năng cần thiết &amp; mở khóa toàn bộ kho mẫu VIP</p>
               <ul className="space-y-2.5 text-xs text-rose-100 pt-4 border-t border-rose-800">
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Mở khóa toàn bộ kho template VIP</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Không giới hạn lượt xem vĩnh viễn</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Gỡ bỏ dòng quảng bá LoveStory</li>
-                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Đầy đủ VietQR, RSVP &amp; Sổ lưu bút vĩnh viễn</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Không giới hạn lượt xem &amp; số ảnh</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Mở khóa toàn bộ kho template Basic + VIP</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Sổ khách + Excel, RSVP nâng cao, QR mừng cưới</li>
+                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-amber-400 shrink-0" /> Tên miền phụ riêng &amp; hỗ trợ ưu tiên</li>
               </ul>
             </div>
             <Link
               href="/bang-gia"
               className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold text-center transition-transform active:scale-95 shadow-lg block"
             >
-              Nâng Cấp VIP &amp; Bắt Đầu
+              Nâng Cấp Gói Trọn Vẹn
             </Link>
           </div>
         </div>
+
+        <p className="mt-8 text-center text-xs text-stone-500 dark:text-stone-400">
+          Cần thiết kế riêng, in 100–200 thiệp giấy và sơ đồ chỗ ngồi?{' '}
+          <Link href="/bang-gia" className="text-rose-600 hover:underline font-semibold">
+            Tham khảo Gói Trọn Gói 1.990.000đ
+          </Link>
+          .
+        </p>
 
         {/* Add-ons & Refund Teaser */}
         <div className="mt-12 p-6 rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 flex flex-col md:flex-row items-center justify-between gap-4 text-xs">
@@ -261,7 +269,7 @@ export default async function HomePage() {
                 Cần tên miền riêng, xuất file in PDF, video thiệp hay hỗ trợ thiết kế 1-1?
               </p>
               <p className="text-stone-600 dark:text-stone-400">
-                Khám phá các gói dịch vụ thêm chỉ từ 20.000đ và{' '}
+                Khám phá các gói dịch vụ thêm chỉ từ 30.000đ và{' '}
                 <Link href="/chinh-sach-hoan-tien" className="text-rose-600 hover:underline font-medium">
                   chính sách hoàn tiền 7 ngày
                 </Link>

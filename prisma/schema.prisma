@@ -16,7 +16,7 @@ model User {
   phone         String?
   avatar        String?
   role          String    @default("USER") // USER | ADMIN
-  plan          String    @default("FREE") // FREE | ANNUAL_50K | LIFETIME_VIP_200K
+  plan          String    @default("FREE") // FREE | PREMIUM_399K | COMPLETE_899K | FULLSERVICE_1990K (legacy: ANNUAL_50K | LIFETIME_VIP_200K)
   planExpiresAt DateTime?
   referralCode  String?   @unique // Mã giới thiệu: bạn bè dùng được giảm 10%
   referredById  String?
@@ -136,7 +136,7 @@ model Order {
   id             String    @id @default(cuid())
   userId         String
   code           String    @unique // LS50_xxx, LS200_xxx, LSTP_xxx
-  type           String // PLAN_ANNUAL_50K | PLAN_LIFETIME_VIP_200K | SINGLE_TEMPLATE_VIP | ADDON_CUSTOM_DOMAIN | ADDON_PRINT_EXPORT | ADDON_VIDEO | ADDON_EXTRA_ALBUM | ADDON_DESIGN_SUPPORT
+  type           String // PLAN_PREMIUM_399K | PLAN_COMPLETE_899K | PLAN_FULLSERVICE_1990K | SINGLE_TEMPLATE_VIP | ADDON_CUSTOM_DOMAIN | ADDON_PRINT_EXPORT | ADDON_VIDEO | ADDON_DESIGN_SUPPORT (legacy: PLAN_ANNUAL_50K | PLAN_LIFETIME_VIP_200K | ADDON_EXTRA_ALBUM)
   targetItemId   String?
   amount         Int // Số tiền cuối cùng phải thanh toán (sau giảm giá)
   originalAmount Int? // Giá gốc trước giảm giá
@@ -163,7 +163,7 @@ model Coupon {
   discountValue Int
   maxUses       Int? // null = không giới hạn
   usedCount     Int       @default(0)
-  appliesTo     String    @default("ALL") // ALL | PLAN_ANNUAL_50K | PLAN_LIFETIME_VIP_200K | SINGLE_TEMPLATE_VIP | ADDON
+  appliesTo     String    @default("ALL") // ALL | PLAN_PREMIUM_399K | PLAN_COMPLETE_899K | PLAN_FULLSERVICE_1990K | SINGLE_TEMPLATE_VIP | ADDON (legacy: PLAN_ANNUAL_50K | PLAN_LIFETIME_VIP_200K)
   startsAt      DateTime?
   expiresAt     DateTime?
   isActive      Boolean   @default(true)

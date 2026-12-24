@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { buildScopedDbSlug, getAccountHandle, getPublicSitePath } from '@/lib/siteUrl';
 import { computeSiteLifecycleForPlan } from '@/lib/payments/fulfillment';
+import { planIncludesVipTemplates } from '@/lib/payments/config';
 
 export async function POST(request: NextRequest) {
   try {
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
     if (
       site.template.tier === 'VIP' &&
       user.role !== 'ADMIN' &&
-      site.owner.plan !== 'LIFETIME_VIP_200K'
+      !planIncludesVipTemplates(site.owner.plan, site.owner.planExpiresAt)
     ) {
       const purchase = await prisma.userPurchasedTemplate.findUnique({
         where: {
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
       if (!purchase) {
         return NextResponse.json(
           {
-            error: `Mẫu ${site.template.name} thuộc hạng VIP. Vui lòng nâng cấp gói 200k hoặc mua lẻ mẫu này để xuất bản.`,
+            error: `Mẫu ${site.template.name} thuộc hạng VIP. Vui lòng nâng cấp gói Trọn Vẹn (899k) hoặc Trọn Gói (1.990k) để dùng toàn bộ mẫu VIP, hoặc mua lẻ mẫu này để xuất bản.`,
             requiresUpgrade: true,
             templateId: site.templateId,
             templateName: site.template.name,

@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { CATALOG_TEMPLATES } from '@/data/templatesCatalog';
 import { computeSiteLifecycleForPlan } from '@/lib/payments/fulfillment';
+import { isPaidAccountPlan } from '@/lib/payments/config';
 import {
   buildScopedDbSlug,
   getAccountHandle,
@@ -116,7 +117,7 @@ export async function POST(request: NextRequest) {
           backupExpiresAt: null,
         };
       } else if (
-        user.plan === 'ANNUAL_50K' &&
+        isPaidAccountPlan(user.plan) &&
         lifecycle.maxViews === -1 &&
         existing.maxViews !== -1
       ) {

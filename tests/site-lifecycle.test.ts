@@ -22,6 +22,30 @@ describe('computeSiteLifecycleForPlan (LoveStory Rule #3)', () => {
     expect(limits.backupExpiresAt?.getTime()).toBe(now.getTime() + 395 * DAY_MS);
   });
 
+  it('assigns unlimited views and 365 days active (+30 days backup) to every new term plan', () => {
+    for (const plan of ['PREMIUM_399K', 'COMPLETE_899K', 'FULLSERVICE_1990K']) {
+      const limits = computeSiteLifecycleForPlan(plan, null, now);
+      expect(limits.maxViews).toBe(-1);
+      expect(limits.activeExpiresAt?.getTime()).toBe(now.getTime() + 365 * DAY_MS);
+      expect(limits.backupExpiresAt?.getTime()).toBe(now.getTime() + 395 * DAY_MS);
+    }
+  });
+
+  it('caps new term plans to remaining planExpiresAt and falls back to FREE once expired', () => {
+    const oneDayLeft = new Date(now.getTime() + 1 * DAY_MS);
+    const capped = computeSiteLifecycleForPlan('COMPLETE_899K', oneDayLeft, now);
+    expect(capped.maxViews).toBe(-1);
+    expect(capped.activeExpiresAt?.getTime()).toBe(oneDayLeft.getTime());
+    expect(capped.backupExpiresAt?.getTime()).toBe(now.getTime() + 31 * DAY_MS);
+
+    const pastExpiry = new Date(now.getTime() - 2 * DAY_MS);
+    for (const plan of ['PREMIUM_399K', 'COMPLETE_899K', 'FULLSERVICE_1990K']) {
+      const expired = computeSiteLifecycleForPlan(plan, pastExpiry, now);
+      expect(expired.maxViews).toBe(300);
+      expect(expired.activeExpiresAt?.getTime()).toBe(now.getTime() + 30 * DAY_MS);
+    }
+  });
+
   it('assigns unlimited views and permanent storage (null expiry) for LIFETIME_VIP_200K', () => {
     const limits = computeSiteLifecycleForPlan('LIFETIME_VIP_200K', null, now);
     expect(limits.maxViews).toBe(-1);

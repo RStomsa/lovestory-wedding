@@ -1,7 +1,7 @@
-import type { OrderType } from '@/lib/payments/config';
+import type { AccountPlan, OrderType } from '@/lib/payments/config';
 
 export type SystemRole = 'USER' | 'ADMIN';
-export type AccountPlan = 'FREE' | 'ANNUAL_50K' | 'LIFETIME_VIP_200K';
+export type { AccountPlan };
 
 export interface User {
   id: string;

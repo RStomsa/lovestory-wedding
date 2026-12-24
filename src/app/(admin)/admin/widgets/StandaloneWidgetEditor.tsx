@@ -34,6 +34,7 @@ import StudioWidgetRenderer, { FreeOrnamentItem } from '@/components/editor/stud
 import { CanvasElement } from '@/components/editor/studio/studioTypes';
 import { GRAPHICS_CATALOG, GraphicSticker } from '@/data/graphicsCatalog';
 import { resolveStudioAssetUrl } from '@/lib/studioUtils';
+import { analyzeImageDataUrl } from '@/lib/ai/imagePaletteAnalysis';
 
 interface StandaloneWidgetEditorProps {
   widgets: SystemWidgetDefinition[];
@@ -594,6 +595,9 @@ export default function StandaloneWidgetEditor({
     setAiAppliedList([]);
     try {
       if (aiMode === 'vision') {
+        // Studio Engine Pro: trích xuất bảng màu ảnh mẫu ngay trên trình duyệt
+        // để fallback không cần AI Vision/Gemini khi hết quota.
+        const referencePalette = refImageDataUrl ? await analyzeImageDataUrl(refImageDataUrl) : null;
         const res = await fetch('/api/ai/studio-design', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -602,6 +606,7 @@ export default function StandaloneWidgetEditor({
             widgetType: currentWidget.type,
             referenceImageBase64: refImageDataUrl,
             referenceImageMimeType: 'image/jpeg',
+            referencePalette: referencePalette || undefined,
             prompt: effective,
             canvasBackground: stageBg,
             availableStyles: currentWidget.availableStyles.map((s) => ({ id: s.id, name: s.name })),
@@ -1009,7 +1014,7 @@ export default function StandaloneWidgetEditor({
                       Tải ảnh chụp hoặc bấm Ctrl+V dán ảnh
                     </span>
                     <span className="block text-[9.5px] text-stone-500">
-                      AI Vision sẽ đọc màu sắc, khung viền, chất liệu &amp; tạo 3 biến thể
+                      Studio Engine Pro đọc màu sắc, khung viền, chất liệu &amp; tạo 3 biến thể
                     </span>
                   </div>
                 ) : (
@@ -1100,7 +1105,7 @@ export default function StandaloneWidgetEditor({
 
             {extractedNotes && aiMode === 'vision' && (
               <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[10px] text-amber-900 leading-snug">
-                <strong className="font-bold">AI Vision nhận diện:</strong> {extractedNotes}
+                <strong className="font-bold">Nhận diện ảnh mẫu:</strong> {extractedNotes}
               </div>
             )}
 

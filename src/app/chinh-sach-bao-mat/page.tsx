@@ -161,7 +161,7 @@ export default function PrivacyPolicyPage() {
               Cơ sở dữ liệu hiện đặt trên hạ tầng Supabase tại khu vực Tokyo, Nhật Bản và tệp đa phương tiện được lưu trên Cloudflare R2. Việc sử dụng hạ tầng máy chủ đặt ngoài lãnh thổ Việt Nam thuộc trường hợp chuyển dữ liệu cá nhân xuyên biên giới theo Điều 20 Luật 91/2025/QH15.
             </p>
             <p>
-              <strong>Thời gian lưu trữ:</strong> Dữ liệu tài khoản và thiệp được lưu trữ trong suốt thời gian tài khoản hoạt động (với gói Miễn phí: 30 ngày hiển thị công khai và 30 ngày sao lưu dự phòng trước khi lưu kho; gói Chuẩn: 365 ngày; gói VIP Trọn Đời: lưu trữ lâu dài) hoặc cho đến khi bạn gửi yêu cầu xóa dữ liệu, trừ trường hợp hóa đơn/giao dịch cần lưu giữ theo quy định kế toán và thuế. Thời gian lưu trữ cụ thể sau khi đóng tài khoản: <strong>[ĐIỀN: ví dụ tối đa 30 ngày kể từ khi nhận yêu cầu xóa hợp lệ]</strong>.
+              <strong>Thời gian lưu trữ:</strong> Dữ liệu tài khoản và thiệp được lưu trữ trong suốt thời gian tài khoản hoạt động (với gói Miễn phí: 30 ngày hiển thị công khai và 30 ngày sao lưu dự phòng trước khi lưu kho; các gói trả phí Thiệp Xinh, Trọn Vẹn, Trọn Gói: 365 ngày kèm 30 ngày sao lưu; gói VIP Trọn Đời cũ: lưu trữ lâu dài) hoặc cho đến khi bạn gửi yêu cầu xóa dữ liệu, trừ trường hợp hóa đơn/giao dịch cần lưu giữ theo quy định kế toán và thuế. Thời gian lưu trữ cụ thể sau khi đóng tài khoản: <strong>[ĐIỀN: ví dụ tối đa 30 ngày kể từ khi nhận yêu cầu xóa hợp lệ]</strong>.
             </p>
           </section>
 

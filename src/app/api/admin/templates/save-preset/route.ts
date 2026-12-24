@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
     const safeTier = tier === 'FREE' ? 'FREE' : tier === 'BASIC' ? 'BASIC' : 'PREMIUM';
     // Comply with project pricing: FREE = 0, BASIC = 50000, PREMIUM (VIP) = 30000 single
     const safePrice = safeTier === 'FREE' ? 0 : Number(price) || (safeTier === 'BASIC' ? 50000 : 30000);
-    const safeBadge = badge?.trim() || (safeTier === 'PREMIUM' ? 'VIP' : safeTier === 'BASIC' ? '50k' : 'Miễn Phí');
+    const safeBadge = badge?.trim() || (safeTier === 'PREMIUM' ? 'VIP' : safeTier === 'BASIC' ? 'Basic' : 'Miễn Phí');
     let rawThumbnail = thumbnail?.trim();
     if (!rawThumbnail || rawThumbnail.startsWith('[') || (!rawThumbnail.startsWith('http') && !rawThumbnail.startsWith('/') && !rawThumbnail.startsWith('data:'))) {
       rawThumbnail = '/assets/wedding/samples/sample_01.jpg';

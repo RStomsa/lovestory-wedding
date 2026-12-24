@@ -419,7 +419,7 @@ export async function notifySiteExpiringSoon(params: {
   const bodyLines = [
     `Thiệp cưới "${params.siteTitle}" sẽ kết thúc thời hạn hiển thị công khai vào ngày ${dateStr} (còn khoảng ${params.daysLeft} ngày).`,
     'Sau thời điểm này, thiệp sẽ tự động chuyển sang trạng thái Backup lưu trữ 30 ngày trong cơ sở dữ liệu.',
-    'Bạn có thể nâng cấp Gói Chuẩn 1 Năm (50.000đ) hoặc VIP Trọn Đời (200.000đ) để giữ thiệp mở không giới hạn lượt xem.',
+    'Bạn có thể nâng cấp Gói Thiệp Xinh (399.000đ), Gói Trọn Vẹn (899.000đ) hoặc Gói Trọn Gói (1.990.000đ) để giữ thiệp mở không giới hạn lượt xem.',
   ];
   const html = buildEmailHtml({
     title: 'Thiệp Cưới Sắp Hết Hạn Hiển Thị',
@@ -477,7 +477,7 @@ export async function notifySiteNearViewLimit(params: {
   const bodyLines = [
     `Thiệp cưới "${params.siteTitle}" đã ghi nhận ${params.viewCount} trên tối đa ${params.maxViews} lượt xem của gói Miễn Phí.`,
     'Khi chạm giới hạn 300 lượt xem, thiệp sẽ tự động chuyển sang trạng thái Backup 30 ngày.',
-    'Nâng cấp Gói Chuẩn 1 Năm (50.000đ) hoặc VIP Trọn Đời (200.000đ) để mở không giới hạn lượt xem cho khách mời.',
+    'Nâng cấp Gói Thiệp Xinh (399.000đ), Gói Trọn Vẹn (899.000đ) hoặc Gói Trọn Gói (1.990.000đ) để mở không giới hạn lượt xem cho khách mời.',
   ];
   const html = buildEmailHtml({
     title: 'Thiệp Sắp Chạm Giới Hạn Lượt Xem',

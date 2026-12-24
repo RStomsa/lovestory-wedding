@@ -43,16 +43,22 @@ export default function TermsOfServicePage() {
                 <strong>Gói Miễn Phí (0đ):</strong> Cho phép thiết kế và xuất bản thiệp miễn phí với tối đa <strong>300 lượt xem công khai</strong> hoặc thời hạn <strong>30 ngày</strong> (tùy điều kiện nào đến trước). Khi hết hạn hoặc vượt 300 lượt xem, thiệp tự động chuyển sang trạng thái <strong>Sao lưu (Backup) 30 ngày</strong> trong cơ sở dữ liệu trước khi chuyển vào kho lưu trữ (Archived). Bạn có thể nâng cấp gói bất kỳ lúc nào để mở lại thiệp ngay với đầy đủ dữ liệu RSVP và lời chúc.
               </li>
               <li>
-                <strong>Gói Chuẩn 1 Năm (50.000 đ):</strong> Lưu trữ công khai <strong>365 ngày</strong> kể từ ngày kích hoạt, <strong>không giới hạn lượt xem</strong>, không hiển thị dòng quảng bá LoveStory trên thiệp, kèm thêm 30 ngày sao lưu dự phòng sau khi hết hạn năm.
+                <strong>Gói Thiệp Xinh (399.000 đ / 12 tháng):</strong> Lưu trữ công khai <strong>365 ngày</strong> kể từ ngày kích hoạt, <strong>không giới hạn lượt xem</strong>, gỡ dòng quảng bá LoveStory, RSVP cơ bản, tối đa 12 ảnh cưới và sử dụng kho mẫu Basic, kèm thêm 30 ngày sao lưu dự phòng sau khi hết hạn.
               </li>
               <li>
-                <strong>Gói VIP Trọn Đời (200.000 đ):</strong> Lưu trữ lâu dài trọn đời theo vòng đời vận hành của hệ thống, <strong>không giới hạn lượt xem</strong>, mở khóa toàn bộ mẫu template VIP và bỏ dòng quảng bá LoveStory trên thiệp.
+                <strong>Gói Trọn Vẹn (899.000 đ / 12 tháng):</strong> Toàn bộ quyền lợi lưu trữ 365 ngày (+30 ngày sao lưu), <strong>không giới hạn lượt xem và số ảnh</strong>, mở khóa toàn bộ kho mẫu VIP, sổ khách kèm xuất Excel, RSVP nâng cao, QR mừng cưới, tên miền phụ và hỗ trợ ưu tiên.
               </li>
               <li>
-                <strong>Mua lẻ Template VIP (30.000 đ):</strong> Mở quyền sử dụng mẫu thiết kế VIP đó cho tài khoản của bạn. Giới hạn lượt xem và thời hạn lưu trữ của thiệp vẫn tuân theo gói tài khoản hiện tại (Free / 1 Năm / VIP Trọn Đời).
+                <strong>Gói Trọn Gói (1.990.000 đ):</strong> Bao gồm toàn bộ quyền lợi Gói Trọn Vẹn cùng dịch vụ thiết kế riêng theo yêu cầu, in 100–200 thiệp giấy, thiệp cảm ơn, sơ đồ chỗ ngồi và QR check-in khách mời. Các hạng mục in ấn được LoveStory liên hệ xác nhận và thực hiện thủ công.
               </li>
               <li>
-                <strong>Dịch vụ thêm (Add-ons):</strong> Bao gồm tên miền riêng, xuất file in ấn PDF/ảnh độ phân giải cao, video thiệp dọc, mở rộng album ảnh và gói đồng hành thiết kế. Các dịch vụ thêm được đội ngũ LoveStory tiếp nhận và xử lý thủ công sau khi đơn hàng thanh toán thành công.
+                <strong>Mua lẻ Template VIP (30.000 đ):</strong> Mở quyền sử dụng mẫu thiết kế VIP đó cho tài khoản của bạn. Giới hạn lượt xem và thời hạn lưu trữ của thiệp vẫn tuân theo gói tài khoản hiện tại (Miễn Phí / Thiệp Xinh / Trọn Vẹn / Trọn Gói).
+              </li>
+              <li>
+                <strong>Dịch vụ thêm (Add-ons):</strong> Bao gồm tên miền riêng, xuất file in ấn PDF/ảnh độ phân giải cao, video thiệp dọc và gói đồng hành thiết kế. Các dịch vụ thêm được đội ngũ LoveStory tiếp nhận và xử lý thủ công sau khi đơn hàng thanh toán thành công.
+              </li>
+              <li>
+                <strong>Gói cũ (đã ngừng bán):</strong> Gói Chuẩn 1 Năm (50.000 đ) và Gói VIP Trọn Đời (200.000 đ) không còn được bán cho khách hàng mới nhưng vẫn được giữ nguyên quyền lợi cho các đơn hàng và tài khoản đã kích hoạt trước đây.
               </li>
             </ul>
           </section>
@@ -60,7 +66,7 @@ export default function TermsOfServicePage() {
           <section className="space-y-2">
             <h2 className="text-lg font-serif font-bold text-stone-900">3. Thanh toán qua VietQR</h2>
             <p>
-              Giao dịch được thực hiện bằng chuyển khoản ngân hàng qua mã VietQR với đúng mã đơn hàng làm nội dung chuyển khoản. Quyền lợi gói 50.000đ, 200.000đ và mua lẻ mẫu VIP được kích hoạt tự động sau khi hệ thống đối soát nhận đủ số tiền. Đơn hàng ở trạng thái chờ thanh toán quá 24 giờ sẽ tự động hết hạn. Chi tiết hoàn trả xem tại{' '}
+              Giao dịch được thực hiện bằng chuyển khoản ngân hàng qua mã VietQR với đúng mã đơn hàng làm nội dung chuyển khoản. Quyền lợi các gói Thiệp Xinh, Trọn Vẹn, Trọn Gói và mua lẻ mẫu VIP được kích hoạt tự động sau khi hệ thống đối soát nhận đủ số tiền. Đơn hàng ở trạng thái chờ thanh toán quá 24 giờ sẽ tự động hết hạn. Chi tiết hoàn trả xem tại{' '}
               <Link href="/chinh-sach-hoan-tien" className="text-rose-600 hover:underline font-medium">
                 Chính sách hoàn tiền
               </Link>

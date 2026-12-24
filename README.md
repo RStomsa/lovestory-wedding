@@ -11,13 +11,17 @@ Nền tảng thiết kế, xuất bản và quản trị thiệp cưới online 
 - **Kho mẫu đa dạng**: Quản lý mẫu thiết kế từ cơ sở dữ liệu (`Template`), hỗ trợ phân loại Cưới, Sinh nhật, Tốt nghiệp, Sự kiện và phân hạng `FREE / BASIC / VIP`.
 - **Khối mẫu tái sử dụng (Component Blocks)**: Lưu và chèn nhanh các cụm thiết kế (Tên Dâu Rể, Lời Mời, Lịch Trình, Hộp Mừng...) qua bảng `ComponentBlock`, API `/api/component-blocks` và đồng bộ realtime `/api/realtime/sync`.
 - **Phông chữ & Đồ họa**: Hỗ trợ tải tệp font (`.ttf`, `.otf`, `.woff2`), quét font hệ thống trên Chrome/Edge (`Local Font Access`, có fallback hướng dẫn trên trình duyệt khác), kho sticker/khung ảnh và tách nền ảnh AI.
+- **Studio Engine Pro (AI nội bộ, không cần API key)**: Toàn bộ luồng AI Studio (`/api/ai/studio-design`) có fallback thuật toán khi Gemini hết quota/chưa cấu hình — phân tích bảng màu ảnh mẫu ngay trên trình duyệt (canvas) để tạo biến thể tiện ích, tái tạo thiệp từ ảnh/đường dẫn, chỉnh sửa canvas theo từ khóa (bảng màu, hiệu ứng rơi, căn giữa), gợi ý lời mời và thiết kế màn hình.
 - **Tiện ích thiệp cưới**: Đĩa than phát nhạc, cánh hoa rơi Canvas tối ưu 30-35 FPS (tự tạm dừng khi ẩn tab), đồng hồ đếm ngược, bản đồ Google Maps, hộp mừng cưới VietQR, cá nhân hóa tên khách mời (`?guest=...`), RSVP & sổ lưu bút.
 
 ### 2. Bảng giá & Vòng đời lưu trữ tự động
-- **Gói Miễn Phí (Free)**: Tối đa **300 lượt xem**, hiển thị công khai **30 ngày**. Khi hết 30 ngày hoặc chạm 300 lượt xem, thiệp tự động chuyển sang **EXPIRED_BACKUP** (lưu trữ 30 ngày) rồi sang **ARCHIVED**.
-- **Gói Chuẩn 1 Năm (50.000đ)**: Thời hạn **365 ngày**, **không giới hạn lượt xem** (`maxViews = -1`).
-- **Gói VIP Trọn Đời (200.000đ)**: Lưu trữ **vĩnh viễn**, không giới hạn lượt xem, mở khóa toàn bộ kho template VIP.
+- **Gói Miễn Phí (Free)**: Tối đa **300 lượt xem**, hiển thị công khai **30 ngày**, có watermark. Khi hết 30 ngày hoặc chạm 300 lượt xem, thiệp tự động chuyển sang **EXPIRED_BACKUP** (lưu trữ 30 ngày) rồi sang **ARCHIVED**.
+- **Gói Thiệp Xinh (399.000đ / 12 tháng)**: Thời hạn **365 ngày** (+30 ngày backup), **không giới hạn lượt xem**, gỡ watermark, RSVP cơ bản, tối đa 12 ảnh, kho mẫu Basic.
+- **Gói Trọn Vẹn (899.000đ / 12 tháng)**: Thời hạn **365 ngày** (+30 ngày backup), **không giới hạn lượt xem & số ảnh**, mở khóa toàn bộ kho template VIP, sổ khách + xuất Excel, RSVP nâng cao, QR mừng cưới, tên miền phụ, hỗ trợ ưu tiên.
+- **Gói Trọn Gói (1.990.000đ)**: Toàn bộ quyền lợi Gói Trọn Vẹn + thiết kế riêng, in 100–200 thiệp giấy, thiệp cảm ơn, sơ đồ chỗ ngồi, QR check-in.
 - **Mua lẻ Template VIP (30.000đ)**: Mở quyền sử dụng trọn đời 1 mẫu VIP cụ thể.
+- **Dịch vụ thêm**: Tên miền riêng 150.000đ/năm, Xuất file in PDF/HD 30.000đ, Video thiệp MP4 150.000đ, Gói đồng hành thiết kế 499.000đ.
+- **Gói cũ (grandfathering)**: `PLAN_ANNUAL_50K` (50.000đ, 365 ngày) và `PLAN_LIFETIME_VIP_200K` (200.000đ, vĩnh viễn, toàn bộ mẫu VIP) không còn bán mới nhưng vẫn được fulfillment xử lý và giữ nguyên quyền lợi cho đơn hàng/tài khoản lịch sử.
 - **Cron dọn thiệp tự động**: Trên Vercel chạy hàng ngày lúc `01:00 UTC` qua `vercel.json` (`/api/cron/daily`, gọi lại `/api/cron/sites-sweep`); trên máy chủ Node.js tự quản lý (khi `VERCEL !== '1'`) chạy qua `src/instrumentation.ts` mỗi 6 giờ mặc định (tùy chỉnh bằng `SWEEP_INTERVAL_MINUTES` hoặc tắt bằng `DISABLE_INTERNAL_CRON=true`).
 
 ### 3. Thanh toán VietQR + SePay & Thông báo Email / Zalo

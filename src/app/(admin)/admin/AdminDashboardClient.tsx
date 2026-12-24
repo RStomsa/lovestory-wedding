@@ -31,18 +31,25 @@ import {
   Compass,
   Download,
 } from 'lucide-react';
+import { getOrderTypeLabel, type AccountPlan } from '@/lib/payments/config';
 
 interface MetricData {
   totalUsers: number;
   freeUsers: number;
   annualUsers: number;
   lifetimeUsers: number;
+  premiumUsers: number;
+  completeUsers: number;
+  fullserviceUsers: number;
   totalOrders: number;
   paidOrdersCount: number;
   pendingOrdersCount: number;
   totalRevenue: number;
   revenue50k: number;
   revenue200k: number;
+  revenue399k: number;
+  revenue899k: number;
+  revenue1990k: number;
   revenueTemplates: number;
   revenueAddons: number;
   paidCustomersCount: number;
@@ -144,7 +151,7 @@ export default function AdminDashboardClient({
   // Quick Upgrade Modal
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [upgradeEmail, setUpgradeEmail] = useState('');
-  const [upgradePlan, setUpgradePlan] = useState<'ANNUAL_50K' | 'LIFETIME_VIP_200K' | 'FREE'>('LIFETIME_VIP_200K');
+  const [upgradePlan, setUpgradePlan] = useState<AccountPlan>('COMPLETE_899K');
   const [upgradeNote, setUpgradeNote] = useState('Chuyển khoản trực tiếp');
   const [isUpgrading, setIsUpgrading] = useState(false);
 
@@ -380,10 +387,12 @@ export default function AdminDashboardClient({
               {metrics.totalUsers.toLocaleString('vi-VN')}
             </div>
           </div>
-          <div className="mt-3 pt-3 border-t border-stone-100 flex items-center gap-2 text-[11px] text-stone-500">
-            <span className="font-semibold text-stone-800">{metrics.lifetimeUsers} VIP 200k</span>
+          <div className="mt-3 pt-3 border-t border-stone-100 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-stone-500">
+            <span className="font-semibold text-stone-800">{metrics.completeUsers + metrics.fullserviceUsers} Trọn Vẹn/Trọn Gói</span>
             <span>•</span>
-            <span className="font-medium text-stone-600">{metrics.annualUsers} Gói 50k</span>
+            <span className="font-medium text-stone-600">{metrics.premiumUsers} Thiệp Xinh</span>
+            <span>•</span>
+            <span className="font-medium text-stone-600">{metrics.lifetimeUsers + metrics.annualUsers} gói cũ</span>
             <span>•</span>
             <span>{metrics.freeUsers} Free</span>
           </div>
@@ -544,53 +553,62 @@ export default function AdminDashboardClient({
                 </p>
 
                 <div className="space-y-3.5">
-                  {/* VIP 200k */}
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-stone-700 font-medium flex items-center gap-1.5">
-                        <Crown className="w-3.5 h-3.5 text-amber-600" /> Gói VIP trọn đời (200k)
-                      </span>
-                      <span className="font-semibold text-stone-900 font-mono">
-                        {metrics.revenue200k.toLocaleString('vi-VN')} đ
-                      </span>
+                  {/* Plan revenue streams */}
+                  {[
+                    {
+                      label: 'Gói Trọn Vẹn (899k)',
+                      value: metrics.revenue899k,
+                      bar: 'bg-amber-500',
+                      icon: <Crown className="w-3.5 h-3.5 text-amber-600" />,
+                    },
+                    {
+                      label: 'Gói Trọn Gói (1.990k)',
+                      value: metrics.revenue1990k,
+                      bar: 'bg-stone-900',
+                      icon: <Sparkles className="w-3.5 h-3.5 text-stone-700" />,
+                    },
+                    {
+                      label: 'Gói Thiệp Xinh (399k)',
+                      value: metrics.revenue399k,
+                      bar: 'bg-rose-500',
+                      icon: <Zap className="w-3.5 h-3.5 text-rose-600" />,
+                    },
+                    {
+                      label: 'Gói cũ 1 năm (50k - ngừng bán)',
+                      value: metrics.revenue50k,
+                      bar: 'bg-stone-500',
+                      icon: <Zap className="w-3.5 h-3.5 text-blue-600" />,
+                    },
+                    {
+                      label: 'Gói cũ VIP trọn đời (200k - ngừng bán)',
+                      value: metrics.revenue200k,
+                      bar: 'bg-stone-400',
+                      icon: <Crown className="w-3.5 h-3.5 text-stone-500" />,
+                    },
+                  ].map((row) => (
+                    <div key={row.label}>
+                      <div className="flex justify-between text-xs mb-1.5">
+                        <span className="text-stone-700 font-medium flex items-center gap-1.5">
+                          {row.icon} {row.label}
+                        </span>
+                        <span className="font-semibold text-stone-900 font-mono">
+                          {row.value.toLocaleString('vi-VN')} đ
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-stone-100 overflow-hidden">
+                        <div
+                          className={`h-full ${row.bar} rounded-full`}
+                          style={{
+                            width: `${
+                              metrics.totalRevenue > 0
+                                ? Math.round((row.value / metrics.totalRevenue) * 100)
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-stone-100 overflow-hidden">
-                      <div
-                        className="h-full bg-stone-900 rounded-full"
-                        style={{
-                          width: `${
-                            metrics.totalRevenue > 0
-                              ? Math.round((metrics.revenue200k / metrics.totalRevenue) * 100)
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* 1 Year 50k */}
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-stone-700 font-medium flex items-center gap-1.5">
-                        <Zap className="w-3.5 h-3.5 text-blue-600" /> Gói chuẩn 1 năm (50k)
-                      </span>
-                      <span className="font-semibold text-stone-900 font-mono">
-                        {metrics.revenue50k.toLocaleString('vi-VN')} đ
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-stone-100 overflow-hidden">
-                      <div
-                        className="h-full bg-stone-600 rounded-full"
-                        style={{
-                          width: `${
-                            metrics.totalRevenue > 0
-                              ? Math.round((metrics.revenue50k / metrics.totalRevenue) * 100)
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </div>
+                  ))}
 
                   {/* Templates Retail 30k */}
                   <div>
@@ -671,11 +689,11 @@ export default function AdminDashboardClient({
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-stone-50/80 border border-stone-200/60 flex items-start gap-2.5">
-                    <Zap className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                    <Zap className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                     <div>
-                      <span className="text-stone-900 block font-semibold">Gói 1 năm (50.000 đ):</span>
+                      <span className="text-stone-900 block font-semibold">Gói Thiệp Xinh (399.000 đ):</span>
                       <span className="text-[11px] text-stone-600 leading-relaxed block">
-                        Lưu trữ <strong>365 ngày</strong>. Không giới hạn lượt xem. Hỗ trợ toàn bộ mẫu cơ bản và tải thiệp.
+                        Lưu trữ <strong>365 ngày</strong> (+30 ngày backup). Không giới hạn lượt xem, gỡ watermark, RSVP cơ bản, tối đa 12 ảnh, mẫu Basic.
                       </span>
                     </div>
                   </div>
@@ -683,9 +701,29 @@ export default function AdminDashboardClient({
                   <div className="p-2.5 rounded-xl bg-stone-50/80 border border-stone-200/60 flex items-start gap-2.5">
                     <Crown className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div>
-                      <span className="text-stone-900 block font-semibold">Gói VIP trọn đời (200.000 đ):</span>
+                      <span className="text-stone-900 block font-semibold">Gói Trọn Vẹn (899.000 đ):</span>
                       <span className="text-[11px] text-stone-600 leading-relaxed block">
-                        Lưu trữ <strong>vĩnh viễn</strong>. Không giới hạn lượt xem. Mở khóa toàn bộ {metrics.catalogTemplatesCount} mẫu VIP.
+                        Lưu trữ <strong>365 ngày</strong>. Không giới hạn lượt xem &amp; ảnh, sổ khách + Excel, RSVP nâng cao, QR mừng cưới, tên miền phụ, mở khóa toàn bộ {metrics.catalogTemplatesCount} mẫu VIP.
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-stone-50/80 border border-stone-200/60 flex items-start gap-2.5">
+                    <Sparkles className="w-4 h-4 text-stone-700 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="text-stone-900 block font-semibold">Gói Trọn Gói (1.990.000 đ):</span>
+                      <span className="text-[11px] text-stone-600 leading-relaxed block">
+                        Toàn bộ quyền lợi Gói Trọn Vẹn + thiết kế riêng, in 100–200 thiệp giấy, sơ đồ chỗ ngồi, QR check-in, thiệp cảm ơn.
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-stone-50/80 border border-stone-200/60 flex items-start gap-2.5">
+                    <History className="w-4 h-4 text-stone-500 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="text-stone-900 block font-semibold">Gói cũ (đã ngừng bán, vẫn tôn trọng):</span>
+                      <span className="text-[11px] text-stone-600 leading-relaxed block">
+                        Chuẩn 1 Năm 50.000 đ (365 ngày) và VIP Trọn Đời 200.000 đ (vĩnh viễn, toàn bộ mẫu VIP) tiếp tục được giữ nguyên cho đơn hàng và người dùng hiện hữu.
                       </span>
                     </div>
                   </div>
@@ -1221,11 +1259,7 @@ export default function AdminDashboardClient({
                           <td className="py-3.5 px-4">
                             <span className="font-mono font-semibold text-stone-900 block">{o.code}</span>
                             <span className="text-[10px] text-stone-500 block mt-0.5">
-                              {o.type === 'PLAN_LIFETIME_VIP_200K'
-                                ? 'VIP Trọn Đời (200k)'
-                                : o.type === 'PLAN_ANNUAL_50K'
-                                ? 'Gói 1 Năm (50k)'
-                                : 'Mua Lẻ Template (30k)'}
+                              {getOrderTypeLabel(o.type)}
                             </span>
                           </td>
 
@@ -1283,7 +1317,7 @@ export default function AdminDashboardClient({
       {/* TAB 4: PRICING & SYSTEM RULES */}
       {activeTab === 'pricing' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
             {/* Package 1: Free */}
             <div className="p-6 rounded-2xl bg-white border border-stone-200/90 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
@@ -1317,17 +1351,17 @@ export default function AdminDashboardClient({
               </div>
             </div>
 
-            {/* Package 2: 50k / 1 Year */}
+            {/* Package 2: Thiệp Xinh 399k */}
             <div className="p-6 rounded-2xl bg-white border border-stone-200/90 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
-                <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold tracking-wide border border-blue-200">
-                  Gói Chuẩn 1 Năm
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold tracking-wide border border-rose-200">
+                  Gói Thiệp Xinh
                 </span>
-                <Zap className="w-4 h-4 text-blue-600" />
+                <Zap className="w-4 h-4 text-rose-600" />
               </div>
               <div>
-                <div className="text-2xl font-serif font-bold text-stone-900 font-mono">50.000 đ <span className="text-xs font-sans text-stone-500 font-normal">/ 1 năm</span></div>
-                <div className="text-xs text-stone-500 mt-1">Phù hợp tổ chức đám cưới trọn vẹn</div>
+                <div className="text-2xl font-serif font-bold text-stone-900 font-mono">399.000 đ <span className="text-xs font-sans text-stone-500 font-normal">/ 12 tháng</span></div>
+                <div className="text-xs text-stone-500 mt-1">Gọn gàng, xinh xắn cho đám cưới hiện đại</div>
               </div>
 
               <div className="space-y-2 text-xs text-stone-600 pt-3 border-t border-stone-100">
@@ -1337,36 +1371,36 @@ export default function AdminDashboardClient({
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Lưu trữ online <strong>365 ngày (1 năm)</strong></span>
+                  <span>Lưu trữ online <strong>365 ngày</strong> (+30 ngày backup)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Toàn bộ tính năng RSVP &amp; đếm ngược</span>
+                  <span>RSVP cơ bản &amp; tối đa 12 ảnh cưới</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Không hiển thị quảng cáo thương hiệu</span>
+                  <span>Gỡ dòng quảng bá, dùng kho mẫu Basic</span>
                 </div>
               </div>
             </div>
 
-            {/* Package 3: 200k Lifetime VIP */}
-            <div className="p-6 rounded-2xl bg-gradient-to-b from-stone-50 to-white border border-stone-300 shadow-xs space-y-4">
+            {/* Package 3: Trọn Vẹn 899k */}
+            <div className="p-6 rounded-2xl bg-gradient-to-b from-amber-50 to-white border border-amber-300 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold tracking-wide border border-amber-200">
-                  VIP Trọn Đời
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold tracking-wide border border-amber-300">
+                  Gói Trọn Vẹn
                 </span>
                 <Crown className="w-4 h-4 text-amber-600" />
               </div>
               <div>
-                <div className="text-2xl font-serif font-bold text-stone-900 font-mono">200.000 đ <span className="text-xs font-sans text-stone-500 font-normal">/ trọn đời</span></div>
-                <div className="text-xs text-stone-500 mt-1">Gói cao cấp nhất, sở hữu mãi mãi</div>
+                <div className="text-2xl font-serif font-bold text-stone-900 font-mono">899.000 đ <span className="text-xs font-sans text-stone-500 font-normal">/ 12 tháng</span></div>
+                <div className="text-xs text-stone-500 mt-1">Đầy đủ tính năng, mở khóa toàn bộ mẫu VIP</div>
               </div>
 
               <div className="space-y-2 text-xs text-stone-600 pt-3 border-t border-stone-100">
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span><strong>Lưu trữ vĩnh viễn không thời hạn</strong></span>
+                  <span><strong>Không giới hạn lượt xem &amp; số ảnh</strong></span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -1374,11 +1408,44 @@ export default function AdminDashboardClient({
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Không giới hạn lượt xem &amp; lượt tải</span>
+                  <span>Sổ khách + xuất Excel, RSVP nâng cao</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Bảo đảm kỷ niệm tình yêu vĩnh hằng</span>
+                  <span>QR mừng cưới, tên miền phụ, hỗ trợ ưu tiên</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Package 4: Trọn Gói 1.990k */}
+            <div className="p-6 rounded-2xl bg-stone-900 text-white border border-stone-700 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-stone-950 text-[10px] font-semibold tracking-wide">
+                  Gói Trọn Gói
+                </span>
+                <Sparkles className="w-4 h-4 text-amber-300" />
+              </div>
+              <div>
+                <div className="text-2xl font-serif font-bold font-mono">1.990.000 đ <span className="text-xs font-sans text-stone-400 font-normal">/ trọn gói</span></div>
+                <div className="text-xs text-stone-400 mt-1">Thiệp online + thiết kế riêng + in ấn &amp; ngày cưới</div>
+              </div>
+
+              <div className="space-y-2 text-xs text-stone-200 pt-3 border-t border-stone-700">
+                <div className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span><strong>Toàn bộ quyền lợi Gói Trọn Vẹn</strong></span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>Thiết kế riêng theo yêu cầu</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>In 100–200 thiệp giấy &amp; thiệp cảm ơn</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>Sơ đồ chỗ ngồi &amp; QR check-in khách mời</span>
                 </div>
               </div>
             </div>
@@ -1434,11 +1501,14 @@ export default function AdminDashboardClient({
                 </label>
                 <select
                   value={upgradePlan}
-                  onChange={(e) => setUpgradePlan(e.target.value as 'ANNUAL_50K' | 'LIFETIME_VIP_200K' | 'FREE')}
+                  onChange={(e) => setUpgradePlan(e.target.value as AccountPlan)}
                   className="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-stone-400"
                 >
-                  <option value="LIFETIME_VIP_200K">Gói VIP trọn đời (200.000 đ)</option>
-                  <option value="ANNUAL_50K">Gói 1 năm không giới hạn (50.000 đ)</option>
+                  <option value="COMPLETE_899K">Gói Trọn Vẹn (899.000 đ)</option>
+                  <option value="FULLSERVICE_1990K">Gói Trọn Gói (1.990.000 đ)</option>
+                  <option value="PREMIUM_399K">Gói Thiệp Xinh (399.000 đ)</option>
+                  <option value="LIFETIME_VIP_200K">Gói cũ VIP trọn đời (200.000 đ)</option>
+                  <option value="ANNUAL_50K">Gói cũ 1 năm không giới hạn (50.000 đ)</option>
                   <option value="FREE">Đưa về gói Free (300 views)</option>
                 </select>
               </div>
